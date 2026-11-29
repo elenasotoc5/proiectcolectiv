@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -37,16 +38,19 @@ public class MessageService {
   private final ConversationRepository conversationRepository;
   private final MessageRepository messageRepository;
   private final UserRepository userRepository;
+  private final ApplicationEventPublisher eventPublisher;
 
   public MessageService(
       SwapRequestRepository swapRequestRepository,
       ConversationRepository conversationRepository,
       MessageRepository messageRepository,
-      UserRepository userRepository) {
+      UserRepository userRepository,
+      ApplicationEventPublisher eventPublisher) {
     this.swapRequestRepository = swapRequestRepository;
     this.conversationRepository = conversationRepository;
     this.messageRepository = messageRepository;
     this.userRepository = userRepository;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional
@@ -56,11 +60,14 @@ public class MessageService {
   }
 
   @Transactional
-  public List<MessageResponse> getMessages(Long swapRequestId) {
+  public List<MessageResponse> getMessages(Long swapRequestId, Long afterId) {
     SwapRequest swapRequest = findParticipantSwapRequest(swapRequestId, authenticatedUserId());
     Conversation conversation = findOrCreateConversation(swapRequest);
     List<Message> messages =
-        messageRepository.findByConversation_IdOrderByCreatedAtAscIdAsc(conversation.getId());
+        afterId == null
+            ? messageRepository.findByConversation_IdOrderByCreatedAtAscIdAsc(conversation.getId())
+            : messageRepository.findByConversation_IdAndIdGreaterThanOrderByCreatedAtAscIdAsc(
+                conversation.getId(), afterId);
     return messages.stream().map(this::toResponse).toList();
   }
 
@@ -86,7 +93,18 @@ public class MessageService {
             .orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found")));
 
-    return toResponse(messageRepository.save(message));
+    MessageResponse response = toResponse(messageRepository.save(message));
+    eventPublisher.publishEvent(new MessageSentEvent(response));
+    return response;
+  }
+
+  /** Whether the user takes part in the conversation; used to authorize WebSocket subscriptions. */
+  @Transactional(readOnly = true)
+  public boolean isParticipant(Long conversationId, Long userId) {
+    return conversationRepository
+        .findById(conversationId)
+        .map(c -> participantIds(c.getSwapRequest()).contains(userId))
+        .orElse(false);
   }
 
   /** Returns 404 for non-participants too, so the request's existence is not revealed. */

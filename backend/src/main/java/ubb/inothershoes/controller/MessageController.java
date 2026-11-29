@@ -26,8 +26,8 @@ public class MessageController implements MessagesApi {
   }
 
   @Override
-  public ResponseEntity<List<MessageResponse>> getMessages(Long swapRequestId) {
-    return ResponseEntity.ok(messageService.getMessages(swapRequestId));
+  public ResponseEntity<List<MessageResponse>> getMessages(Long swapRequestId, Long afterId) {
+    return ResponseEntity.ok(messageService.getMessages(swapRequestId, afterId));
   }
 
   @Override

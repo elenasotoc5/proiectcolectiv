@@ -17,6 +17,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -46,6 +47,7 @@ class MessageServiceTest {
   @Mock private ConversationRepository conversationRepository;
   @Mock private MessageRepository messageRepository;
   @Mock private UserRepository userRepository;
+  @Mock private ApplicationEventPublisher eventPublisher;
 
   @InjectMocks private MessageService service;
 
@@ -131,7 +133,7 @@ class MessageServiceTest {
     when(messageRepository.findByConversation_IdOrderByCreatedAtAscIdAsc(CONVERSATION_ID))
         .thenReturn(List.of(message(1L, other, "Hello"), message(2L, me, "Hi!")));
 
-    List<MessageResponse> history = service.getMessages(REQUEST_ID);
+    List<MessageResponse> history = service.getMessages(REQUEST_ID, null);
 
     assertEquals(List.of(1L, 2L), history.stream().map(MessageResponse::getId).toList());
     assertEquals("Hello", history.get(0).getContent());
@@ -149,7 +151,7 @@ class MessageServiceTest {
     when(messageRepository.findByConversation_IdOrderByCreatedAtAscIdAsc(CONVERSATION_ID))
         .thenReturn(List.of(message(1L, other, "Hello")));
 
-    assertEquals(1, service.getMessages(REQUEST_ID).size());
+    assertEquals(1, service.getMessages(REQUEST_ID, null).size());
   }
 
   @Test
@@ -167,6 +169,37 @@ class MessageServiceTest {
     assertEquals("Ana Pop", response.getSenderName());
     assertEquals(CONVERSATION_ID, response.getConversationId());
     verify(messageRepository).save(any(Message.class));
+    verify(eventPublisher).publishEvent(new MessageSentEvent(response));
+  }
+
+  @Test
+  void returnsOnlyMessagesAfterTheGivenId() {
+    stubSwapRequest();
+    stubConversation();
+    when(messageRepository.findByConversation_IdAndIdGreaterThanOrderByCreatedAtAscIdAsc(
+            CONVERSATION_ID, 1L))
+        .thenReturn(List.of(message(2L, me, "Hi!")));
+
+    List<MessageResponse> missed = service.getMessages(REQUEST_ID, 1L);
+
+    assertEquals(List.of(2L), missed.stream().map(MessageResponse::getId).toList());
+    verify(messageRepository, never()).findByConversation_IdOrderByCreatedAtAscIdAsc(any());
+  }
+
+  @Test
+  void participantsOfConversationAreRecognised() {
+    when(conversationRepository.findById(CONVERSATION_ID)).thenReturn(Optional.of(conversation));
+
+    assertTrue(service.isParticipant(CONVERSATION_ID, 1L));
+    assertTrue(service.isParticipant(CONVERSATION_ID, 2L));
+    assertFalse(service.isParticipant(CONVERSATION_ID, 3L));
+  }
+
+  @Test
+  void unknownConversationHasNoParticipants() {
+    when(conversationRepository.findById(CONVERSATION_ID)).thenReturn(Optional.empty());
+
+    assertFalse(service.isParticipant(CONVERSATION_ID, 1L));
   }
 
   @Test
@@ -194,6 +227,7 @@ class MessageServiceTest {
         HttpStatus.CONFLICT,
         () -> service.sendMessage(REQUEST_ID, new SendMessageRequest().content("Hello")));
     verify(messageRepository, never()).save(any());
+    verifyNoInteractions(eventPublisher);
   }
 
   @Test
@@ -223,7 +257,7 @@ class MessageServiceTest {
     stubSwapRequest();
 
     assertStatus(HttpStatus.NOT_FOUND, () -> service.getConversation(REQUEST_ID));
-    assertStatus(HttpStatus.NOT_FOUND, () -> service.getMessages(REQUEST_ID));
+    assertStatus(HttpStatus.NOT_FOUND, () -> service.getMessages(REQUEST_ID, null));
     assertStatus(
         HttpStatus.NOT_FOUND,
         () -> service.sendMessage(REQUEST_ID, new SendMessageRequest().content("Hello")));
@@ -234,14 +268,14 @@ class MessageServiceTest {
   void unknownRequestGetsNotFound() {
     when(swapRequestRepository.findById(REQUEST_ID)).thenReturn(Optional.empty());
 
-    assertStatus(HttpStatus.NOT_FOUND, () -> service.getMessages(REQUEST_ID));
+    assertStatus(HttpStatus.NOT_FOUND, () -> service.getMessages(REQUEST_ID, null));
   }
 
   @Test
   void unauthenticatedUserIsRejected() {
     SecurityContextHolder.clearContext();
 
-    assertStatus(HttpStatus.UNAUTHORIZED, () -> service.getMessages(REQUEST_ID));
+    assertStatus(HttpStatus.UNAUTHORIZED, () -> service.getMessages(REQUEST_ID, null));
   }
 
   private void stubSwapRequest() {
