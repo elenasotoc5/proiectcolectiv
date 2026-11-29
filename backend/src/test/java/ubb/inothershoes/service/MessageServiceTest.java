@@ -1,0 +1,303 @@
+package ubb.inothershoes.service;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.server.ResponseStatusException;
+import ubb.inothershoes.entity.Conversation;
+import ubb.inothershoes.entity.Home;
+import ubb.inothershoes.entity.Message;
+import ubb.inothershoes.entity.SwapRequest;
+import ubb.inothershoes.entity.SwapRequestStatus;
+import ubb.inothershoes.entity.User;
+import ubb.inothershoes.model.ConversationResponse;
+import ubb.inothershoes.model.MessageResponse;
+import ubb.inothershoes.model.SendMessageRequest;
+import ubb.inothershoes.repository.ConversationRepository;
+import ubb.inothershoes.repository.MessageRepository;
+import ubb.inothershoes.repository.SwapRequestRepository;
+import ubb.inothershoes.repository.UserRepository;
+import ubb.inothershoes.security.UserPrincipal;
+
+@ExtendWith(MockitoExtension.class)
+class MessageServiceTest {
+
+  private static final long REQUEST_ID = 10L;
+  private static final long CONVERSATION_ID = 50L;
+
+  @Mock private SwapRequestRepository swapRequestRepository;
+  @Mock private ConversationRepository conversationRepository;
+  @Mock private MessageRepository messageRepository;
+  @Mock private UserRepository userRepository;
+
+  @InjectMocks private MessageService service;
+
+  private User me;
+  private User other;
+  private SwapRequest swapRequest;
+  private Conversation conversation;
+
+  @BeforeEach
+  void setUp() {
+    me = user(1L, "Ana", "Pop");
+    other = user(2L, "Mihai", "Ionescu");
+    swapRequest = swapRequest(home(100L, other), home(200L, me), SwapRequestStatus.PENDING);
+    conversation = new Conversation();
+    conversation.setId(CONVERSATION_ID);
+    conversation.setSwapRequest(swapRequest);
+    authenticateAs(me);
+  }
+
+  @AfterEach
+  void tearDown() {
+    SecurityContextHolder.clearContext();
+  }
+
+  @Test
+  void participantGetsConversation() {
+    stubSwapRequest();
+    stubConversation();
+
+    ConversationResponse response = service.getConversation(REQUEST_ID);
+
+    assertEquals(CONVERSATION_ID, response.getId());
+    assertEquals(REQUEST_ID, response.getSwapRequestId());
+    assertFalse(response.getReadOnly());
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = SwapRequestStatus.class,
+      names = {"REJECTED", "CANCELLED"})
+  void closedRequestsHaveReadOnlyConversation(SwapRequestStatus status) {
+    swapRequest.setStatus(status);
+    stubSwapRequest();
+    stubConversation();
+
+    assertTrue(service.getConversation(REQUEST_ID).getReadOnly());
+  }
+
+  @Test
+  void acceptedRequestConversationStaysWritable() {
+    swapRequest.setStatus(SwapRequestStatus.ACCEPTED);
+    stubSwapRequest();
+    stubConversation();
+
+    assertFalse(service.getConversation(REQUEST_ID).getReadOnly());
+  }
+
+  @Test
+  void createsMissingConversation() {
+    stubSwapRequest();
+    when(conversationRepository.findBySwapRequest_Id(REQUEST_ID)).thenReturn(Optional.empty());
+    when(conversationRepository.save(any(Conversation.class))).thenAnswer(i -> i.getArgument(0));
+
+    service.getConversation(REQUEST_ID);
+
+    verify(conversationRepository)
+        .save(argThat((Conversation c) -> c.getSwapRequest() == swapRequest));
+  }
+
+  @Test
+  void requesterIsAlsoAParticipant() {
+    authenticateAs(other);
+    stubSwapRequest();
+    stubConversation();
+
+    assertEquals(CONVERSATION_ID, service.getConversation(REQUEST_ID).getId());
+  }
+
+  @Test
+  void returnsHistoryInRepositoryOrderWithSenders() {
+    stubSwapRequest();
+    stubConversation();
+    when(messageRepository.findByConversation_IdOrderByCreatedAtAscIdAsc(CONVERSATION_ID))
+        .thenReturn(List.of(message(1L, other, "Hello"), message(2L, me, "Hi!")));
+
+    List<MessageResponse> history = service.getMessages(REQUEST_ID);
+
+    assertEquals(List.of(1L, 2L), history.stream().map(MessageResponse::getId).toList());
+    assertEquals("Hello", history.get(0).getContent());
+    assertEquals(2L, history.get(0).getSenderId());
+    assertEquals("Mihai Ionescu", history.get(0).getSenderName());
+    assertEquals(CONVERSATION_ID, history.get(1).getConversationId());
+    assertNotNull(history.get(1).getCreatedAt());
+  }
+
+  @Test
+  void readOnlyConversationHistoryCanStillBeRead() {
+    swapRequest.setStatus(SwapRequestStatus.REJECTED);
+    stubSwapRequest();
+    stubConversation();
+    when(messageRepository.findByConversation_IdOrderByCreatedAtAscIdAsc(CONVERSATION_ID))
+        .thenReturn(List.of(message(1L, other, "Hello")));
+
+    assertEquals(1, service.getMessages(REQUEST_ID).size());
+  }
+
+  @Test
+  void participantSendsTrimmedMessage() {
+    stubSwapRequest();
+    stubConversation();
+    when(userRepository.findById(1L)).thenReturn(Optional.of(me));
+    when(messageRepository.save(any(Message.class))).thenAnswer(i -> i.getArgument(0));
+
+    MessageResponse response =
+        service.sendMessage(REQUEST_ID, new SendMessageRequest().content("  Is parking free?  "));
+
+    assertEquals("Is parking free?", response.getContent());
+    assertEquals(1L, response.getSenderId());
+    assertEquals("Ana Pop", response.getSenderName());
+    assertEquals(CONVERSATION_ID, response.getConversationId());
+    verify(messageRepository).save(any(Message.class));
+  }
+
+  @Test
+  void acceptedRequestAllowsMessages() {
+    swapRequest.setStatus(SwapRequestStatus.ACCEPTED);
+    stubSwapRequest();
+    stubConversation();
+    when(userRepository.findById(1L)).thenReturn(Optional.of(me));
+    when(messageRepository.save(any(Message.class))).thenAnswer(i -> i.getArgument(0));
+
+    assertEquals(
+        "See you!",
+        service.sendMessage(REQUEST_ID, new SendMessageRequest().content("See you!")).getContent());
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = SwapRequestStatus.class,
+      names = {"REJECTED", "CANCELLED"})
+  void closedRequestsRejectNewMessages(SwapRequestStatus status) {
+    swapRequest.setStatus(status);
+    stubSwapRequest();
+
+    assertStatus(
+        HttpStatus.CONFLICT,
+        () -> service.sendMessage(REQUEST_ID, new SendMessageRequest().content("Hello")));
+    verify(messageRepository, never()).save(any());
+  }
+
+  @Test
+  void blankMessageIsRejected() {
+    stubSwapRequest();
+
+    assertStatus(
+        HttpStatus.BAD_REQUEST,
+        () -> service.sendMessage(REQUEST_ID, new SendMessageRequest().content("   ")));
+    verify(messageRepository, never()).save(any());
+  }
+
+  @Test
+  void tooLongMessageIsRejected() {
+    stubSwapRequest();
+    String content = "a".repeat(Message.MAX_CONTENT_LENGTH + 1);
+
+    assertStatus(
+        HttpStatus.BAD_REQUEST,
+        () -> service.sendMessage(REQUEST_ID, new SendMessageRequest().content(content)));
+    verify(messageRepository, never()).save(any());
+  }
+
+  @Test
+  void nonParticipantGetsNotFound() {
+    authenticateAs(user(3L, "Ion", "Rusu"));
+    stubSwapRequest();
+
+    assertStatus(HttpStatus.NOT_FOUND, () -> service.getConversation(REQUEST_ID));
+    assertStatus(HttpStatus.NOT_FOUND, () -> service.getMessages(REQUEST_ID));
+    assertStatus(
+        HttpStatus.NOT_FOUND,
+        () -> service.sendMessage(REQUEST_ID, new SendMessageRequest().content("Hello")));
+    verify(messageRepository, never()).save(any());
+  }
+
+  @Test
+  void unknownRequestGetsNotFound() {
+    when(swapRequestRepository.findById(REQUEST_ID)).thenReturn(Optional.empty());
+
+    assertStatus(HttpStatus.NOT_FOUND, () -> service.getMessages(REQUEST_ID));
+  }
+
+  @Test
+  void unauthenticatedUserIsRejected() {
+    SecurityContextHolder.clearContext();
+
+    assertStatus(HttpStatus.UNAUTHORIZED, () -> service.getMessages(REQUEST_ID));
+  }
+
+  private void stubSwapRequest() {
+    when(swapRequestRepository.findById(REQUEST_ID)).thenReturn(Optional.of(swapRequest));
+  }
+
+  private void stubConversation() {
+    when(conversationRepository.findBySwapRequest_Id(REQUEST_ID))
+        .thenReturn(Optional.of(conversation));
+  }
+
+  private static void assertStatus(HttpStatus expected, Executable call) {
+    ResponseStatusException ex = assertThrows(ResponseStatusException.class, call);
+    assertEquals(expected.value(), ex.getStatusCode().value());
+  }
+
+  private static void authenticateAs(User user) {
+    UserPrincipal principal = UserPrincipal.create(user);
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+  }
+
+  private Message message(Long id, User sender, String content) {
+    Message message = new Message();
+    message.setId(id);
+    message.setConversation(conversation);
+    message.setSender(sender);
+    message.setContent(content);
+    return message;
+  }
+
+  private static SwapRequest swapRequest(Home from, Home to, SwapRequestStatus status) {
+    SwapRequest r = new SwapRequest();
+    r.setId(REQUEST_ID);
+    r.setRequesterHome(from);
+    r.setTargetHome(to);
+    r.setStartDate(LocalDate.now().plusDays(10));
+    r.setEndDate(LocalDate.now().plusDays(16));
+    r.setStatus(status);
+    return r;
+  }
+
+  private static User user(Long id, String firstName, String lastName) {
+    User user = new User();
+    user.setId(id);
+    user.setEmail("user" + id + "@example.com");
+    user.setFirstName(firstName);
+    user.setLastName(lastName);
+    return user;
+  }
+
+  private static Home home(Long id, User owner) {
+    Home home = new Home();
+    home.setId(id);
+    home.setOwner(owner);
+    return home;
+  }
+}

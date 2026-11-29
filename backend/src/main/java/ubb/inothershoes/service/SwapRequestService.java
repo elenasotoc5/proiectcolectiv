@@ -8,12 +8,14 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import ubb.inothershoes.entity.Conversation;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
 import ubb.inothershoes.entity.SwapRequestStatus;
 import ubb.inothershoes.model.CreateSwapRequestRequest;
 import ubb.inothershoes.model.SwapRequestResponse;
+import ubb.inothershoes.repository.ConversationRepository;
 import ubb.inothershoes.repository.HomeAvailabilityRepository;
 import ubb.inothershoes.repository.HomeRepository;
 import ubb.inothershoes.repository.SwapRequestRepository;
@@ -29,16 +31,19 @@ public class SwapRequestService {
   private final HomeRepository homeRepository;
   private final HomeAvailabilityRepository availabilityRepository;
   private final HomeService homeService;
+  private final ConversationRepository conversationRepository;
 
   public SwapRequestService(
       SwapRequestRepository swapRequestRepository,
       HomeRepository homeRepository,
       HomeAvailabilityRepository availabilityRepository,
-      HomeService homeService) {
+      HomeService homeService,
+      ConversationRepository conversationRepository) {
     this.swapRequestRepository = swapRequestRepository;
     this.homeRepository = homeRepository;
     this.availabilityRepository = availabilityRepository;
     this.homeService = homeService;
+    this.conversationRepository = conversationRepository;
   }
 
   @Transactional(readOnly = true)
@@ -121,7 +126,14 @@ public class SwapRequestService {
     swapRequest.setEndDate(endDate);
     swapRequest.setStatus(SwapRequestStatus.PENDING);
 
-    return toResponse(swapRequestRepository.save(swapRequest));
+    SwapRequest saved = swapRequestRepository.save(swapRequest);
+
+    // The participants can talk as soon as the request exists (#69).
+    Conversation conversation = new Conversation();
+    conversation.setSwapRequest(saved);
+    conversationRepository.save(conversation);
+
+    return toResponse(saved);
   }
 
   /** A home is available if a single availability period covers the whole range. */
