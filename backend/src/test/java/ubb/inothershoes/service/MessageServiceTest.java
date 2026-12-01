@@ -104,15 +104,16 @@ class MessageServiceTest {
   }
 
   @Test
-  void createsMissingConversation() {
+  void createsMissingConversationWithoutDuplicateInsert() {
     stubSwapRequest();
-    when(conversationRepository.findBySwapRequest_Id(REQUEST_ID)).thenReturn(Optional.empty());
-    when(conversationRepository.save(any(Conversation.class))).thenAnswer(i -> i.getArgument(0));
+    when(conversationRepository.findBySwapRequest_Id(REQUEST_ID))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(conversation));
 
-    service.getConversation(REQUEST_ID);
+    assertEquals(CONVERSATION_ID, service.getConversation(REQUEST_ID).getId());
 
-    verify(conversationRepository)
-        .save(argThat((Conversation c) -> c.getSwapRequest() == swapRequest));
+    verify(conversationRepository).insertIfMissing(REQUEST_ID);
+    verify(conversationRepository, never()).save(any());
   }
 
   @Test
@@ -154,7 +155,7 @@ class MessageServiceTest {
 
   @Test
   void participantSendsTrimmedMessage() {
-    stubSwapRequest();
+    stubLockedSwapRequest();
     stubConversation();
     when(userRepository.findById(1L)).thenReturn(Optional.of(me));
     when(messageRepository.save(any(Message.class))).thenAnswer(i -> i.getArgument(0));
@@ -167,12 +168,13 @@ class MessageServiceTest {
     assertEquals("Ana Pop", response.getSenderName());
     assertEquals(CONVERSATION_ID, response.getConversationId());
     verify(messageRepository).save(any(Message.class));
+    verify(swapRequestRepository, never()).findById(any());
   }
 
   @Test
   void acceptedRequestAllowsMessages() {
     swapRequest.setStatus(SwapRequestStatus.ACCEPTED);
-    stubSwapRequest();
+    stubLockedSwapRequest();
     stubConversation();
     when(userRepository.findById(1L)).thenReturn(Optional.of(me));
     when(messageRepository.save(any(Message.class))).thenAnswer(i -> i.getArgument(0));
@@ -188,7 +190,7 @@ class MessageServiceTest {
       names = {"REJECTED", "CANCELLED"})
   void closedRequestsRejectNewMessages(SwapRequestStatus status) {
     swapRequest.setStatus(status);
-    stubSwapRequest();
+    stubLockedSwapRequest();
 
     assertStatus(
         HttpStatus.CONFLICT,
@@ -198,7 +200,7 @@ class MessageServiceTest {
 
   @Test
   void blankMessageIsRejected() {
-    stubSwapRequest();
+    stubLockedSwapRequest();
 
     assertStatus(
         HttpStatus.BAD_REQUEST,
@@ -208,7 +210,7 @@ class MessageServiceTest {
 
   @Test
   void tooLongMessageIsRejected() {
-    stubSwapRequest();
+    stubLockedSwapRequest();
     String content = "a".repeat(Message.MAX_CONTENT_LENGTH + 1);
 
     assertStatus(
@@ -221,6 +223,7 @@ class MessageServiceTest {
   void nonParticipantGetsNotFound() {
     authenticateAs(user(3L, "Ion", "Rusu"));
     stubSwapRequest();
+    stubLockedSwapRequest();
 
     assertStatus(HttpStatus.NOT_FOUND, () -> service.getConversation(REQUEST_ID));
     assertStatus(HttpStatus.NOT_FOUND, () -> service.getMessages(REQUEST_ID));
@@ -246,6 +249,10 @@ class MessageServiceTest {
 
   private void stubSwapRequest() {
     when(swapRequestRepository.findById(REQUEST_ID)).thenReturn(Optional.of(swapRequest));
+  }
+
+  private void stubLockedSwapRequest() {
+    when(swapRequestRepository.findByIdForUpdate(REQUEST_ID)).thenReturn(Optional.of(swapRequest));
   }
 
   private void stubConversation() {

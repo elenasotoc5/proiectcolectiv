@@ -128,7 +128,6 @@ public class SwapRequestService {
 
     SwapRequest saved = swapRequestRepository.save(swapRequest);
 
-    // The participants can talk as soon as the request exists (#69).
     Conversation conversation = new Conversation();
     conversation.setSwapRequest(saved);
     conversationRepository.save(conversation);
