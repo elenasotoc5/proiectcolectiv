@@ -24,7 +24,6 @@ import { useChat } from "./useChat";
 
 interface ChatPanelProps {
     swapRequestId: number;
-    /** Rejected or cancelled requests have a read-only conversation. */
     closed?: boolean;
 }
 
@@ -91,7 +90,6 @@ export default function ChatPanel({ swapRequestId, closed = false }: ChatPanelPr
     };
 
     const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-        // Enter sends, Shift+Enter adds a new line.
         if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
             void submit();

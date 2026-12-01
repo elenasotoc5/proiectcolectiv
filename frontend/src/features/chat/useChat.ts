@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getStoredAccessToken } from "@/lib/auth";
 import {
     CHAT_SOCKET_URL,
+    ChatApiError,
     getConversation,
     getMessages,
     sendMessage,
@@ -12,11 +13,7 @@ import {
 import { lastMessageId, mergeMessages } from "./messageList";
 import { StompClient, type ConnectionState } from "./stompClient";
 
-/**
- * Loads a swap request's conversation and keeps it live: history over REST, new messages over the
- * WebSocket, and after every (re)connect the messages sent while the client was offline.
- * State starts fresh per mount: render the consumer with `key={swapRequestId}`.
- */
+/** State starts fresh per mount: render the consumer with `key={swapRequestId}`. */
 export function useChat(swapRequestId: number) {
     const [conversation, setConversation] = useState<Conversation | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -64,7 +61,7 @@ export function useChat(swapRequestId: number) {
                     try {
                         addMessages([JSON.parse(body) as ChatMessage]);
                     } catch {
-                        // Ignore malformed frames.
+                        // Malformed frame.
                     }
                 });
                 client.activate();
@@ -86,8 +83,7 @@ export function useChat(swapRequestId: number) {
             try {
                 addMessages([await sendMessage(swapRequestId, content)]);
             } catch (err) {
-                // The request was closed meanwhile: the server answered 409.
-                if (err instanceof Error && err.message.includes("read-only")) {
+                if (err instanceof ChatApiError && err.status === 409) {
                     setConversation((current) => (current ? { ...current, readOnly: true } : current));
                 }
                 throw err;

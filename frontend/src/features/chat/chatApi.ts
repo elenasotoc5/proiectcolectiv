@@ -2,7 +2,6 @@ import { getAuthHeaders } from "@/lib/auth";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
-/** WebSocket endpoint of the chat, on the same host as the REST API. */
 export const CHAT_SOCKET_URL = `${API_URL.replace(/^http/, "ws")}/ws`;
 
 export const MAX_MESSAGE_LENGTH = 2000;
@@ -23,13 +22,29 @@ export interface ChatMessage {
     createdAt: string;
 }
 
+export class ChatApiError extends Error {
+    readonly status: number;
+
+    constructor(message: string, status: number) {
+        super(message);
+        this.name = "ChatApiError";
+        this.status = status;
+    }
+}
+
+function errorText(body: unknown): string | undefined {
+    if (!body || typeof body !== "object") return undefined;
+    for (const key of ["message", "detail"] as const) {
+        const value = (body as Record<string, unknown>)[key];
+        if (typeof value === "string" && value.trim()) return value;
+    }
+    return undefined;
+}
+
 async function checkResponse(response: Response, fallback: string): Promise<void> {
     if (response.ok) return;
     const body: unknown = await response.json().catch(() => null);
-    const message = body && typeof body === "object" && "message" in body && typeof body.message === "string"
-        ? body.message
-        : fallback;
-    throw new Error(message);
+    throw new ChatApiError(errorText(body) ?? fallback, response.status);
 }
 
 export async function getConversation(swapRequestId: number, signal?: AbortSignal): Promise<Conversation> {
@@ -41,7 +56,6 @@ export async function getConversation(swapRequestId: number, signal?: AbortSigna
     return (await response.json()) as Conversation;
 }
 
-/** Message history, oldest first; with `afterId`, only the messages sent after that one. */
 export async function getMessages(swapRequestId: number, afterId?: number, signal?: AbortSignal): Promise<ChatMessage[]> {
     const query = afterId != null ? `?afterId=${afterId}` : "";
     const response = await fetch(`${API_URL}/api/v1/swap-requests/${swapRequestId}/messages${query}`, {

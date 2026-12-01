@@ -1,10 +1,4 @@
-/**
- * Minimal STOMP 1.2 client over the browser WebSocket, enough for the chat: connect with the
- * JWT, subscribe to topics, receive MESSAGE frames and reconnect after network drops.
- * Messages are sent through the REST API, so this client never sends SEND frames.
- *
- * Kept free of React and path aliases so `node --test` can run its tests directly.
- */
+// Kept free of React and path aliases so `node --test` can run its tests directly.
 
 export interface StompFrame {
     command: string;
@@ -14,7 +8,6 @@ export interface StompFrame {
 
 export type ConnectionState = "connecting" | "connected" | "disconnected";
 
-/** The parts of the browser WebSocket the client uses, so tests can pass a fake. */
 export interface WebSocketLike {
     readonly readyState: number;
     onopen: ((event: unknown) => void) | null;
@@ -43,7 +36,6 @@ export function encodeFrame(command: string, headers: Record<string, string> = {
     return `${command}\n${lines.join("\n")}\n\n${body}${NULL}`;
 }
 
-/** Parses the frames in one WebSocket message. Heart-beats (bare newlines) are skipped. */
 export function parseFrames(data: string): StompFrame[] {
     const frames: StompFrame[] = [];
     for (const chunk of data.split(NULL)) {
@@ -71,11 +63,8 @@ export interface StompClientOptions {
     /** Read on every (re)connect, so a refreshed token is picked up. */
     getToken: () => string | null;
     onStateChange?: (state: ConnectionState) => void;
-    /** Called after every successful CONNECT, including reconnects. */
     onConnected?: () => void;
-    /** The server refused the connection or a subscription; the client stops reconnecting. */
     onError?: (message: string) => void;
-    /** Delays between reconnect attempts; the last one repeats. */
     reconnectDelaysMs?: number[];
     webSocketFactory?: (url: string) => WebSocketLike;
 }
@@ -120,7 +109,6 @@ export class StompClient {
         this.setState("disconnected");
     }
 
-    /** Subscribes now if connected, and again after every reconnect. Returns an unsubscribe function. */
     subscribe(destination: string, handler: MessageHandler): () => void {
         const id = `sub-${this.nextSubscriptionId++}`;
         this.subscriptions.set(id, { destination, handler });
@@ -190,7 +178,6 @@ export class StompClient {
         this.socket?.send(encodeFrame("SUBSCRIBE", { id, destination }));
     }
 
-    /** The server rejected us (bad token, forbidden topic): retrying would fail the same way. */
     private stop(message: string): void {
         this.deactivate();
         this.options.onError?.(message);

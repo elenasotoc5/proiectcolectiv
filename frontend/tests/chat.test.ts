@@ -1,4 +1,3 @@
-// Run with `npm test` (Node's built-in test runner; no extra dependencies).
 import assert from "node:assert/strict";
 import { beforeEach, describe, it, mock } from "node:test";
 
