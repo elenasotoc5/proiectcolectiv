@@ -185,12 +185,43 @@ public class SwapRequestService {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "One of the homes is already reserved for these dates");
             }
 
+            reserveHomeAvailability(request.getRequesterHome(), request.getStartDate(), request.getEndDate());
+            reserveHomeAvailability(request.getTargetHome(), request.getStartDate(), request.getEndDate());
             request.setStatus(SwapRequestStatus.ACCEPTED);
         } else {
             request.setStatus(SwapRequestStatus.REJECTED);
         }
 
         return toResponse(swapRequestRepository.saveAndFlush(request));
+    }
+
+    private void reserveHomeAvailability(Home home, LocalDate startDate, LocalDate endDate) {
+        List<HomeAvailability> periods = availabilityRepository.findOverlappingPeriods(
+                home.getId(), startDate, endDate);
+
+        for (HomeAvailability period : periods) {
+            LocalDate originalStart = period.getStartDate();
+            LocalDate originalEnd = period.getEndDate();
+
+            if (!originalStart.isBefore(startDate) && !originalEnd.isAfter(endDate)) {
+                availabilityRepository.delete(period);
+            } else if (originalStart.isBefore(startDate) && originalEnd.isAfter(endDate)) {
+                period.setEndDate(startDate.minusDays(1));
+                availabilityRepository.save(period);
+
+                HomeAvailability remainder = new HomeAvailability();
+                remainder.setHome(home);
+                remainder.setStartDate(endDate.plusDays(1));
+                remainder.setEndDate(originalEnd);
+                availabilityRepository.save(remainder);
+            } else if (originalStart.isBefore(startDate)) {
+                period.setEndDate(startDate.minusDays(1));
+                availabilityRepository.save(period);
+            } else {
+                period.setStartDate(endDate.plusDays(1));
+                availabilityRepository.save(period);
+            }
+        }
     }
 
     private boolean isAvailable(Long homeId, LocalDate startDate, LocalDate endDate) {

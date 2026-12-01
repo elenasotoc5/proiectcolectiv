@@ -39,458 +39,511 @@ import ubb.inothershoes.security.UserPrincipal;
 @ExtendWith(MockitoExtension.class)
 class HomeAvailabilityServiceTest {
 
-  @Mock
-  private HomeAvailabilityRepository homeAvailabilityRepository;
+    @Mock
+    private HomeAvailabilityRepository homeAvailabilityRepository;
 
-  @Mock
-  private HomeRepository homeRepository;
+    @Mock
+    private HomeRepository homeRepository;
 
-  @InjectMocks
-  private HomeAvailabilityService homeAvailabilityService;
+    @InjectMocks
+    private HomeAvailabilityService homeAvailabilityService;
 
-  private final Long homeId = 1L;
-  private final Long availabilityId = 10L;
-  private final Long ownerId = 100L;
+    private final Long homeId = 1L;
+    private final Long availabilityId = 10L;
+    private final Long ownerId = 100L;
 
-  private final LocalDate startDate = LocalDate.of(2027, 7, 10);
-  private final LocalDate endDate = LocalDate.of(2027, 7, 20);
+    private final LocalDate startDate = LocalDate.of(2027, 7, 10);
+    private final LocalDate endDate = LocalDate.of(2027, 7, 20);
 
-  private Home home;
+    private Home home;
 
-  @BeforeEach
-  void setUp() {
-    User owner = new User();
-    owner.setId(ownerId);
+    @BeforeEach
+    void setUp() {
+        User owner = new User();
+        owner.setId(ownerId);
 
-    home = new Home();
-    home.setId(homeId);
-    home.setOwner(owner);
+        home = new Home();
+        home.setId(homeId);
+        home.setOwner(owner);
 
-    authenticateAs(ownerId);
-  }
+        authenticateAs(ownerId);
+    }
 
-  @AfterEach
-  void tearDown() {
-    SecurityContextHolder.clearContext();
-  }
+    @AfterEach
+    void tearDown() {
+        SecurityContextHolder.clearContext();
+    }
 
-  private void authenticateAs(Long userId) {
-    UserPrincipal principal = new UserPrincipal(
-        userId,
-        "test@example.com",
-        "password",
-        List.of(new SimpleGrantedAuthority("ROLE_USER")));
+    private void authenticateAs(Long userId) {
+        UserPrincipal principal = new UserPrincipal(
+                userId,
+                "test@example.com",
+                "password",
+                List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
-    UsernamePasswordAuthenticationToken authentication =
-        new UsernamePasswordAuthenticationToken(
-            principal,
-            null,
-            principal.getAuthorities());
+        UsernamePasswordAuthenticationToken authentication =
+                new UsernamePasswordAuthenticationToken(
+                        principal,
+                        null,
+                        principal.getAuthorities());
 
-    SecurityContextHolder.getContext()
-        .setAuthentication(authentication);
-  }
+        SecurityContextHolder.getContext()
+                .setAuthentication(authentication);
+    }
 
-  private CreateHomeAvailabilityRequest createRequest(
-      LocalDate startDate,
-      LocalDate endDate) {
+    private CreateHomeAvailabilityRequest createRequest(
+            LocalDate startDate,
+            LocalDate endDate) {
 
-    CreateHomeAvailabilityRequest request =
-        new CreateHomeAvailabilityRequest();
+        CreateHomeAvailabilityRequest request =
+                new CreateHomeAvailabilityRequest();
 
-    request.setStartDate(startDate);
-    request.setEndDate(endDate);
+        request.setStartDate(startDate);
+        request.setEndDate(endDate);
 
-    return request;
-  }
+        return request;
+    }
 
-  private HomeAvailability createAvailability() {
-    HomeAvailability availability = new HomeAvailability();
+    private HomeAvailability createAvailability() {
+        HomeAvailability availability = new HomeAvailability();
 
-    availability.setId(availabilityId);
-    availability.setHome(home);
-    availability.setStartDate(startDate);
-    availability.setEndDate(endDate);
+        availability.setId(availabilityId);
+        availability.setHome(home);
+        availability.setStartDate(startDate);
+        availability.setEndDate(endDate);
 
-    return availability;
-  }
+        return availability;
+    }
 
-  // GET TESTS
+    // GET TESTS
 
-  @Test
-  void getHomeAvailability_shouldReturnAvailabilityPeriods() {
-    HomeAvailability availability = createAvailability();
+    @Test
+    void getHomeAvailability_shouldReturnAvailabilityPeriods() {
+        HomeAvailability availability = createAvailability();
 
-    when(homeRepository.existsById(homeId)).thenReturn(true);
+        when(homeRepository.existsById(homeId)).thenReturn(true);
 
-    when(homeAvailabilityRepository
-        .findByHome_IdOrderByStartDateAsc(homeId))
-        .thenReturn(List.of(availability));
+        when(homeAvailabilityRepository
+                .findByHome_IdOrderByStartDateAsc(homeId))
+                .thenReturn(List.of(availability));
 
-    List<HomeAvailabilityResponse> result =
-        homeAvailabilityService.getHomeAvailability(homeId);
+        List<HomeAvailabilityResponse> result =
+                homeAvailabilityService.getHomeAvailability(homeId);
 
-    assertEquals(1, result.size());
-    assertEquals(availabilityId, result.get(0).getId());
-    assertEquals(homeId, result.get(0).getHomeId());
-    assertEquals(startDate, result.get(0).getStartDate());
-    assertEquals(endDate, result.get(0).getEndDate());
+        assertEquals(1, result.size());
+        assertEquals(availabilityId, result.get(0).getId());
+        assertEquals(homeId, result.get(0).getHomeId());
+        assertEquals(startDate, result.get(0).getStartDate());
+        assertEquals(endDate, result.get(0).getEndDate());
 
-    verify(homeAvailabilityRepository)
-        .findByHome_IdOrderByStartDateAsc(homeId);
-  }
+        verify(homeAvailabilityRepository)
+                .findByHome_IdOrderByStartDateAsc(homeId);
+    }
 
-  @Test
-  void getHomeAvailability_shouldReturnEmptyList_whenNoAvailabilityExists() {
-    when(homeRepository.existsById(homeId)).thenReturn(true);
+    @Test
+    void getHomeAvailability_shouldReturnEmptyList_whenNoAvailabilityExists() {
+        when(homeRepository.existsById(homeId)).thenReturn(true);
 
-    when(homeAvailabilityRepository
-        .findByHome_IdOrderByStartDateAsc(homeId))
-        .thenReturn(List.of());
+        when(homeAvailabilityRepository
+                .findByHome_IdOrderByStartDateAsc(homeId))
+                .thenReturn(List.of());
 
-    List<HomeAvailabilityResponse> result =
-        homeAvailabilityService.getHomeAvailability(homeId);
+        List<HomeAvailabilityResponse> result =
+                homeAvailabilityService.getHomeAvailability(homeId);
 
-    assertTrue(result.isEmpty());
-  }
+        assertTrue(result.isEmpty());
+    }
 
-  @Test
-  void getHomeAvailability_shouldThrowNotFound_whenHomeDoesNotExist() {
-    when(homeRepository.existsById(homeId)).thenReturn(false);
+    @Test
+    void getHomeAvailability_shouldThrowNotFound_whenHomeDoesNotExist() {
+        when(homeRepository.existsById(homeId)).thenReturn(false);
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.getHomeAvailability(homeId));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.getHomeAvailability(homeId));
 
-    assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
 
-    verifyNoInteractions(homeAvailabilityRepository);
-  }
+        verifyNoInteractions(homeAvailabilityRepository);
+    }
 
-  // CREATE TESTS
+    // CREATE TESTS
 
-  @Test
-  void createHomeAvailability_shouldCreateAvailability_whenRequestIsValid() {
-    CreateHomeAvailabilityRequest request =
-        createRequest(startDate, endDate);
+    @Test
+    void createHomeAvailability_shouldCreateAvailability_whenRequestIsValid() {
+        CreateHomeAvailabilityRequest request =
+                createRequest(startDate, endDate);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    when(homeAvailabilityRepository.findOverlappingPeriods(
-        homeId, startDate, endDate))
-        .thenReturn(List.of());
+        when(homeAvailabilityRepository.findOverlappingPeriods(
+                homeId, startDate, endDate))
+                .thenReturn(List.of());
 
-    when(homeAvailabilityRepository.save(any(HomeAvailability.class)))
-        .thenAnswer(invocation -> {
-          HomeAvailability saved = invocation.getArgument(0);
-          saved.setId(availabilityId);
-          return saved;
-        });
+        when(homeAvailabilityRepository.save(any(HomeAvailability.class)))
+                .thenAnswer(invocation -> {
+                    HomeAvailability saved = invocation.getArgument(0);
+                    saved.setId(availabilityId);
+                    return saved;
+                });
 
-    HomeAvailabilityResponse result =
-        homeAvailabilityService.createHomeAvailability(homeId, request);
+        HomeAvailabilityResponse result =
+                homeAvailabilityService.createHomeAvailability(homeId, request);
 
-    assertEquals(availabilityId, result.getId());
-    assertEquals(homeId, result.getHomeId());
-    assertEquals(startDate, result.getStartDate());
-    assertEquals(endDate, result.getEndDate());
+        assertEquals(availabilityId, result.getId());
+        assertEquals(homeId, result.getHomeId());
+        assertEquals(startDate, result.getStartDate());
+        assertEquals(endDate, result.getEndDate());
 
-    verify(homeAvailabilityRepository)
-        .save(any(HomeAvailability.class));
-  }
+        verify(homeAvailabilityRepository)
+                .save(any(HomeAvailability.class));
+    }
 
-  @Test
-  void createHomeAvailability_shouldThrowBadRequest_whenStartDateIsNull() {
-    CreateHomeAvailabilityRequest request =
-        createRequest(null, endDate);
+    @Test
+    void createHomeAvailability_shouldThrowBadRequest_whenStartDateIsNull() {
+        CreateHomeAvailabilityRequest request =
+                createRequest(null, endDate);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.createHomeAvailability(homeId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.createHomeAvailability(homeId, request));
 
-    assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
 
-    verify(homeAvailabilityRepository, never())
-        .save(any(HomeAvailability.class));
-  }
+        verify(homeAvailabilityRepository, never())
+                .save(any(HomeAvailability.class));
+    }
 
-  @Test
-  void createHomeAvailability_shouldThrowBadRequest_whenEndDateIsBeforeStartDate() {
-    LocalDate invalidEndDate = LocalDate.of(2027, 7, 5);
+    @Test
+    void createHomeAvailability_shouldThrowBadRequest_whenEndDateIsBeforeStartDate() {
+        LocalDate invalidEndDate = LocalDate.of(2027, 7, 5);
 
-    CreateHomeAvailabilityRequest request =
-        createRequest(startDate, invalidEndDate);
+        CreateHomeAvailabilityRequest request =
+                createRequest(startDate, invalidEndDate);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.createHomeAvailability(homeId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.createHomeAvailability(homeId, request));
 
-    assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
 
-    verify(homeAvailabilityRepository, never())
-        .save(any(HomeAvailability.class));
-  }
+        verify(homeAvailabilityRepository, never())
+                .save(any(HomeAvailability.class));
+    }
 
-  @Test
-  void createHomeAvailability_shouldThrowConflict_whenPeriodOverlaps() {
-    CreateHomeAvailabilityRequest request =
-        createRequest(startDate, endDate);
+    @Test
+    void createHomeAvailability_shouldThrowConflict_whenPeriodOverlaps() {
+        CreateHomeAvailabilityRequest request =
+                createRequest(startDate, endDate);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    when(homeAvailabilityRepository.findOverlappingPeriods(
-        homeId, startDate, endDate))
-        .thenReturn(List.of(new HomeAvailability()));
+        when(homeAvailabilityRepository.findOverlappingPeriods(
+                homeId, startDate, endDate))
+                .thenReturn(List.of(new HomeAvailability()));
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.createHomeAvailability(homeId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.createHomeAvailability(homeId, request));
 
-    assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
 
-    verify(homeAvailabilityRepository, never())
-        .save(any(HomeAvailability.class));
-  }
+        verify(homeAvailabilityRepository, never())
+                .save(any(HomeAvailability.class));
+    }
 
-  @Test
-  void createHomeAvailability_shouldThrowNotFound_whenHomeDoesNotExist() {
-    CreateHomeAvailabilityRequest request =
-        createRequest(startDate, endDate);
+    @Test
+    void createHomeAvailability_shouldThrowNotFound_whenHomeDoesNotExist() {
+        CreateHomeAvailabilityRequest request =
+                createRequest(startDate, endDate);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.empty());
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.empty());
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.createHomeAvailability(homeId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.createHomeAvailability(homeId, request));
 
-    assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
 
-    verifyNoInteractions(homeAvailabilityRepository);
-  }
+        verifyNoInteractions(homeAvailabilityRepository);
+    }
 
-  @Test
-  void createHomeAvailability_shouldThrowUnauthorized_whenUserIsNotAuthenticated() {
-    SecurityContextHolder.clearContext();
+    @Test
+    void createHomeAvailability_shouldThrowUnauthorized_whenUserIsNotAuthenticated() {
+        SecurityContextHolder.clearContext();
 
-    CreateHomeAvailabilityRequest request =
-        createRequest(startDate, endDate);
+        CreateHomeAvailabilityRequest request =
+                createRequest(startDate, endDate);
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.createHomeAvailability(homeId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.createHomeAvailability(homeId, request));
 
-    assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
-    verifyNoInteractions(homeRepository, homeAvailabilityRepository);
-  }
+        assertEquals(HttpStatus.UNAUTHORIZED, exception.getStatusCode());
+        verifyNoInteractions(homeRepository, homeAvailabilityRepository);
+    }
 
-  @Test
-  void createHomeAvailability_shouldThrowForbidden_whenUserDoesNotOwnHome() {
-    authenticateAs(999L);
+    @Test
+    void createHomeAvailability_shouldThrowForbidden_whenUserDoesNotOwnHome() {
+        authenticateAs(999L);
 
-    CreateHomeAvailabilityRequest request =
-        createRequest(startDate, endDate);
+        CreateHomeAvailabilityRequest request =
+                createRequest(startDate, endDate);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.createHomeAvailability(homeId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.createHomeAvailability(homeId, request));
 
-    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
 
-    verifyNoInteractions(homeAvailabilityRepository);
-  }
+        verifyNoInteractions(homeAvailabilityRepository);
+    }
 
-  // UPDATE TESTS
+    // UPDATE TESTS
 
-  @Test
-  void updateHomeAvailability_shouldUpdatePeriod_whenRequestIsValid() {
-    CreateHomeAvailabilityRequest request =
-        createRequest(
-            LocalDate.of(2027, 8, 1),
-            LocalDate.of(2027, 8, 15));
+    @Test
+    void updateHomeAvailability_shouldUpdatePeriod_whenRequestIsValid() {
+        CreateHomeAvailabilityRequest request =
+                createRequest(
+                        LocalDate.of(2027, 8, 1),
+                        LocalDate.of(2027, 8, 15));
 
-    HomeAvailability availability = createAvailability();
+        HomeAvailability availability = createAvailability();
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    when(homeAvailabilityRepository.findById(availabilityId))
-        .thenReturn(Optional.of(availability));
+        when(homeAvailabilityRepository.findById(availabilityId))
+                .thenReturn(Optional.of(availability));
 
-    when(homeAvailabilityRepository.findOverlappingPeriodsForUpdate(
-        homeId,
-        availabilityId,
-        request.getStartDate(),
-        request.getEndDate()))
-        .thenReturn(List.of());
+        when(homeAvailabilityRepository.findOverlappingPeriodsForUpdate(
+                homeId,
+                availabilityId,
+                request.getStartDate(),
+                request.getEndDate()))
+                .thenReturn(List.of());
 
-    when(homeAvailabilityRepository.save(availability))
-        .thenReturn(availability);
+        when(homeAvailabilityRepository.save(availability))
+                .thenReturn(availability);
 
-    HomeAvailabilityResponse result =
-        homeAvailabilityService.updateHomeAvailability(
-            homeId, availabilityId, request);
+        HomeAvailabilityResponse result =
+                homeAvailabilityService.updateHomeAvailability(
+                        homeId, availabilityId, request);
 
-    assertEquals(request.getStartDate(), result.getStartDate());
-    assertEquals(request.getEndDate(), result.getEndDate());
+        assertEquals(request.getStartDate(), result.getStartDate());
+        assertEquals(request.getEndDate(), result.getEndDate());
 
-    verify(homeAvailabilityRepository).save(availability);
-  }
+        verify(homeAvailabilityRepository).save(availability);
+    }
 
-  @Test
-  void updateHomeAvailability_shouldThrowConflict_whenPeriodOverlaps() {
-    CreateHomeAvailabilityRequest request =
-        createRequest(
-            LocalDate.of(2027, 8, 1),
-            LocalDate.of(2027, 8, 15));
+    @Test
+    void updateHomeAvailability_shouldThrowConflict_whenPeriodOverlaps() {
+        CreateHomeAvailabilityRequest request =
+                createRequest(
+                        LocalDate.of(2027, 8, 1),
+                        LocalDate.of(2027, 8, 15));
 
-    HomeAvailability availability = createAvailability();
+        HomeAvailability availability = createAvailability();
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    when(homeAvailabilityRepository.findById(availabilityId))
-        .thenReturn(Optional.of(availability));
+        when(homeAvailabilityRepository.findById(availabilityId))
+                .thenReturn(Optional.of(availability));
 
-    when(homeAvailabilityRepository.findOverlappingPeriodsForUpdate(
-        homeId,
-        availabilityId,
-        request.getStartDate(),
-        request.getEndDate()))
-        .thenReturn(List.of(new HomeAvailability()));
+        when(homeAvailabilityRepository.findOverlappingPeriodsForUpdate(
+                homeId,
+                availabilityId,
+                request.getStartDate(),
+                request.getEndDate()))
+                .thenReturn(List.of(new HomeAvailability()));
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.updateHomeAvailability(
-            homeId, availabilityId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.updateHomeAvailability(
+                        homeId, availabilityId, request));
 
-    assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
 
-    verify(homeAvailabilityRepository, never())
-        .save(any(HomeAvailability.class));
-  }
+        verify(homeAvailabilityRepository, never())
+                .save(any(HomeAvailability.class));
+    }
 
-  @Test
-  void updateHomeAvailability_shouldThrowBadRequest_whenDatesAreInvalid() {
-    CreateHomeAvailabilityRequest request =
-        createRequest(startDate, startDate);
+    @Test
+    void updateHomeAvailability_shouldThrowBadRequest_whenDatesAreInvalid() {
+        CreateHomeAvailabilityRequest request =
+                createRequest(startDate, startDate);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.updateHomeAvailability(
-            homeId, availabilityId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.updateHomeAvailability(
+                        homeId, availabilityId, request));
 
-    assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
 
-    verify(homeAvailabilityRepository, never())
-        .findById(availabilityId);
-  }
+        verify(homeAvailabilityRepository, never())
+                .findById(availabilityId);
+    }
 
-  @Test
-  void updateHomeAvailability_shouldThrowNotFound_whenAvailabilityDoesNotExist() {
-    CreateHomeAvailabilityRequest request =
-        createRequest(startDate, endDate);
+    @Test
+    void updateHomeAvailability_shouldThrowNotFound_whenAvailabilityDoesNotExist() {
+        CreateHomeAvailabilityRequest request =
+                createRequest(startDate, endDate);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    when(homeAvailabilityRepository.findById(availabilityId))
-        .thenReturn(Optional.empty());
+        when(homeAvailabilityRepository.findById(availabilityId))
+                .thenReturn(Optional.empty());
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.updateHomeAvailability(
-            homeId, availabilityId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.updateHomeAvailability(
+                        homeId, availabilityId, request));
 
-    assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
-  }
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+    }
 
-  @Test
-  void updateHomeAvailability_shouldThrowForbidden_whenUserDoesNotOwnHome() {
-    authenticateAs(999L);
+    @Test
+    void updateHomeAvailability_shouldThrowForbidden_whenUserDoesNotOwnHome() {
+        authenticateAs(999L);
 
-    CreateHomeAvailabilityRequest request =
-        createRequest(startDate, endDate);
+        CreateHomeAvailabilityRequest request =
+                createRequest(startDate, endDate);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.updateHomeAvailability(
-            homeId, availabilityId, request));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.updateHomeAvailability(
+                        homeId, availabilityId, request));
 
-    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
 
-    verifyNoInteractions(homeAvailabilityRepository);
-  }
+        verifyNoInteractions(homeAvailabilityRepository);
+    }
 
-  // DELETE TESTS
+    // DELETE TESTS
 
-  @Test
-  void deleteHomeAvailability_shouldDeletePeriod_whenUserOwnsHome() {
-    HomeAvailability availability = createAvailability();
+    @Test
+    void deleteHomeAvailability_shouldDeletePeriod_whenUserOwnsHome() {
+        HomeAvailability availability = createAvailability();
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    when(homeAvailabilityRepository.findById(availabilityId))
-        .thenReturn(Optional.of(availability));
+        when(homeAvailabilityRepository.findById(availabilityId))
+                .thenReturn(Optional.of(availability));
 
-    assertDoesNotThrow(() ->
-        homeAvailabilityService.deleteHomeAvailability(
-            homeId, availabilityId));
+        assertDoesNotThrow(() ->
+                homeAvailabilityService.deleteHomeAvailability(
+                        homeId, availabilityId));
 
-    verify(homeAvailabilityRepository).delete(availability);
-  }
+        verify(homeAvailabilityRepository).delete(availability);
+    }
 
-  @Test
-  void deleteHomeAvailability_shouldThrowNotFound_whenAvailabilityDoesNotExist() {
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+    @Test
+    void deleteHomeAvailability_shouldThrowNotFound_whenAvailabilityDoesNotExist() {
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    when(homeAvailabilityRepository.findById(availabilityId))
-        .thenReturn(Optional.empty());
+        when(homeAvailabilityRepository.findById(availabilityId))
+                .thenReturn(Optional.empty());
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.deleteHomeAvailability(
-            homeId, availabilityId));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.deleteHomeAvailability(
+                        homeId, availabilityId));
 
-    assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, exception.getStatusCode());
 
-    verify(homeAvailabilityRepository, never())
-        .delete(any(HomeAvailability.class));
-  }
+        verify(homeAvailabilityRepository, never())
+                .delete(any(HomeAvailability.class));
+    }
 
-  @Test
-  void deleteHomeAvailability_shouldThrowForbidden_whenUserDoesNotOwnHome() {
-    authenticateAs(999L);
+    @Test
+    void deleteHomeAvailability_shouldThrowForbidden_whenUserDoesNotOwnHome() {
+        authenticateAs(999L);
 
-    when(homeRepository.findById(homeId))
-        .thenReturn(Optional.of(home));
+        when(homeRepository.findByIdForUpdate(homeId))
+                .thenReturn(Optional.of(home));
 
-    ResponseStatusException exception = assertThrows(
-        ResponseStatusException.class,
-        () -> homeAvailabilityService.deleteHomeAvailability(
-            homeId, availabilityId));
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> homeAvailabilityService.deleteHomeAvailability(
+                        homeId, availabilityId));
 
-    assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
+        assertEquals(HttpStatus.FORBIDDEN, exception.getStatusCode());
 
-    verifyNoInteractions(homeAvailabilityRepository);
-  }
+        verifyNoInteractions(homeAvailabilityRepository);
+    }
+
+    @Mock
+    private ubb.inothershoes.repository.SwapRequestRepository swapRequestRepository;
+
+    @Test
+    void createHomeAvailability_shouldRejectConfirmedReservationOverlap() {
+        CreateHomeAvailabilityRequest request = createRequest(startDate, endDate);
+        when(homeRepository.findByIdForUpdate(homeId)).thenReturn(Optional.of(home));
+        when(swapRequestRepository.existsConflictingAcceptedSwap(
+                List.of(homeId), startDate, endDate, ubb.inothershoes.entity.SwapRequestStatus.ACCEPTED))
+                .thenReturn(true);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> homeAvailabilityService.createHomeAvailability(homeId, request));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        verify(homeAvailabilityRepository, never()).save(any(HomeAvailability.class));
+    }
+
+    @Test
+    void updateHomeAvailability_shouldRejectConfirmedReservationOverlap() {
+        CreateHomeAvailabilityRequest request = createRequest(startDate.minusDays(3), endDate);
+        HomeAvailability availability = createAvailability();
+        when(homeRepository.findByIdForUpdate(homeId)).thenReturn(Optional.of(home));
+        when(homeAvailabilityRepository.findById(availabilityId)).thenReturn(Optional.of(availability));
+        when(swapRequestRepository.existsConflictingAcceptedSwap(
+                List.of(homeId), request.getStartDate(), request.getEndDate(),
+                ubb.inothershoes.entity.SwapRequestStatus.ACCEPTED))
+                .thenReturn(true);
+
+        ResponseStatusException error = assertThrows(ResponseStatusException.class,
+                () -> homeAvailabilityService.updateHomeAvailability(homeId, availabilityId, request));
+
+        assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
+        assertEquals(startDate, availability.getStartDate());
+        verify(homeAvailabilityRepository, never()).save(any(HomeAvailability.class));
+    }
+
+    @Test
+    void getHomeAvailability_shouldAllowVisitorsToSeeFreePeriods() {
+        authenticateAs(999L);
+        HomeAvailability availability = createAvailability();
+        when(homeRepository.existsById(homeId)).thenReturn(true);
+        when(homeAvailabilityRepository.findByHome_IdOrderByStartDateAsc(homeId))
+                .thenReturn(List.of(availability));
+
+        List<HomeAvailabilityResponse> result = homeAvailabilityService.getHomeAvailability(homeId);
+
+        assertEquals(1, result.size());
+        assertEquals(startDate, result.get(0).getStartDate());
+        verify(homeRepository, never()).findByIdForUpdate(homeId);
+    }
+
 }

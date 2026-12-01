@@ -50,20 +50,18 @@ interface HomeDetailsPageProps {
 }
 
 export default function HomeDetailsPage({
-    homeId,
-    isOwner,
-    onBack,
-    onEdit,
-    onDelete,
-}: HomeDetailsPageProps) {
+                                            homeId,
+                                            isOwner,
+                                            onBack,
+                                            onEdit,
+                                            onDelete,
+                                        }: HomeDetailsPageProps) {
     useCounties();
     const [home, setHome] = useState<Home | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [swapDialogOpen, setSwapDialogOpen] = useState(false);
     const [pendingRequests, setPendingRequests] = useState<SwapRequest[]>([]);
-
-    // Pending requests the user already sent for this home, shown under the Request Swap button.
     useEffect(() => {
         if (isOwner) return;
         const controller = new AbortController();
@@ -73,9 +71,7 @@ export default function HomeDetailsPage({
                     requests.filter((r) => r.targetHomeId === homeId && r.status === "PENDING"),
                 ),
             )
-            .catch(() => {
-                // Non-critical: the page still works without the request status.
-            });
+            .catch(() => undefined);
         return () => controller.abort();
     }, [homeId, isOwner]);
 
@@ -204,9 +200,7 @@ export default function HomeDetailsPage({
                 <HomePhotoGallery homeId={homeId} />
             </div>
 
-            {isOwner && (
-                <HomeAvailabilityCalendar homeId={homeId} />
-            )}
+            <HomeAvailabilityCalendar homeId={homeId} readOnly={!isOwner} />
 
             <div className="grid gap-8 lg:grid-cols-3 pt-4">
                 <div className="space-y-8 lg:col-span-2">

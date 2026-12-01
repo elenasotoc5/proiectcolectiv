@@ -392,4 +392,102 @@ class SwapRequestServiceTest {
         home.setOwner(owner);
         return home;
     }
+
+    @Test
+    void acceptingSwapSplitsAvailabilityForBothHomes() {
+        authenticateAs(2L);
+        SwapRequest request = stubRequestForResponse();
+        stubHomeLocks();
+        stubAvailability(myHome, start.minusDays(4), start.plusDays(10));
+        stubAvailability(otherHome, start.minusDays(4), start.plusDays(10));
+        stubOverlappingPeriod(myHome, start.minusDays(4), start.plusDays(10));
+        stubOverlappingPeriod(otherHome, start.minusDays(4), start.plusDays(10));
+        when(swapRequestRepository.saveAndFlush(any(SwapRequest.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        SwapRequestResponse result = service.acceptSwapRequest(10L);
+
+        assertEquals(SwapRequestStatus.ACCEPTED, request.getStatus());
+        assertEquals(SwapRequestResponse.StatusEnum.ACCEPTED, result.getStatus());
+        var savedPeriods = org.mockito.ArgumentCaptor.forClass(HomeAvailability.class);
+        verify(availabilityRepository, times(4)).save(savedPeriods.capture());
+        assertEquals(4, savedPeriods.getAllValues().size());
+        for (Long homeId : List.of(100L, 200L)) {
+            assertTrue(savedPeriods.getAllValues().stream().anyMatch(p ->
+                    p.getHome().getId().equals(homeId)
+                            && p.getStartDate().equals(start.minusDays(4))
+                            && p.getEndDate().equals(start.minusDays(1))));
+            assertTrue(savedPeriods.getAllValues().stream().anyMatch(p ->
+                    p.getHome().getId().equals(homeId)
+                            && p.getStartDate().equals(start.plusDays(7))
+                            && p.getEndDate().equals(start.plusDays(10))));
+        }
+        verify(swapRequestRepository).saveAndFlush(request);
+    }
+
+    @Test
+    void acceptingSwapDeletesAvailabilityExactlyMatchingReservation() {
+        authenticateAs(2L);
+        stubRequestForResponse();
+        stubHomeLocks();
+        stubAvailability(myHome, start, start.plusDays(6));
+        stubAvailability(otherHome, start, start.plusDays(6));
+        stubOverlappingPeriod(myHome, start, start.plusDays(6));
+        stubOverlappingPeriod(otherHome, start, start.plusDays(6));
+        when(swapRequestRepository.saveAndFlush(any(SwapRequest.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.acceptSwapRequest(10L);
+
+        verify(availabilityRepository, times(2)).delete(any(HomeAvailability.class));
+        verify(availabilityRepository, never()).save(any(HomeAvailability.class));
+    }
+
+    @Test
+    void acceptingSwapTrimsAvailabilityAtBeginningAndEnd() {
+        authenticateAs(2L);
+        stubRequestForResponse();
+        stubHomeLocks();
+        stubAvailability(myHome, start, start.plusDays(10));
+        stubAvailability(otherHome, start.minusDays(4), start.plusDays(6));
+        stubOverlappingPeriod(myHome, start, start.plusDays(10));
+        stubOverlappingPeriod(otherHome, start.minusDays(4), start.plusDays(6));
+        when(swapRequestRepository.saveAndFlush(any(SwapRequest.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.acceptSwapRequest(10L);
+
+        var captor = org.mockito.ArgumentCaptor.forClass(HomeAvailability.class);
+        verify(availabilityRepository, times(2)).save(captor.capture());
+        assertTrue(captor.getAllValues().stream().anyMatch(p ->
+                p.getHome().getId().equals(100L)
+                        && p.getStartDate().equals(start.plusDays(7))
+                        && p.getEndDate().equals(start.plusDays(10))));
+        assertTrue(captor.getAllValues().stream().anyMatch(p ->
+                p.getHome().getId().equals(200L)
+                        && p.getStartDate().equals(start.minusDays(4))
+                        && p.getEndDate().equals(start.minusDays(1))));
+    }
+
+    @Test
+    void rejectingSwapDoesNotModifyAvailability() {
+        authenticateAs(2L);
+        stubRequestForResponse();
+        when(swapRequestRepository.saveAndFlush(any(SwapRequest.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        service.rejectSwapRequest(10L);
+
+        verifyNoInteractions(availabilityRepository);
+    }
+
+    private void stubOverlappingPeriod(Home home, LocalDate from, LocalDate to) {
+        HomeAvailability availability = new HomeAvailability();
+        availability.setHome(home);
+        availability.setStartDate(from);
+        availability.setEndDate(to);
+        when(availabilityRepository.findOverlappingPeriods(home.getId(), start, start.plusDays(6)))
+                .thenReturn(List.of(availability));
+    }
+
 }
