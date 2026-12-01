@@ -14,11 +14,6 @@ import org.springframework.util.StringUtils;
 import ubb.inothershoes.repository.UserRepository;
 import ubb.inothershoes.service.MessageService;
 
-/**
- * Authenticates STOMP connections with the same JWT as the REST API (the {@code Authorization:
- * Bearer} header of the CONNECT frame) and lets users subscribe only to conversations they take
- * part in. Throwing here makes Spring answer with an ERROR frame and close the connection.
- */
 @Component
 public class StompAuthChannelInterceptor implements ChannelInterceptor {
 

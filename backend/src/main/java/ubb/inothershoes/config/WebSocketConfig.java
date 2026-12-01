@@ -8,10 +8,6 @@ import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
 import ubb.inothershoes.security.StompAuthChannelInterceptor;
 
-/**
- * STOMP over WebSocket at {@code /ws}. Clients subscribe to {@code /topic/conversations/{id}} to
- * receive new messages; messages are sent through the REST API so each one is saved exactly once.
- */
 @Configuration
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {

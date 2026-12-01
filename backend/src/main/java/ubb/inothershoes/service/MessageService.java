@@ -98,7 +98,6 @@ public class MessageService {
     return response;
   }
 
-  /** Whether the user takes part in the conversation; used to authorize WebSocket subscriptions. */
   @Transactional(readOnly = true)
   public boolean isParticipant(Long conversationId, Long userId) {
     return conversationRepository
