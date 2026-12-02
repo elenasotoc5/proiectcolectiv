@@ -21,12 +21,17 @@ public class AuthService {
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
+  private final EmailVerificationService emailVerificationService;
 
   public AuthService(
-      UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+      UserRepository userRepository,
+      PasswordEncoder passwordEncoder,
+      JwtService jwtService,
+      EmailVerificationService emailVerificationService) {
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
     this.jwtService = jwtService;
+    this.emailVerificationService = emailVerificationService;
   }
 
   @Transactional
@@ -52,6 +57,7 @@ public class AuthService {
     }
 
     UserResponse response = createUserResponse(saved);
+    emailVerificationService.sendForNewUser(saved);
     return response;
   }
 
