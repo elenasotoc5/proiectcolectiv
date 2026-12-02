@@ -127,3 +127,12 @@ export async function rejectSwapRequest(id: number): Promise<SwapRequest> {
     await checkResponse(response, "Could not reject swap request");
     return (await response.json()) as SwapRequest;
 }
+
+export async function cancelSwapRequest(id: number): Promise<SwapRequest> {
+    const response = await fetch(`${API_URL}/api/v1/swap-requests/${id}/cancel`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+    });
+    await checkResponse(response, "Could not cancel swap request");
+    return (await response.json()) as SwapRequest;
+}

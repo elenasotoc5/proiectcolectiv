@@ -306,6 +306,46 @@ class SwapRequestServiceTest {
     }
 
     @Test
+    void requesterCanCancelPendingSwapRequest() {
+        SwapRequest request = stubRequestForResponse();
+        when(swapRequestRepository.saveAndFlush(any(SwapRequest.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        SwapRequestResponse result = service.cancelSwapRequest(10L);
+
+        assertEquals(SwapRequestStatus.CANCELLED, request.getStatus());
+        assertEquals(SwapRequestResponse.StatusEnum.CANCELLED, result.getStatus());
+        verify(swapRequestRepository).saveAndFlush(request);
+    }
+
+    @Test
+    void nonRequesterCannotCancelSwapRequest() {
+        authenticateAs(2L);
+        stubRequestForResponse();
+
+        assertResponseStatus(HttpStatus.FORBIDDEN, () -> service.cancelSwapRequest(10L));
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void cannotCancelAcceptedSwapRequest() {
+        SwapRequest request = stubRequestForResponse();
+        request.setStatus(SwapRequestStatus.ACCEPTED);
+
+        assertResponseStatus(HttpStatus.CONFLICT, () -> service.cancelSwapRequest(10L));
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void cannotCancelRejectedSwapRequest() {
+        SwapRequest request = stubRequestForResponse();
+        request.setStatus(SwapRequestStatus.REJECTED);
+
+        assertResponseStatus(HttpStatus.CONFLICT, () -> service.cancelSwapRequest(10L));
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void cannotCreateSwapRequestForReservedDates() {
         stubHomes();
         stubAvailability(myHome, start, start.plusDays(6));
