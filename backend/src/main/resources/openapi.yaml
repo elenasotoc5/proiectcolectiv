@@ -873,6 +873,37 @@ paths:
         '409':
           description: Only pending swap requests can be rejected
 
+  /api/v1/swap-requests/{swapRequestId}/cancel:
+    post:
+      tags:
+        - SwapRequests
+      operationId: cancelSwapRequest
+      summary: Cancel a pending swap request sent by the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: swapRequestId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Swap request cancelled
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/SwapRequestResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Only the requester may cancel a swap request
+        '404':
+          description: Swap request not found
+        '409':
+          description: Only pending swap requests can be cancelled
+
 components:
   securitySchemes:
     bearerAuth:

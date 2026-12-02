@@ -21,6 +21,7 @@ import { homeImageUrl } from "@/features/home/homeLikesApi";
 import { cn } from "@/lib/utils";
 import {
     acceptSwapRequest,
+    cancelSwapRequest,
     rejectSwapRequest,
     getReceivedSwapRequests,
     getSentSwapRequests,
@@ -81,43 +82,62 @@ function RequestCard({
                          request,
                          direction,
                          onOpen,
+                         onCancel,
+                         cancelling,
                      }: {
     request: SwapRequest;
     direction: Direction;
     onOpen: () => void;
+    onCancel?: (id: number) => Promise<void>;
+    cancelling?: boolean;
 }) {
     const { mine, theirs } = homesFor(request, direction);
     return (
-        <button
-            type="button"
-            onClick={onOpen}
-            className="w-full rounded-2xl border bg-card p-4 text-left shadow-2xs transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-primary"
-        >
-            <div className="flex items-center gap-4">
-                <HomeThumb home={theirs} className="size-16" />
-                <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                        <p className="truncate font-semibold">{theirs?.title ?? "Home"}</p>
-                        <StatusBadge status={request.status} />
+        <div className="rounded-2xl border bg-card p-4 shadow-2xs">
+            <button
+                type="button"
+                onClick={onOpen}
+                className="w-full text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+            >
+                <div className="flex items-center gap-4">
+                    <HomeThumb home={theirs} className="size-16" />
+                    <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                            <p className="truncate font-semibold">{theirs?.title ?? "Home"}</p>
+                            <StatusBadge status={request.status} />
+                        </div>
+                        <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <MapPin className="size-3" />
+                            {theirs?.city}
+                            {theirs?.county ? `, ${theirs.county}` : ""}
+                        </p>
+                        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1">
+                                <CalendarDays className="size-3" />
+                                {formatPeriod(request)}
+                            </span>
+                            <span className="flex items-center gap-1">
+                                <ArrowLeftRight className="size-3" />
+                                {direction === "sent" ? "You offer" : "For your"} {mine?.title}
+                            </span>
+                        </p>
                     </div>
-                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                        <MapPin className="size-3" />
-                        {theirs?.city}
-                        {theirs?.county ? `, ${theirs.county}` : ""}
-                    </p>
-                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                            <CalendarDays className="size-3" />
-                            {formatPeriod(request)}
-                        </span>
-                        <span className="flex items-center gap-1">
-                            <ArrowLeftRight className="size-3" />
-                            {direction === "sent" ? "You offer" : "For your"} {mine?.title}
-                        </span>
-                    </p>
                 </div>
-            </div>
-        </button>
+            </button>
+            {direction === "sent" && request.status === "PENDING" && onCancel && (
+                <div className="mt-3 flex justify-end">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void onCancel(request.id)}
+                        disabled={cancelling}
+                    >
+                        {cancelling && <Loader2 className="mr-2 size-4 animate-spin" />}
+                        Cancel
+                    </Button>
+                </div>
+            )}
+        </div>
     );
 }
 
@@ -126,12 +146,30 @@ function RequestList({
                          requests,
                          onOpen,
                          onExplore,
+                         onCancel,
                      }: {
     direction: Direction;
     requests: SwapRequest[];
     onOpen: (id: number) => void;
     onExplore?: () => void;
+    onCancel?: (id: number) => Promise<void>;
 }) {
+    const [cancellingId, setCancellingId] = useState<number | null>(null);
+    const [cancelError, setCancelError] = useState("");
+
+    const cancel = async (id: number) => {
+        if (!onCancel || cancellingId != null) return;
+        setCancellingId(id);
+        setCancelError("");
+        try {
+            await onCancel(id);
+        } catch (err) {
+            setCancelError(err instanceof Error ? err.message : "Could not cancel swap request");
+        } finally {
+            setCancellingId(null);
+        }
+    };
+
     if (requests.length === 0) {
         return (
             <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed p-10 text-center">
@@ -159,8 +197,21 @@ function RequestList({
     return (
         <div className="space-y-3">
             {requests.map((r) => (
-                <RequestCard key={r.id} request={r} direction={direction} onOpen={() => onOpen(r.id)} />
+                <div key={r.id}>
+                    <RequestCard
+                        request={r}
+                        direction={direction}
+                        onOpen={() => onOpen(r.id)}
+                        onCancel={r.status === "PENDING" ? cancel : undefined}
+                        cancelling={cancellingId === r.id}
+                    />
+                </div>
             ))}
+            {cancelError && (
+                <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+                    {cancelError}
+                </p>
+            )}
         </div>
     );
 }
@@ -325,6 +376,11 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     const [tab, setTab] = useState<Direction>("sent");
     const [openRequestId, setOpenRequestId] = useState<number | null>(null);
 
+    const cancelSentRequest = async (id: number) => {
+        const updated = await cancelSwapRequest(id);
+        setSent((requests) => requests.map((request) => request.id === id ? updated : request));
+    };
+
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
@@ -383,7 +439,13 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
                         <TabsTrigger value="received">Received ({received.length})</TabsTrigger>
                     </TabsList>
                     <TabsContent value="sent" className="pt-4">
-                        <RequestList direction="sent" requests={sent} onOpen={setOpenRequestId} onExplore={onExplore} />
+                        <RequestList
+                            direction="sent"
+                            requests={sent}
+                            onOpen={setOpenRequestId}
+                            onExplore={onExplore}
+                            onCancel={cancelSentRequest}
+                        />
                     </TabsContent>
                     <TabsContent value="received" className="pt-4">
                         <RequestList direction="received" requests={received} onOpen={setOpenRequestId} />
