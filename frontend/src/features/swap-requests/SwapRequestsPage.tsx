@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import ChatPanel from "@/features/chat/ChatPanel";
 import { homeImageUrl } from "@/features/home/homeLikesApi";
 import { cn } from "@/lib/utils";
 import {
@@ -310,6 +311,12 @@ function RequestDetails({
                             {success}
                         </p>
                     )}
+
+                    <ChatPanel
+                        key={request.id}
+                        swapRequestId={request.id}
+                        closed={request.status === "REJECTED" || request.status === "CANCELLED"}
+                    />
                 </>
             )}
         </main>
