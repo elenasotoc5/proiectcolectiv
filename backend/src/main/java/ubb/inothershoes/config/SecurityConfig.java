@@ -20,6 +20,9 @@ import ubb.inothershoes.security.JwtAuthenticationFilter;
 @Configuration
 public class SecurityConfig {
 
+  public static final List<String> ALLOWED_ORIGINS =
+      List.of("http://localhost:3000", "http://localhost:5173", "http://localhost:5174");
+
   private final JwtAuthenticationFilter jwtAuthenticationFilter;
   private final CustomAuthenticationEntryPoint authenticationEntryPoint;
 
@@ -38,8 +41,7 @@ public class SecurityConfig {
   @Bean
   public CorsConfigurationSource corsConfigurationSource() {
     CorsConfiguration config = new CorsConfiguration();
-    config.setAllowedOrigins(
-        List.of("http://localhost:3000", "http://localhost:5173", "http://localhost:5174"));
+    config.setAllowedOrigins(ALLOWED_ORIGINS);
     config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
     config.setAllowedHeaders(List.of("*"));
 
@@ -58,6 +60,10 @@ public class SecurityConfig {
                     auth.requestMatchers("/api/v1/auth/**", "/api/v1/health", "/api/v1/counties", "/error")
                             .permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/homes", "/api/v1/homes/*", "/api/v1/homes/**")
+                            .permitAll()
+                            // Browsers cannot send headers on the WebSocket handshake: the JWT is
+                            // checked on the STOMP CONNECT frame by StompAuthChannelInterceptor.
+                            .requestMatchers("/ws", "/ws/**")
                             .permitAll()
                             .anyRequest()
                             .authenticated())

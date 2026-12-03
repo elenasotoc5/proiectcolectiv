@@ -857,6 +857,13 @@ paths:
           schema:
             type: integer
             format: int64
+        - name: afterId
+          in: query
+          required: false
+          description: Only return messages with a higher id, so a reconnecting client can fetch what it missed
+          schema:
+            type: integer
+            format: int64
       responses:
         '200':
           description: Messages in chronological order
