@@ -3,7 +3,6 @@ package ubb.inothershoes.entity;
 import jakarta.persistence.*;
 import java.time.OffsetDateTime;
 
-/** The message thread between the two participants of one swap request. */
 @Entity
 @Table(name = "conversations")
 public class Conversation {

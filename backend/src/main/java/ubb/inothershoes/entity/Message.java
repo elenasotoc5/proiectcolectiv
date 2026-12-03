@@ -7,7 +7,6 @@ import java.time.OffsetDateTime;
 @Table(name = "messages")
 public class Message {
 
-  /** Maximum message length, matching the {@code messages.content} column. */
   public static final int MAX_CONTENT_LENGTH = 2000;
 
   @Id
@@ -56,12 +55,6 @@ public class Message {
     return content;
   }
 
-  /**
-   * Sets the message text, trimmed.
-   *
-   * @throws IllegalArgumentException if the text is empty after trimming or longer than {@link
-   *     #MAX_CONTENT_LENGTH}
-   */
   public void setContent(String content) {
     String trimmed = content == null ? "" : content.strip();
     if (trimmed.isEmpty()) {

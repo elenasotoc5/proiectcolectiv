@@ -130,7 +130,6 @@ class StompAuthChannelInterceptorTest {
     return build(accessor);
   }
 
-  /** Keeps the accessor mutable, as on the real inbound channel. */
   private static Message<?> build(StompHeaderAccessor accessor) {
     accessor.setLeaveMutable(true);
     return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());

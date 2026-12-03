@@ -6,10 +6,6 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import ubb.inothershoes.config.WebSocketConfig;
 
-/**
- * Pushes saved messages to the conversation's WebSocket topic. Runs only after the transaction
- * commits, so clients are never told about a message that was rolled back.
- */
 @Component
 public class MessageBroadcaster {
 

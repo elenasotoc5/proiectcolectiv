@@ -105,6 +105,15 @@ public class SwapRequestService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "The requested home is not available for the selected period");
         }
+        if (swapRequestRepository.existsConflictingAcceptedSwap(
+                List.of(requesterHome.getId(), targetHome.getId()),
+                startDate,
+                endDate,
+                SwapRequestStatus.ACCEPTED)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "One of the homes is already reserved for these dates");
+        }
+
         if (swapRequestRepository.existsByRequesterHome_IdAndTargetHome_IdAndStatus(
                 requesterHome.getId(), targetHome.getId(), SwapRequestStatus.PENDING)) {
             throw new ResponseStatusException(
@@ -127,7 +136,6 @@ public class SwapRequestService {
 
         SwapRequest saved = swapRequestRepository.save(swapRequest);
 
-        // The participants can talk as soon as the request exists (#69).
         Conversation conversation = new Conversation();
         conversation.setSwapRequest(saved);
         conversationRepository.save(conversation);

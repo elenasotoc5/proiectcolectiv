@@ -20,7 +20,6 @@ import ubb.inothershoes.security.JwtAuthenticationFilter;
 @Configuration
 public class SecurityConfig {
 
-  /** Frontend origins allowed to call the API and open the chat WebSocket. */
   public static final List<String> ALLOWED_ORIGINS =
       List.of("http://localhost:3000", "http://localhost:5173", "http://localhost:5174");
 
