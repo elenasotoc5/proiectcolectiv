@@ -2,6 +2,7 @@ package ubb.inothershoes.service;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -26,11 +27,9 @@ import ubb.inothershoes.repository.SwapRequestRepository;
 import ubb.inothershoes.repository.UserRepository;
 import ubb.inothershoes.security.UserPrincipal;
 
-/** Messages between the two participants of a swap request. */
 @Service
 public class MessageService {
 
-  /** Statuses whose conversation can still be read but no longer receives new messages. */
   static final Set<SwapRequestStatus> READ_ONLY_STATUSES =
       EnumSet.of(SwapRequestStatus.REJECTED, SwapRequestStatus.CANCELLED);
 
@@ -55,13 +54,15 @@ public class MessageService {
 
   @Transactional
   public ConversationResponse getConversation(Long swapRequestId) {
-    SwapRequest swapRequest = findParticipantSwapRequest(swapRequestId, authenticatedUserId());
+    SwapRequest swapRequest =
+        requireParticipant(swapRequestRepository.findById(swapRequestId), authenticatedUserId());
     return toResponse(findOrCreateConversation(swapRequest), swapRequest);
   }
 
   @Transactional
   public List<MessageResponse> getMessages(Long swapRequestId, Long afterId) {
-    SwapRequest swapRequest = findParticipantSwapRequest(swapRequestId, authenticatedUserId());
+    SwapRequest swapRequest =
+        requireParticipant(swapRequestRepository.findById(swapRequestId), authenticatedUserId());
     Conversation conversation = findOrCreateConversation(swapRequest);
     List<Message> messages =
         afterId == null
@@ -74,7 +75,9 @@ public class MessageService {
   @Transactional
   public MessageResponse sendMessage(Long swapRequestId, SendMessageRequest request) {
     Long userId = authenticatedUserId();
-    SwapRequest swapRequest = findParticipantSwapRequest(swapRequestId, userId);
+    // Locked so the request cannot be closed between this status check and the commit.
+    SwapRequest swapRequest =
+        requireParticipant(swapRequestRepository.findByIdForUpdate(swapRequestId), userId);
     if (READ_ONLY_STATUSES.contains(swapRequest.getStatus())) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "This conversation is read-only because the swap request is closed");
@@ -107,9 +110,8 @@ public class MessageService {
   }
 
   /** Returns 404 for non-participants too, so the request's existence is not revealed. */
-  private SwapRequest findParticipantSwapRequest(Long swapRequestId, Long userId) {
-    return swapRequestRepository
-        .findById(swapRequestId)
+  private SwapRequest requireParticipant(Optional<SwapRequest> swapRequest, Long userId) {
+    return swapRequest
         .filter(r -> participantIds(r).contains(userId))
         .orElseThrow(
             () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Swap request not found"));
@@ -121,18 +123,15 @@ public class MessageService {
         .collect(Collectors.toSet());
   }
 
-  /**
-   * Conversations are created with their swap request and backfilled by V17, so the fallback only
-   * guards against data written outside the service.
-   */
   private Conversation findOrCreateConversation(SwapRequest swapRequest) {
+    Long swapRequestId = swapRequest.getId();
     return conversationRepository
-        .findBySwapRequest_Id(swapRequest.getId())
-        .orElseGet(() -> {
-          Conversation conversation = new Conversation();
-          conversation.setSwapRequest(swapRequest);
-          return conversationRepository.save(conversation);
-        });
+        .findBySwapRequest_Id(swapRequestId)
+        .orElseGet(
+            () -> {
+              conversationRepository.insertIfMissing(swapRequestId);
+              return conversationRepository.findBySwapRequest_Id(swapRequestId).orElseThrow();
+            });
   }
 
   private Long authenticatedUserId() {
