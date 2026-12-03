@@ -20,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
+import ubb.inothershoes.entity.Conversation;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
@@ -28,6 +29,7 @@ import ubb.inothershoes.entity.User;
 import ubb.inothershoes.model.CreateSwapRequestRequest;
 import ubb.inothershoes.model.HomeResponse;
 import ubb.inothershoes.model.SwapRequestResponse;
+import ubb.inothershoes.repository.ConversationRepository;
 import ubb.inothershoes.repository.HomeAvailabilityRepository;
 import ubb.inothershoes.repository.HomeRepository;
 import ubb.inothershoes.repository.SwapRequestRepository;
@@ -40,6 +42,7 @@ class SwapRequestServiceTest {
     @Mock private HomeRepository homeRepository;
     @Mock private HomeAvailabilityRepository availabilityRepository;
     @Mock private HomeService homeService;
+    @Mock private ConversationRepository conversationRepository;
 
     @InjectMocks private SwapRequestService service;
 
@@ -78,6 +81,19 @@ class SwapRequestServiceTest {
         assertEquals(start.plusDays(6), response.getEndDate());
         assertEquals(100L, response.getRequesterHomeId());
         assertEquals(200L, response.getTargetHomeId());
+    }
+
+    @Test
+    void createsConversationWithTheRequest() {
+        stubHomes();
+        stubAvailability(myHome, start, start.plusDays(6));
+        stubAvailability(otherHome, start, start.plusDays(6));
+        when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
+
+        service.createSwapRequest(request(myHome, otherHome, start));
+
+        verify(conversationRepository)
+                .save(argThat((Conversation c) -> c.getSwapRequest().getTargetHome() == otherHome));
     }
 
     @Test
