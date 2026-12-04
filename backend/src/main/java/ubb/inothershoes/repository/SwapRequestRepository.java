@@ -27,6 +27,16 @@ public interface SwapRequestRepository extends JpaRepository<SwapRequest, Long> 
     Optional<SwapRequest> findByIdForUpdate(@Param("requestId") Long requestId);
 
     @Query("""
+      SELECT r FROM SwapRequest r
+      WHERE r.status = :status
+      AND (r.requesterHome.id = :homeId OR r.targetHome.id = :homeId)
+      ORDER BY r.startDate ASC
+      """)
+    List<SwapRequest> findReservationsForHome(
+            @Param("homeId") Long homeId,
+            @Param("status") SwapRequestStatus status);
+
+    @Query("""
       SELECT COUNT(r) > 0 FROM SwapRequest r
       WHERE r.status = :status
       AND (r.requesterHome.id IN :homeIds OR r.targetHome.id IN :homeIds)

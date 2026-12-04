@@ -495,6 +495,43 @@ paths:
         "404":
           description: Home or photo not found
 
+  /api/v1/homes/{homeId}/reserved-dates:
+    get:
+      tags:
+        - HomeReservations
+      operationId: getReservedHomeDates
+      summary: Get the reserved periods for a home without exposing participant data
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: homeId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Reserved intervals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - startDate
+                    - endDate
+                  properties:
+                    startDate:
+                      type: string
+                      format: date
+                    endDate:
+                      type: string
+                      format: date
+        '404':
+          description: Home not found
+
   /api/v1/homes/{homeId}/availability:
     parameters:
       - name: homeId
@@ -734,7 +771,7 @@ paths:
               schema:
                 $ref: './models.yaml#/components/schemas/ErrorResponse'
         '409':
-          description: A pending request for this home pair already exists, or the user reached the limit of 10 pending requests
+          description: A home is reserved for the selected dates, a pending request for this pair exists, or the user reached the limit of 10 pending requests
           content:
             application/json:
               schema:
@@ -990,124 +1027,6 @@ paths:
           description: Swap request not found
         '409':
           description: Only pending swap requests can be rejected
-
-  /api/v1/swap-requests/{swapRequestId}/conversation:
-    get:
-      tags:
-        - Messages
-      operationId: getConversation
-      summary: Get the conversation of a swap request (participants only)
-      security:
-        - bearerAuth: [ ]
-      parameters:
-        - name: swapRequestId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-      responses:
-        '200':
-          description: Conversation details
-          content:
-            application/json:
-              schema:
-                $ref: './models.yaml#/components/schemas/ConversationResponse'
-        '401':
-          description: Unauthorized
-        '404':
-          description: Swap request not found or the user is not a participant
-          content:
-            application/json:
-              schema:
-                $ref: './models.yaml#/components/schemas/ErrorResponse'
-
-  /api/v1/swap-requests/{swapRequestId}/messages:
-    get:
-      tags:
-        - Messages
-      operationId: getMessages
-      summary: Get the message history of a swap request, oldest first (participants only)
-      security:
-        - bearerAuth: [ ]
-      parameters:
-        - name: swapRequestId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-        - name: afterId
-          in: query
-          required: false
-          description: Only return messages with a higher id, so a reconnecting client can fetch what it missed
-          schema:
-            type: integer
-            format: int64
-      responses:
-        '200':
-          description: Messages in chronological order
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: './models.yaml#/components/schemas/MessageResponse'
-        '401':
-          description: Unauthorized
-        '404':
-          description: Swap request not found or the user is not a participant
-          content:
-            application/json:
-              schema:
-                $ref: './models.yaml#/components/schemas/ErrorResponse'
-    post:
-      tags:
-        - Messages
-      operationId: sendMessage
-      summary: Send a text message in the conversation of a swap request (participants only)
-      security:
-        - bearerAuth: [ ]
-      parameters:
-        - name: swapRequestId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: './models.yaml#/components/schemas/SendMessageRequest'
-      responses:
-        '201':
-          description: Message saved
-          content:
-            application/json:
-              schema:
-                $ref: './models.yaml#/components/schemas/MessageResponse'
-        '400':
-          description: Message is empty or longer than 2000 characters
-          content:
-            application/json:
-              schema:
-                $ref: './models.yaml#/components/schemas/ErrorResponse'
-        '401':
-          description: Unauthorized
-        '404':
-          description: Swap request not found or the user is not a participant
-          content:
-            application/json:
-              schema:
-                $ref: './models.yaml#/components/schemas/ErrorResponse'
-        '409':
-          description: The swap request was rejected or cancelled, so the conversation is read-only
-          content:
-            application/json:
-              schema:
-                $ref: './models.yaml#/components/schemas/ErrorResponse'
 
 components:
   securitySchemes:
