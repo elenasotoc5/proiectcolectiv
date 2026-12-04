@@ -18,12 +18,14 @@ const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 interface LoginPageProps {
     onNavigateBack: () => void;
     onNavigateToRegister: () => void;
+    onNavigateToEmailVerification?: (email: string) => void;
     onLoginSuccess: () => void;
 }
 
 export default function LoginPage({
     onNavigateBack,
     onNavigateToRegister,
+    onNavigateToEmailVerification,
     onLoginSuccess,
 }: LoginPageProps) {
     // State to manage input form data (email and password)
@@ -235,6 +237,15 @@ export default function LoginPage({
                                     Sign up
                                 </button>
                             </p>
+                            {onNavigateToEmailVerification && (
+                                <button
+                                    type="button"
+                                    onClick={() => onNavigateToEmailVerification(formData.email.trim())}
+                                    className="text-xs font-semibold text-primary hover:underline"
+                                >
+                                    Need to verify your email? Resend verification email
+                                </button>
+                            )}
                         </CardFooter>
                     </form>
                 </Card>

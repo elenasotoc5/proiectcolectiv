@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import HomePage from "@/features/homepage/HomePage";
 import RegisterPage from "@/features/auth/RegisterPage";
 import LoginPage from "@/features/auth/LoginPage";
+import EmailVerificationPage from "@/features/auth/EmailVerificationPage";
 import ProfilePage from "@/features/profile/ProfilePage";
 import AddHomePage from "@/features/home/AddHomePage";
 import MatchesPage from "@/features/matches/MatchesPage";
@@ -15,11 +16,16 @@ import DashboardSidebar, {
 } from "@/components/layout/DashboardSidebar";
 import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
 
-type AppView = "home" | "login" | "register" | DashboardView;
+type AppView = "home" | "login" | "register" | "email-verification" | DashboardView;
 
 function App() {
     const [selectedLikedHomeId, setSelectedLikedHomeId] = useState<number | null>(null);
+    const [verificationEmail, setVerificationEmail] = useState("");
     const [currentView, setCurrentView] = useState<AppView>(() => {
+        if (new URLSearchParams(window.location.search).has("token")) {
+            return "email-verification";
+        }
+
         if (!isUserAuthenticated()) {
             return "home";
         }
@@ -28,6 +34,7 @@ function App() {
 
         const validViews: AppView[] = [
             "home",
+            "email-verification",
             "dashboard",
             "explore",
             "liked-homes",
@@ -80,7 +87,21 @@ function App() {
             <LoginPage
                 onNavigateBack={() => setCurrentView("home")}
                 onNavigateToRegister={() => setCurrentView("register")}
+                onNavigateToEmailVerification={(email) => {
+                    setVerificationEmail(email);
+                    setCurrentView("email-verification");
+                }}
                 onLoginSuccess={() => navigateToProtectedPage("dashboard")}
+            />
+        );
+    }
+
+    if (currentView === "email-verification") {
+        return (
+            <EmailVerificationPage
+                onNavigateBack={() => setCurrentView("home")}
+                onNavigateToLogin={() => setCurrentView("login")}
+                initialEmail={verificationEmail}
             />
         );
     }
@@ -102,6 +123,10 @@ function App() {
             <LoginPage
                 onNavigateBack={() => setCurrentView("home")}
                 onNavigateToRegister={() => setCurrentView("register")}
+                onNavigateToEmailVerification={(email) => {
+                    setVerificationEmail(email);
+                    setCurrentView("email-verification");
+                }}
                 onLoginSuccess={() => navigateToProtectedPage("dashboard")}
             />
         );
