@@ -518,6 +518,43 @@ paths:
         "404":
           description: Home or photo not found
 
+  /api/v1/homes/{homeId}/reserved-dates:
+    get:
+      tags:
+        - HomeReservations
+      operationId: getReservedHomeDates
+      summary: Get the reserved periods for a home without exposing participant data
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: homeId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Reserved intervals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - startDate
+                    - endDate
+                  properties:
+                    startDate:
+                      type: string
+                      format: date
+                    endDate:
+                      type: string
+                      format: date
+        '404':
+          description: Home not found
+
   /api/v1/homes/{homeId}/availability:
     parameters:
       - name: homeId
@@ -757,7 +794,7 @@ paths:
               schema:
                 $ref: './models.yaml#/components/schemas/ErrorResponse'
         '409':
-          description: A pending request for this home pair already exists, or the user reached the limit of 10 pending requests
+          description: A home is reserved for the selected dates, a pending request for this pair exists, or the user reached the limit of 10 pending requests
           content:
             application/json:
               schema:
@@ -1014,8 +1051,6 @@ paths:
         '409':
           description: Only pending swap requests can be rejected
 
-
-  
 components:
   securitySchemes:
     bearerAuth:
