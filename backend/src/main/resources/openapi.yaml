@@ -95,6 +95,29 @@ paths:
               schema:
                 $ref: "./models.yaml#/components/schemas/ErrorResponse"
 
+  /api/v1/auth/verify-email:
+    get:
+      summary: Verify a user's email address using a token
+      operationId: verifyEmail
+      tags:
+        - Auth
+      parameters:
+        - name: token
+          in: query
+          required: true
+          description: Email verification token received by email
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Email verified successfully
+        "400":
+          description: Invalid or expired verification token
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ErrorResponse"
+
   /api/v1/users/{userId}/profile:
     get:
       summary: Get user profile, preferences, and host activities

@@ -120,7 +120,7 @@ class SwapRequestServiceIntegrationTest {
     }
 
     private SwapRequestResponse acceptAs(long requestId, TestHome recipient) {
-        var principal = new UserPrincipal(recipient.ownerId(), recipient.email(), "", List.of());
+        var principal = new UserPrincipal(recipient.ownerId(), recipient.email(), "",true, List.of());
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
         try {

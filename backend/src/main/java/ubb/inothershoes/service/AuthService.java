@@ -1,3 +1,4 @@
+
 package ubb.inothershoes.service;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -21,12 +22,17 @@ public class AuthService {
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
+  private final EmailVerificationService emailVerificationService;
 
   public AuthService(
-      UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+      UserRepository userRepository,
+      PasswordEncoder passwordEncoder,
+      JwtService jwtService,
+      EmailVerificationService emailVerificationService) {
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
     this.jwtService = jwtService;
+    this.emailVerificationService = emailVerificationService;
   }
 
   @Transactional
@@ -34,7 +40,8 @@ public class AuthService {
     String normalizedEmail = request.getEmail().toLowerCase().trim();
 
     if (userRepository.existsByEmail(normalizedEmail)) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is already registered");
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Email is already registered");
     }
 
     User user = new User();
@@ -48,8 +55,11 @@ public class AuthService {
     try {
       saved = userRepository.saveAndFlush(user);
     } catch (DataIntegrityViolationException e) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is already registered");
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Email is already registered");
     }
+
+    emailVerificationService.sendVerificationEmail(saved);
 
     UserResponse response = createUserResponse(saved);
     return response;
@@ -63,18 +73,21 @@ public class AuthService {
 
     if (user == null) {
       passwordEncoder.matches(request.getPassword(), DUMMY_HASH);
-      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+      throw new ResponseStatusException(
+          HttpStatus.UNAUTHORIZED, "Invalid email or password");
     }
 
-    if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
-      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid email or password");
+    if (!passwordEncoder.matches(
+        request.getPassword(), user.getPasswordHash())) {
+      throw new ResponseStatusException(
+          HttpStatus.UNAUTHORIZED, "Invalid email or password");
     }
 
     UserResponse response = createUserResponse(user);
     response.setAccessToken(jwtService.generateToken(user));
     return response;
   }
-
+  
   private UserResponse createUserResponse(User user) {
     UserResponse response = new UserResponse();
 
@@ -84,6 +97,8 @@ public class AuthService {
     response.setEmail(user.getEmail());
     response.setCreatedAt(user.getCreatedAt());
 
+    response.setEmailVerified(user.isEmailVerified());
+
     return response;
-  }
+}
 }
