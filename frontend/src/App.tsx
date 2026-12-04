@@ -1,7 +1,11 @@
+
 import { useEffect, useState } from "react";
+
 import HomePage from "@/features/homepage/HomePage";
 import RegisterPage from "@/features/auth/RegisterPage";
 import LoginPage from "@/features/auth/LoginPage";
+import VerifyEmailPage from "@/features/auth/VerifyEmailPage";
+
 import ProfilePage from "@/features/profile/ProfilePage";
 import AddHomePage from "@/features/home/AddHomePage";
 import MatchesPage from "@/features/matches/MatchesPage";
@@ -10,15 +14,27 @@ import ExploreHomesPage from "@/features/home/ExploreHomesPage";
 import LikedHomesPage from "@/features/home/LikedHomesPage";
 import HomeDetailsPage from "@/features/home/HomeDetailsPage";
 import SwapRequestsPage from "@/features/swap-requests/SwapRequestsPage";
+
 import DashboardSidebar, {
     type DashboardView,
 } from "@/components/layout/DashboardSidebar";
-import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
+
+import {
+    isUserAuthenticated,
+    clearStoredAuth,
+} from "@/lib/auth";
 
 type AppView = "home" | "login" | "register" | DashboardView;
 
 function App() {
-    const [selectedLikedHomeId, setSelectedLikedHomeId] = useState<number | null>(null);
+    // Dacă utilizatorul deschide linkul de verificare din email,
+    // afișăm pagina de verificare direct.
+    const isVerifyEmailPage =
+        window.location.pathname === "/verify-email";
+
+    const [selectedLikedHomeId, setSelectedLikedHomeId] =
+        useState<number | null>(null);
+
     const [currentView, setCurrentView] = useState<AppView>(() => {
         if (!isUserAuthenticated()) {
             return "home";
@@ -64,12 +80,20 @@ function App() {
         setCurrentView(view);
     };
 
+    // Pagina de verificare nu trebuie să ceară autentificare.
+    // Tokenul este preluat din URL de către VerifyEmailPage.
+    if (isVerifyEmailPage) {
+        return <VerifyEmailPage />;
+    }
+
     if (currentView === "register") {
         return (
             <RegisterPage
                 onNavigateBack={() => setCurrentView("home")}
                 onNavigateToLogin={() => setCurrentView("login")}
-                onNavigateToProfile={() => navigateToProtectedPage("profile")}
+                onNavigateToProfile={() =>
+                    navigateToProtectedPage("profile")
+                }
                 onRegisterSuccess={() => setCurrentView("login")}
             />
         );
@@ -80,7 +104,9 @@ function App() {
             <LoginPage
                 onNavigateBack={() => setCurrentView("home")}
                 onNavigateToRegister={() => setCurrentView("register")}
-                onLoginSuccess={() => navigateToProtectedPage("dashboard")}
+                onLoginSuccess={() =>
+                    navigateToProtectedPage("dashboard")
+                }
             />
         );
     }
@@ -91,7 +117,9 @@ function App() {
                 isLoggedIn={isUserAuthenticated()}
                 onGetStartedClick={() => setCurrentView("register")}
                 onSignInClick={() => setCurrentView("login")}
-                onProfileClick={() => navigateToProtectedPage("profile")}
+                onProfileClick={() =>
+                    navigateToProtectedPage("profile")
+                }
                 onLogout={handleLogout}
             />
         );
@@ -102,7 +130,9 @@ function App() {
             <LoginPage
                 onNavigateBack={() => setCurrentView("home")}
                 onNavigateToRegister={() => setCurrentView("register")}
-                onLoginSuccess={() => navigateToProtectedPage("dashboard")}
+                onLoginSuccess={() =>
+                    navigateToProtectedPage("dashboard")
+                }
             />
         );
     }
@@ -146,7 +176,9 @@ function App() {
                     <ExploreHomesPage />
                 ) : currentView === "swap-requests" ? (
                     <SwapRequestsPage
-                        onExplore={() => navigateToProtectedPage("explore")}
+                        onExplore={() =>
+                            navigateToProtectedPage("explore")
+                        }
                     />
                 ) : currentView === "liked-homes" ? (
                     selectedLikedHomeId !== null ? (
@@ -157,7 +189,9 @@ function App() {
                         />
                     ) : (
                         <LikedHomesPage
-                            onExplore={() => navigateToProtectedPage("explore")}
+                            onExplore={() =>
+                                navigateToProtectedPage("explore")
+                            }
                             onViewHome={setSelectedLikedHomeId}
                         />
                     )
@@ -166,6 +200,7 @@ function App() {
                         <h1 className="text-3xl font-bold">
                             {pageTitles[currentView]}
                         </h1>
+
                         <p className="mt-3 text-muted-foreground">
                             This section is coming soon.
                         </p>

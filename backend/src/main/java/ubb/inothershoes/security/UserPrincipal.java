@@ -1,3 +1,4 @@
+
 package ubb.inothershoes.security;
 
 import java.util.Collection;
@@ -12,13 +13,19 @@ public class UserPrincipal implements UserDetails {
   private final Long id;
   private final String email;
   private final String password;
+  private final boolean emailVerified;
   private final Collection<? extends GrantedAuthority> authorities;
 
   public UserPrincipal(
-      Long id, String email, String password, Collection<? extends GrantedAuthority> authorities) {
+      Long id,
+      String email,
+      String password,
+      boolean emailVerified,
+      Collection<? extends GrantedAuthority> authorities) {
     this.id = id;
     this.email = email;
     this.password = password;
+    this.emailVerified = emailVerified;
     this.authorities = authorities;
   }
 
@@ -27,6 +34,7 @@ public class UserPrincipal implements UserDetails {
         user.getId(),
         user.getEmail(),
         user.getPasswordHash(),
+        user.isEmailVerified(),
         Collections.singletonList(new SimpleGrantedAuthority("ROLE_USER")));
   }
 
@@ -36,6 +44,10 @@ public class UserPrincipal implements UserDetails {
 
   public String getEmail() {
     return email;
+  }
+
+  public boolean isEmailVerified() {
+    return emailVerified;
   }
 
   @Override

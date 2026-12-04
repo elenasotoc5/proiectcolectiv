@@ -27,6 +27,9 @@ public class User {
   @Column(name = "last_name")
   private String lastName;
 
+  @Column(name = "email_verified", nullable = false)
+  private boolean emailVerified = false;
+
   @Column(name = "gender")
   private String gender;
 
@@ -181,5 +184,13 @@ public class User {
 
   public void setUpdatedAt(OffsetDateTime updatedAt) {
     this.updatedAt = updatedAt;
+  }
+  
+  public boolean isEmailVerified() {
+    return emailVerified;
+  }
+
+  public void setEmailVerified(boolean emailVerified) {
+    this.emailVerified = emailVerified;
   }
 }
