@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "test": "vitest run --environment jsdom",
+    "test": "npm run test:chat && npm run test:calendar",
+    "test:chat": "node --test \"tests/**/*.test.ts\"",
+    "test:calendar": "vitest run --environment jsdom src/",
     "preview": "vite preview"
   },
   "dependencies": {
