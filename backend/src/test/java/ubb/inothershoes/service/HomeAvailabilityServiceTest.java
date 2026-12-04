@@ -79,6 +79,7 @@ class HomeAvailabilityServiceTest {
                 userId,
                 "test@example.com",
                 "password",
+                true,
                 List.of(new SimpleGrantedAuthority("ROLE_USER")));
 
         UsernamePasswordAuthenticationToken authentication =
