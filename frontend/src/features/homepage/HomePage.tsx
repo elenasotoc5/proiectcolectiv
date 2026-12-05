@@ -2,6 +2,7 @@
 import { ArrowRight, Globe2, House, HeartHandshake } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 import {
     Card,
     CardContent,
@@ -113,6 +114,12 @@ export default function HomePage({
                     </CardContent>
                 </Card>
             </section>
+
+            <footer className="border-t border-border px-6 py-6 text-center text-sm text-muted-foreground">
+                <Link to="/terms" className="hover:text-foreground hover:underline">
+                    Terms and Conditions
+                </Link>
+            </footer>
         </main>
     );
 }

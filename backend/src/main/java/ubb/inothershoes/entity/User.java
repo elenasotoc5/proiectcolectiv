@@ -63,6 +63,12 @@ public class User {
   @Column(name = "updated_at", nullable = false)
   private OffsetDateTime updatedAt = OffsetDateTime.now();
 
+  @Column(name = "terms_accepted_at")
+  private OffsetDateTime termsAcceptedAt;
+
+  @Column(name = "terms_version", length = 20)
+  private String termsVersion;
+
   public Long getId() {
     return id;
   }
@@ -181,5 +187,21 @@ public class User {
 
   public void setUpdatedAt(OffsetDateTime updatedAt) {
     this.updatedAt = updatedAt;
+  }
+
+  public OffsetDateTime getTermsAcceptedAt() {
+    return termsAcceptedAt;
+  }
+
+  public void setTermsAcceptedAt(OffsetDateTime termsAcceptedAt) {
+    this.termsAcceptedAt = termsAcceptedAt;
+  }
+
+  public String getTermsVersion() {
+    return termsVersion;
+  }
+
+  public void setTermsVersion(String termsVersion) {
+    this.termsVersion = termsVersion;
   }
 }

@@ -27,6 +27,7 @@ components:
         - lastName
         - email
         - password
+        - termsAccepted
       properties:
         firstName:
           type: string
@@ -49,6 +50,10 @@ components:
           minLength: 8
           maxLength: 72
           example: "SecretPassword123!"
+        termsAccepted:
+          type: boolean
+          description: Whether the user explicitly accepted the current Terms and Conditions.
+          example: true
 
     UserResponse:
       type: object
