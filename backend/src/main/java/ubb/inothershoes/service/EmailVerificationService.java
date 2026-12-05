@@ -12,11 +12,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.EmailVerificationToken;
 import ubb.inothershoes.entity.User;
@@ -32,42 +32,28 @@ public class EmailVerificationService {
 
   private final EmailVerificationTokenRepository tokenRepository;
   private final UserRepository userRepository;
-  private final JavaMailSender mailSender;
-  private final String mailHost;
-  private final String mailUsername;
-  private final String mailPassword;
-  private final String mailFrom;
+  private final BrevoEmailSender brevoEmailSender;
   private final String frontendUrl;
   private final boolean logVerificationLinks;
 
   public EmailVerificationService(
-      EmailVerificationTokenRepository tokenRepository,
-      UserRepository userRepository,
-      JavaMailSender mailSender,
-      @Value("${spring.mail.host:}") String mailHost,
-      @Value("${spring.mail.username:}") String mailUsername,
-      @Value("${spring.mail.password:}") String mailPassword,
-      @Value("${mail.from:}") String mailFrom,
-      @Value("${app.frontend-url:http://localhost:5173}") String frontendUrl,
-      @Value("${app.mail.log-verification-links:false}") boolean logVerificationLinks) {
+          EmailVerificationTokenRepository tokenRepository,
+          UserRepository userRepository,
+          BrevoEmailSender brevoEmailSender,
+          @Value("${app.frontend-url:http://localhost:5173}") String frontendUrl,
+          @Value("${app.mail.log-verification-links:false}") boolean logVerificationLinks) {
     this.tokenRepository = tokenRepository;
     this.userRepository = userRepository;
-    this.mailSender = mailSender;
-    this.mailHost = mailHost;
-    this.mailUsername = mailUsername;
-    this.mailPassword = mailPassword;
-    this.mailFrom = mailFrom;
+    this.brevoEmailSender = brevoEmailSender;
     this.frontendUrl = frontendUrl;
     this.logVerificationLinks = logVerificationLinks;
   }
 
   @Transactional(propagation = Propagation.REQUIRES_NEW)
   public void sendForNewUser(Long userId) {
-    User user =
-        userRepository
-            .findById(userId)
+    User user = userRepository.findById(userId)
             .orElseThrow(() -> new IllegalStateException("Registered user no longer exists"));
-    createAndSendToken(user);
+    createAndScheduleToken(user);
   }
 
   @Transactional
@@ -77,8 +63,7 @@ public class EmailVerificationService {
     }
 
     OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
-    EmailVerificationToken token =
-        tokenRepository
+    EmailVerificationToken token = tokenRepository
             .findByTokenHashForUpdate(hashToken(rawToken))
             .orElseThrow(EmailVerificationService::invalidToken);
 
@@ -103,21 +88,20 @@ public class EmailVerificationService {
 
     OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
     long tokensInLastHour =
-        tokenRepository.countByUser_IdAndCreatedAtAfter(user.getId(), now.minusHours(1));
+            tokenRepository.countByUser_IdAndCreatedAtAfter(user.getId(), now.minusHours(1));
     long tokensInLastMinute =
-        tokenRepository.countByUser_IdAndCreatedAtAfter(user.getId(), now.minusSeconds(60));
-
+            tokenRepository.countByUser_IdAndCreatedAtAfter(user.getId(), now.minusSeconds(60));
     if (tokensInLastMinute > 0 || tokensInLastHour >= MAX_TOKENS_PER_HOUR) {
       return;
     }
 
-    createAndSendToken(user);
+    createAndScheduleToken(user);
   }
 
-  private void createAndSendToken(User user) {
+  private void createAndScheduleToken(User user) {
     OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
     for (EmailVerificationToken previous :
-        tokenRepository.findAllByUser_IdAndUsedAtIsNull(user.getId())) {
+            tokenRepository.findAllByUser_IdAndUsedAtIsNull(user.getId())) {
       previous.setUsedAt(now);
     }
 
@@ -132,32 +116,39 @@ public class EmailVerificationService {
     tokenRepository.save(token);
 
     String link = frontendUrl.replaceAll("/+$", "") + "/?token=" + rawToken;
-    if (hasSmtpCredentials()) {
-      SimpleMailMessage message = new SimpleMailMessage();
-      message.setFrom(mailFrom);
-      message.setTo(user.getEmail());
-      message.setSubject("Verify your email address");
-      message.setText("Verify your email address using this link:\n\n" + link);
-      mailSender.send(message);
-    } else if (logVerificationLinks) {
-      logger.info(
-          "SMTP is not configured. Email verification link for {}: {}", user.getEmail(), link);
+    Long userId = user.getId();
+    Runnable delivery = () -> deliverVerificationLink(userId, user.getEmail(), link);
+
+    if (TransactionSynchronizationManager.isActualTransactionActive()
+            && TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+        @Override
+        public void afterCommit() {
+          delivery.run();
+        }
+      });
     } else {
-      logger.warn("SMTP is not configured; verification email was not sent");
+      delivery.run();
     }
   }
 
-  private boolean hasSmtpCredentials() {
-    return !mailHost.isBlank()
-        && !mailUsername.isBlank()
-        && !mailPassword.isBlank()
-        && !mailFrom.isBlank();
+  private void deliverVerificationLink(Long userId, String email, String link) {
+    if (!brevoEmailSender.isConfigured() && logVerificationLinks) {
+      logger.info("Brevo is not configured. Email verification link for {}: {}", email, link);
+      return;
+    }
+    try {
+      brevoEmailSender.sendVerificationEmail(email, link);
+    } catch (RuntimeException ex) {
+      logger.warn("Verification email delivery failed for user id {} ({}).",
+              userId, ex.getClass().getSimpleName());
+    }
   }
 
   private static String hashToken(String rawToken) {
     try {
-      byte[] hash =
-          MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.UTF_8));
+      byte[] hash = MessageDigest.getInstance("SHA-256")
+              .digest(rawToken.getBytes(StandardCharsets.UTF_8));
       return HexFormat.of().formatHex(hash);
     } catch (NoSuchAlgorithmException ex) {
       throw new IllegalStateException("SHA-256 is unavailable", ex);
@@ -166,6 +157,6 @@ public class EmailVerificationService {
 
   private static ResponseStatusException invalidToken() {
     return new ResponseStatusException(
-        HttpStatus.BAD_REQUEST, "Invalid or expired verification token");
+            HttpStatus.BAD_REQUEST, "Invalid or expired verification token");
   }
 }
