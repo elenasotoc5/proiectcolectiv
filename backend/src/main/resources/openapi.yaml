@@ -95,6 +95,58 @@ paths:
               schema:
                 $ref: "./models.yaml#/components/schemas/ErrorResponse"
 
+  /api/v1/auth/verify-email:
+    post:
+      summary: Verify an email address using its single-use token
+      operationId: verifyEmail
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./models.yaml#/components/schemas/EmailVerificationRequest"
+      responses:
+        "200":
+          description: Email verified successfully
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/EmailVerificationResponse"
+        "400":
+          description: Missing, unknown, expired, or already-used token
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ErrorResponse"
+
+  /api/v1/auth/resend-verification:
+    post:
+      summary: Resend an email verification link
+      operationId: resendVerification
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./models.yaml#/components/schemas/ResendVerificationRequest"
+      responses:
+        "200":
+          description: Generic response, including for unknown, verified, or rate-limited addresses
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/EmailVerificationResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ErrorResponse"
+
   /api/v1/users/{userId}/profile:
     get:
       summary: Get user profile, preferences, and host activities
