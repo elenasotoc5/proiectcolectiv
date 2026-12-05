@@ -17,6 +17,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { DashboardView } from "@/components/layout/DashboardSidebar";
 import { getAuthHeaders, getStoredUserId, clearStoredAuth } from "@/lib/auth";
+import { Link } from "react-router-dom";
 
 const API_URL =
     import.meta.env.API_URL || import.meta.env.VITE_API_URL || "http://localhost:8080";
@@ -277,6 +278,12 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
                     </CardHeader>
                 </Card>
             </div>
+
+            <footer className="border-t border-border pt-5 text-sm text-muted-foreground">
+                <Link to="/terms" className="hover:text-foreground hover:underline">
+                    Terms and Conditions
+                </Link>
+            </footer>
         </main>
     );
 }

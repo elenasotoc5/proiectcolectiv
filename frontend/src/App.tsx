@@ -14,10 +14,14 @@ import DashboardSidebar, {
     type DashboardView,
 } from "@/components/layout/DashboardSidebar";
 import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
+import { useLocation, useNavigate } from "react-router-dom";
+import TermsAndConditionsPage from "@/features/terms/TermsAndConditionsPage";
 
 type AppView = "home" | "login" | "register" | DashboardView;
 
 function App() {
+    const location = useLocation();
+    const navigate = useNavigate();
     const [selectedLikedHomeId, setSelectedLikedHomeId] = useState<number | null>(null);
     const [currentView, setCurrentView] = useState<AppView>(() => {
         if (!isUserAuthenticated()) {
@@ -47,6 +51,10 @@ function App() {
     useEffect(() => {
         sessionStorage.setItem("currentView", currentView);
     }, [currentView]);
+
+    if (location.pathname === "/terms") {
+        return <TermsAndConditionsPage onNavigateBack={() => navigate("/")} />;
+    }
 
     const handleLogout = () => {
         clearStoredAuth();

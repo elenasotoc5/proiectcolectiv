@@ -3,6 +3,8 @@ import { House, ArrowLeft, CheckCircle2, AlertCircle, Loader2 } from "lucide-rea
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Link } from "react-router-dom";
 import {
     Card,
     CardContent,
@@ -34,6 +36,7 @@ export default function RegisterPage({
         email: "",
         password: "",
         confirmPassword: "",
+        termsAccepted: false,
     });
 
     const [errorMessage, setErrorMessage] = useState("");
@@ -75,6 +78,11 @@ export default function RegisterPage({
             return false;
         }
 
+        if (!formData.termsAccepted) {
+            setErrorMessage("You must accept the Terms and Conditions to register.");
+            return false;
+        }
+
         return true;
     };
 
@@ -101,6 +109,7 @@ export default function RegisterPage({
                     lastName: formData.lastName.trim(),
                     email: formData.email.trim(),
                     password: formData.password,
+                    termsAccepted: formData.termsAccepted,
                 }),
             });
 
@@ -126,6 +135,7 @@ export default function RegisterPage({
                 email: "",
                 password: "",
                 confirmPassword: "",
+                termsAccepted: false,
             });
         } catch (err) {
             // Log actual error details for debugging purposes
@@ -264,6 +274,38 @@ export default function RegisterPage({
                                     onChange={handleChange}
                                     disabled={isLoading}
                                 />
+                            </div>
+
+                            <div className="flex items-start gap-2">
+                                <Checkbox
+                                    id="termsAccepted"
+                                    checked={formData.termsAccepted}
+                                    onCheckedChange={(checked) => {
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            termsAccepted: checked === true,
+                                        }));
+                                        setErrorMessage("");
+                                    }}
+                                    disabled={isLoading}
+                                    aria-describedby="terms-description"
+                                />
+                                <Label
+                                    htmlFor="termsAccepted"
+                                    id="terms-description"
+                                    className="text-sm leading-5 font-normal"
+                                >
+                                    I have read and agree to the{" "}
+                                    <Link
+                                        to="/terms"
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-semibold text-primary underline-offset-4 hover:underline"
+                                    >
+                                        Terms and Conditions
+                                    </Link>
+                                    .
+                                </Label>
                             </div>
                         </CardContent>
 
