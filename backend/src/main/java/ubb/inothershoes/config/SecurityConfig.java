@@ -21,7 +21,7 @@ import ubb.inothershoes.security.JwtAuthenticationFilter;
 public class SecurityConfig {
 
   public static final List<String> ALLOWED_ORIGINS =
-      List.of("http://localhost:3000", "http://localhost:5173", "http://localhost:5174");
+      List.of("http://localhost:3000", "http://localhost:5173", "http://localhost:5174", "https://lifeswap.online");
 
   private final JwtAuthenticationFilter jwtAuthenticationFilter;
   private final CustomAuthenticationEntryPoint authenticationEntryPoint;
