@@ -82,9 +82,14 @@ export default function EmailVerificationPage({
     onNavigateToLogin,
     initialEmail,
 }: EmailVerificationPageProps) {
-    const query = new URLSearchParams(window.location.search);
-    const hasTokenParameter = query.has("token");
-    const token = query.get("token") ?? "";
+    const [verificationLink] = useState(() => {
+        const query = new URLSearchParams(window.location.search);
+        return {
+            hasTokenParameter: query.has("token"),
+            token: query.get("token") ?? "",
+        };
+    });
+    const { hasTokenParameter, token } = verificationLink;
     const [verificationState, setVerificationState] = useState<VerificationState>("loading");
     const [verificationError, setVerificationError] = useState("");
     const [verificationAttempt, setVerificationAttempt] = useState(0);
@@ -92,6 +97,18 @@ export default function EmailVerificationPage({
     const [resendLoading, setResendLoading] = useState(false);
     const [resendError, setResendError] = useState("");
     const [resendSuccess, setResendSuccess] = useState("");
+
+    useEffect(() => {
+        if (!hasTokenParameter) return;
+
+        const url = new URL(window.location.href);
+        url.searchParams.delete("token");
+        window.history.replaceState(
+            window.history.state,
+            "",
+            `${url.pathname}${url.search}${url.hash}`,
+        );
+    }, [hasTokenParameter]);
 
     useEffect(() => {
         if (!hasTokenParameter) return;
