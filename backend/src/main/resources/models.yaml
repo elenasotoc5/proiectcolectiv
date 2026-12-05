@@ -361,6 +361,8 @@ components:
 
     MatchResponse:
       type: object
+      required:
+        - ownerName
       properties:
         homeId:
           type: integer
@@ -370,6 +372,9 @@ components:
           type: integer
           format: int64
           example: 3
+        ownerName:
+          type: string
+          example: "John Doe"
         title:
           type: string
         city:
