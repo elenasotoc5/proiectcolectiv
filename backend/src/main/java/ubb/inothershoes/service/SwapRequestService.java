@@ -153,6 +153,24 @@ public class SwapRequestService {
         return respondToSwapRequest(requestId, false);
     }
 
+    @Transactional
+    public SwapRequestResponse cancelSwapRequest(Long requestId) {
+        Long userId = authenticatedUserId();
+        SwapRequest request = swapRequestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Swap request not found"));
+
+        if (!request.getRequesterHome().getOwner().getId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the requester can cancel a swap request");
+        }
+
+        if (request.getStatus() != SwapRequestStatus.PENDING) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Only pending swap requests can be cancelled");
+        }
+
+        request.setStatus(SwapRequestStatus.CANCELLED);
+        return toResponse(swapRequestRepository.saveAndFlush(request));
+    }
+
     private SwapRequestResponse respondToSwapRequest(Long requestId, boolean accept) {
         Long userId = authenticatedUserId();
         SwapRequest request = swapRequestRepository.findByIdForUpdate(requestId)
