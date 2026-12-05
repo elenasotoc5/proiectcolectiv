@@ -6,20 +6,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.clearInvocations;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.util.HexFormat;
 import java.util.Optional;
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,14 +47,8 @@ class EmailVerificationServiceTest {
 
   @BeforeEach
   void setUp() {
-    service =
-            new EmailVerificationService(
-                    tokenRepository,
-                    userRepository,
-                    brevoEmailSender,
-                    "http://localhost:5173",
-                    false
-            );
+    service = new EmailVerificationService(
+            tokenRepository, userRepository, brevoEmailSender, "http://localhost:5173", false);
   }
 
   @Test
@@ -64,7 +60,7 @@ class EmailVerificationServiceTest {
     token.setTokenHash(hashToken(RAW_TOKEN));
     token.setExpiresAt(OffsetDateTime.now().plusHours(1));
     when(tokenRepository.findByTokenHashForUpdate(hashToken(RAW_TOKEN)))
-        .thenReturn(Optional.of(token));
+            .thenReturn(Optional.of(token));
 
     service.verify(RAW_TOKEN);
 
@@ -74,17 +70,17 @@ class EmailVerificationServiceTest {
     verify(tokenRepository).save(token);
 
     ResponseStatusException repeatedUse =
-        assertThrows(ResponseStatusException.class, () -> service.verify(RAW_TOKEN));
+            assertThrows(ResponseStatusException.class, () -> service.verify(RAW_TOKEN));
     assertEquals(HttpStatus.BAD_REQUEST, repeatedUse.getStatusCode());
   }
 
   @Test
   void verifyRejectsUnknownTokenAsBadRequest() throws NoSuchAlgorithmException {
     when(tokenRepository.findByTokenHashForUpdate(hashToken(RAW_TOKEN)))
-        .thenReturn(Optional.empty());
+            .thenReturn(Optional.empty());
 
     ResponseStatusException exception =
-        assertThrows(ResponseStatusException.class, () -> service.verify(RAW_TOKEN));
+            assertThrows(ResponseStatusException.class, () -> service.verify(RAW_TOKEN));
 
     assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
     verifyNoInteractions(userRepository);
@@ -95,9 +91,10 @@ class EmailVerificationServiceTest {
     User user = new User();
     user.setId(9L);
     user.setEmail("person@example.com");
-    when(userRepository.findByEmailForUpdate("person@example.com")).thenReturn(Optional.of(user));
+    when(userRepository.findByEmailForUpdate("person@example.com"))
+            .thenReturn(Optional.of(user));
     when(tokenRepository.countByUser_IdAndCreatedAtAfter(eq(user.getId()), any()))
-        .thenReturn(1L);
+            .thenReturn(1L);
 
     service.resend("Person@example.com");
 
@@ -106,57 +103,55 @@ class EmailVerificationServiceTest {
   }
 
   @Test
-  void logsVerificationLinkOnlyWhenExplicitlyEnabled() {
+  void configuredBrevoReceivesVerificationLink() {
     User user = new User();
     user.setId(11L);
     user.setEmail("person@example.com");
     when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+    when(brevoEmailSender.isConfigured()).thenReturn(true);
+
+    service.sendForNewUser(user.getId());
+
+    verify(brevoEmailSender).sendVerificationEmail(
+            eq("person@example.com"), startsWith("http://localhost:5173/?token="));
+  }
+
+  @Test
+  void logsVerificationLinkOnlyWhenExplicitlyEnabledWithoutBrevo() {
+    User user = new User();
+    user.setId(12L);
+    user.setEmail("person@example.com");
+    when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
 
     Logger logger = (Logger) LoggerFactory.getLogger(EmailVerificationService.class);
+    boolean additive = logger.isAdditive();
     ListAppender<ILoggingEvent> appender = new ListAppender<>();
     appender.start();
-    boolean additive = logger.isAdditive();
     logger.setAdditive(false);
     logger.addAppender(appender);
     try {
       service.sendForNewUser(user.getId());
 
-      assertTrue(
-          appender.list.stream()
+      assertTrue(appender.list.stream()
               .noneMatch(event -> event.getFormattedMessage().contains("?token=")));
-    } finally {
-      logger.detachAppender(appender);
-      logger.setAdditive(additive);
-    }
 
-    EmailVerificationService developmentService =
-            new EmailVerificationService(
-                    tokenRepository,
-                    userRepository,
-                    brevoEmailSender,
-                    "http://localhost:5173",
-                    true
-            );
-    appender = new ListAppender<>();
-    appender.start();
-    additive = logger.isAdditive();
-    logger.setAdditive(false);
-    logger.addAppender(appender);
-    try {
+      appender.list.clear();
+      clearInvocations(brevoEmailSender);
+      EmailVerificationService developmentService = new EmailVerificationService(
+              tokenRepository, userRepository, brevoEmailSender, "http://localhost:5173", true);
       developmentService.sendForNewUser(user.getId());
-
-      assertTrue(
-          appender.list.stream()
+      assertTrue(appender.list.stream()
               .anyMatch(event -> event.getFormattedMessage().contains("?token=")));
+      verify(brevoEmailSender, never()).sendVerificationEmail(any(), any());
     } finally {
       logger.detachAppender(appender);
       logger.setAdditive(additive);
+      appender.stop();
     }
   }
 
   private static String hashToken(String token) throws NoSuchAlgorithmException {
-    return HexFormat.of()
-        .formatHex(
+    return HexFormat.of().formatHex(
             MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
   }
 }
