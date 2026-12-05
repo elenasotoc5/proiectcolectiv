@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { format, isBefore, parseISO, startOfToday } from "date-fns";
+import { useEffect, useRef, useState } from "react";
+import { format, isAfter, isBefore, parseISO, startOfToday } from "date-fns";
 import {
     AlertCircle,
     ArrowLeft,
@@ -42,13 +42,17 @@ const STATUS_STYLES: Record<SwapRequestStatus, { label: string; className: strin
     CANCELLED: { label: "Cancelled", className: "bg-muted text-muted-foreground" },
 };
 
-function StatusBadge({ status }: { status: SwapRequestStatus }) {
+function StatusBadge({ status, label }: { status: SwapRequestStatus; label?: string }) {
     const style = STATUS_STYLES[status] ?? STATUS_STYLES.PENDING;
     return (
         <Badge variant="outline" className={cn("rounded-full", style.className)}>
-            {style.label}
+            {label ?? style.label}
         </Badge>
     );
+}
+
+function isExpiredPending(request: SwapRequest, today = startOfToday()): boolean {
+    return request.status === "PENDING" && isBefore(parseISO(request.startDate), today);
 }
 
 function formatPeriod(request: SwapRequest): string {
@@ -82,12 +86,16 @@ function RequestCard({
                          onOpen,
                          onCancel,
                          cancelling,
+                         cancelDisabled,
+                         cancelError,
                      }: {
     request: SwapRequest;
     direction: Direction;
     onOpen: () => void;
     onCancel?: (id: number) => Promise<void>;
     cancelling?: boolean;
+    cancelDisabled?: boolean;
+    cancelError?: string;
 }) {
     const { mine, theirs } = homesFor(request, direction);
     return (
@@ -111,7 +119,7 @@ function RequestCard({
                         </div>
                     ))}
                     <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-                        <StatusBadge status={request.status} />
+                        <StatusBadge status={request.status} label={isExpiredPending(request) ? "Expired" : undefined} />
                         <span className="flex items-center gap-1 text-xs text-muted-foreground">
                             <CalendarDays className="size-3" />{formatPeriod(request)}
                         </span>
@@ -124,12 +132,17 @@ function RequestCard({
                         variant="outline"
                         size="sm"
                         onClick={() => void onCancel(request.id)}
-                        disabled={cancelling}
+                        disabled={cancelDisabled}
                     >
                         {cancelling && <Loader2 className="mr-2 size-4 animate-spin" />}
                         Cancel
                     </Button>
                 </div>
+            )}
+            {cancelError && (
+                <p role="alert" className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                    {cancelError}
+                </p>
             )}
         </div>
     );
@@ -180,6 +193,7 @@ function RequestDetails({
 
     const respond = async (action: "accept" | "reject") => {
         if (!request || request.status !== "PENDING" || submitting) return;
+        if (action === "accept" && isExpiredPending(request)) return;
         setSubmitting(true);
         setActionError("");
         setSuccess("");
@@ -232,7 +246,7 @@ function RequestDetails({
                 <>
                     <div className="space-y-2">
                         <div className="flex flex-wrap items-center gap-2">
-                            <StatusBadge status={request.status} />
+                            <StatusBadge status={request.status} label={isExpiredPending(request) ? "Expired" : undefined} />
                             <span className="text-xs text-muted-foreground">
                                 {direction === "sent" ? "Sent by you" : "Received"}
                                 {request.createdAt ? ` on ${format(parseISO(request.createdAt), "MMM d, yyyy")}` : ""}
@@ -254,12 +268,14 @@ function RequestDetails({
 
                     {request.status === "PENDING" && (
                         <p className="rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground">
-                            {direction === "sent"
+                            {isExpiredPending(request)
+                                ? "This request has expired because its exchange dates have passed."
+                                : direction === "sent"
                                 ? "Waiting for the owner to accept or reject this request."
                                 : "This request is waiting for your answer."}
                         </p>
                     )}
-                    {direction === "received" && request.status === "PENDING" && (
+                    {direction === "received" && request.status === "PENDING" && !isExpiredPending(request) && (
                         <div className="flex flex-wrap gap-3">
                             <Button onClick={() => void respond("accept")} disabled={submitting}>
                                 {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
@@ -300,10 +316,27 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     const [reloadKey, setReloadKey] = useState(0);
     const [tab, setTab] = useState<Direction>("sent");
     const [openRequestId, setOpenRequestId] = useState<number | null>(null);
+    const [cancellingId, setCancellingId] = useState<number | null>(null);
+    const [cancelErrors, setCancelErrors] = useState<Record<number, string>>({});
+    const cancellationLock = useRef<number | null>(null);
 
     const cancelSentRequest = async (id: number) => {
-        const updated = await cancelSwapRequest(id);
-        setSent((requests) => requests.map((request) => request.id === id ? updated : request));
+        if (cancellationLock.current !== null) return;
+        cancellationLock.current = id;
+        setCancellingId(id);
+        setCancelErrors((errors) => ({ ...errors, [id]: "" }));
+        try {
+            const updated = await cancelSwapRequest(id);
+            setSent((requests) => requests.map((request) => request.id === id ? updated : request));
+        } catch (err) {
+            setCancelErrors((errors) => ({
+                ...errors,
+                [id]: err instanceof Error ? err.message : "Could not cancel swap request",
+            }));
+        } finally {
+            cancellationLock.current = null;
+            setCancellingId(null);
+        }
     };
 
     useEffect(() => {
@@ -341,7 +374,8 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     ];
     const today = startOfToday();
     const sections = [
-        { title: "Upcoming", items: entries.filter(({ request }) => request.status === "ACCEPTED" && !isBefore(parseISO(request.endDate), today)) },
+        { title: "Upcoming", items: entries.filter(({ request }) => request.status === "ACCEPTED" && isAfter(parseISO(request.startDate), today)) },
+        { title: "Ongoing", items: entries.filter(({ request }) => request.status === "ACCEPTED" && !isAfter(parseISO(request.startDate), today) && !isBefore(parseISO(request.endDate), today)) },
         { title: "Completed", items: entries.filter(({ request }) => request.status === "ACCEPTED" && isBefore(parseISO(request.endDate), today)) },
         { title: "Sent", items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && direction === "sent") },
         { title: "Received", items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && direction === "received") },
@@ -379,12 +413,22 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
                 ) : sections.map(({ title, items }) => (
                     <section key={title} className="space-y-3">
                         <h2 className="text-xl font-semibold">{title}</h2>
-                        {items.length === 0 ? <p className="text-sm text-muted-foreground">No {title.toLowerCase()} exchanges.</p> : (
+                        {items.length === 0 ? (
+                            <div className="space-y-3">
+                                <p className="text-sm text-muted-foreground">No {title.toLowerCase()} exchanges.</p>
+                                {title === "Sent" && onExplore && (
+                                    <Button className="rounded-full" onClick={onExplore}>Explore Homes</Button>
+                                )}
+                            </div>
+                        ) : (
                             <div className="space-y-3">
                                 {items.map(({ request, direction }) => (
                                     <RequestCard key={`${direction}-${request.id}`} request={request} direction={direction}
                                         onOpen={() => { setTab(direction); setOpenRequestId(request.id); }}
-                                        onCancel={direction === "sent" && request.status === "PENDING" ? cancelSentRequest : undefined} />
+                                        onCancel={direction === "sent" && request.status === "PENDING" ? cancelSentRequest : undefined}
+                                        cancelling={cancellingId === request.id}
+                                        cancelDisabled={cancellingId !== null}
+                                        cancelError={cancelErrors[request.id]} />
                                 ))}
                             </div>
                         )}
