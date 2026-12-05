@@ -27,7 +27,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.EmailVerificationToken;
 import ubb.inothershoes.entity.User;
@@ -40,23 +39,20 @@ class EmailVerificationServiceTest {
 
   @Mock private EmailVerificationTokenRepository tokenRepository;
   @Mock private UserRepository userRepository;
-  @Mock private JavaMailSender mailSender;
+  @Mock private BrevoEmailSender brevoEmailSender;
 
   private EmailVerificationService service;
 
   @BeforeEach
   void setUp() {
     service =
-        new EmailVerificationService(
-            tokenRepository,
-            userRepository,
-            mailSender,
-            "",
-            "",
-            "",
-            "",
-            "http://localhost:5173",
-            false);
+            new EmailVerificationService(
+                    tokenRepository,
+                    userRepository,
+                    brevoEmailSender,
+                    "http://localhost:5173",
+                    false
+            );
   }
 
   @Test
@@ -106,7 +102,7 @@ class EmailVerificationServiceTest {
     service.resend("Person@example.com");
 
     verify(tokenRepository, never()).save(any());
-    verifyNoInteractions(mailSender);
+    verifyNoInteractions(brevoEmailSender);
   }
 
   @Test
@@ -127,9 +123,6 @@ class EmailVerificationServiceTest {
 
       assertTrue(
           appender.list.stream()
-              .anyMatch(event -> event.getFormattedMessage().contains("verification email")));
-      assertTrue(
-          appender.list.stream()
               .noneMatch(event -> event.getFormattedMessage().contains("?token=")));
     } finally {
       logger.detachAppender(appender);
@@ -137,16 +130,13 @@ class EmailVerificationServiceTest {
     }
 
     EmailVerificationService developmentService =
-        new EmailVerificationService(
-            tokenRepository,
-            userRepository,
-            mailSender,
-            "",
-            "",
-            "",
-            "",
-            "http://localhost:5173",
-            true);
+            new EmailVerificationService(
+                    tokenRepository,
+                    userRepository,
+                    brevoEmailSender,
+                    "http://localhost:5173",
+                    true
+            );
     appender = new ListAppender<>();
     appender.start();
     additive = logger.isAdditive();

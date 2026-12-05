@@ -12,8 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,31 +30,20 @@ public class EmailVerificationService {
 
   private final EmailVerificationTokenRepository tokenRepository;
   private final UserRepository userRepository;
-  private final JavaMailSender mailSender;
-  private final String mailHost;
-  private final String mailUsername;
-  private final String mailPassword;
-  private final String mailFrom;
+  private final BrevoEmailSender brevoEmailSender;
   private final String frontendUrl;
   private final boolean logVerificationLinks;
 
   public EmailVerificationService(
-      EmailVerificationTokenRepository tokenRepository,
-      UserRepository userRepository,
-      JavaMailSender mailSender,
-      @Value("${spring.mail.host:}") String mailHost,
-      @Value("${spring.mail.username:}") String mailUsername,
-      @Value("${spring.mail.password:}") String mailPassword,
-      @Value("${mail.from:}") String mailFrom,
-      @Value("${app.frontend-url:http://localhost:5173}") String frontendUrl,
-      @Value("${app.mail.log-verification-links:false}") boolean logVerificationLinks) {
+          EmailVerificationTokenRepository tokenRepository,
+          UserRepository userRepository,
+          BrevoEmailSender brevoEmailSender,
+          @Value("${app.frontend-url:http://localhost:5173}") String frontendUrl,
+          @Value("${app.mail.log-verification-links:false}") boolean logVerificationLinks) {
+
     this.tokenRepository = tokenRepository;
     this.userRepository = userRepository;
-    this.mailSender = mailSender;
-    this.mailHost = mailHost;
-    this.mailUsername = mailUsername;
-    this.mailPassword = mailPassword;
-    this.mailFrom = mailFrom;
+    this.brevoEmailSender = brevoEmailSender;
     this.frontendUrl = frontendUrl;
     this.logVerificationLinks = logVerificationLinks;
   }
@@ -132,27 +119,13 @@ public class EmailVerificationService {
     tokenRepository.save(token);
 
     String link = frontendUrl.replaceAll("/+$", "") + "/?token=" + rawToken;
-    if (hasSmtpCredentials()) {
-      SimpleMailMessage message = new SimpleMailMessage();
-      message.setFrom(mailFrom);
-      message.setTo(user.getEmail());
-      message.setSubject("Verify your email address");
-      message.setText("Verify your email address using this link:\n\n" + link);
-      mailSender.send(message);
-    } else if (logVerificationLinks) {
-      logger.info(
-          "SMTP is not configured. Email verification link for {}: {}", user.getEmail(), link);
-    } else {
-      logger.warn("SMTP is not configured; verification email was not sent");
+    if (logVerificationLinks) {
+      logger.info("Email verification link for {}: {}", user.getEmail(), link);
     }
+
+    brevoEmailSender.sendVerificationEmail(user.getEmail(), link);
   }
 
-  private boolean hasSmtpCredentials() {
-    return !mailHost.isBlank()
-        && !mailUsername.isBlank()
-        && !mailPassword.isBlank()
-        && !mailFrom.isBlank();
-  }
 
   private static String hashToken(String rawToken) {
     try {
