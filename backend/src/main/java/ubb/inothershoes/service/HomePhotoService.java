@@ -1,15 +1,18 @@
 package ubb.inothershoes.service;
 
 import java.io.IOException;
+import com.cloudinary.Cloudinary;
+import com.cloudinary.utils.ObjectUtils;
+import java.util.Map;
 import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
 import org.springframework.http.HttpStatus;
@@ -36,15 +39,26 @@ public class HomePhotoService {
   private final HomePhotoRepository photoRepository;
   private final HomeRepository homeRepository;
   private final Path uploadDirectory;
+  private final Cloudinary cloudinary;
   private static final Logger LOGGER = Logger.getLogger(HomePhotoService.class.getName());
 
+  @Autowired
   public HomePhotoService(
-      HomePhotoRepository photoRepository,
-      HomeRepository homeRepository,
-      @Value("${home.upload.dir:${HOME_UPLOAD_DIR:uploads}}") String uploadDir) {
+          HomePhotoRepository photoRepository,
+          HomeRepository homeRepository,
+          @Value("${home.upload.dir:${HOME_UPLOAD_DIR:uploads}}") String uploadDir) {
+    this(photoRepository, homeRepository, uploadDir, new Cloudinary());
+  }
+
+  HomePhotoService(
+          HomePhotoRepository photoRepository,
+          HomeRepository homeRepository,
+          String uploadDir,
+          Cloudinary cloudinary) {
     this.photoRepository = photoRepository;
     this.homeRepository = homeRepository;
     this.uploadDirectory = Path.of(uploadDir).toAbsolutePath().normalize();
+    this.cloudinary = cloudinary;
   }
 
   @Transactional
@@ -84,39 +98,50 @@ public class HomePhotoService {
         extension = ".webp";
       } else {
         throw new ResponseStatusException(
-            HttpStatus.BAD_REQUEST, "Only JPEG, PNG and WebP images are allowed");
+                HttpStatus.BAD_REQUEST, "Only JPEG, PNG and WebP images are allowed");
       }
     } catch (IOException e) {
       throw new ResponseStatusException(
-          HttpStatus.INTERNAL_SERVER_ERROR, "Could not inspect image", e);
+              HttpStatus.INTERNAL_SERVER_ERROR, "Could not inspect image", e);
     }
 
-    String fileName = UUID.randomUUID() + extension;
-    Path target = uploadDirectory.resolve(fileName);
-
+    String publicId = "lifeswap/homes/" + homeId + "/" + UUID.randomUUID();
+    String cloudinaryFileName = null;
     try {
-      Files.createDirectories(uploadDirectory);
-
-      try (var input = file.getInputStream()) {
-        Files.copy(input, target, StandardCopyOption.REPLACE_EXISTING);
+      Map<?, ?> uploaded = cloudinary.uploader().upload(
+              file.getBytes(),
+              ObjectUtils.asMap("public_id", publicId, "overwrite", false, "resource_type", "image"));
+      String actualPublicId = String.valueOf(uploaded.get("public_id"));
+      String format = String.valueOf(uploaded.get("format"));
+      if ("null".equals(format) || !format.matches("[a-zA-Z0-9]+")) {
+        throw new IOException("Cloudinary returned an invalid image format");
       }
+      cloudinaryFileName = "cloudinary:" + actualPublicId + "." + format;
 
       HomePhoto photo = new HomePhoto();
       photo.setHome(home);
-      photo.setFileName(fileName);
+      photo.setFileName(cloudinaryFileName);
       photo.setContentType(contentType);
       photo.setDisplayOrder((int) photoRepository.countByHomeId(homeId));
+      HomePhoto saved = photoRepository.save(photo);
 
-      return photoRepository.save(photo);
-
-    } catch (Exception e) {
-      try {
-        Files.deleteIfExists(target);
-      } catch (IOException ignored) {
+      final String uploadedFileName = cloudinaryFileName;
+      if (TransactionSynchronizationManager.isSynchronizationActive()) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+          @Override
+          public void afterCompletion(int status) {
+            if (status != TransactionSynchronization.STATUS_COMMITTED) {
+              deleteFileQuietly(uploadedFileName);
+            }
+          }
+        });
       }
-
+      return saved;
+    } catch (Exception e) {
+      deleteFileQuietly(cloudinaryFileName != null
+              ? cloudinaryFileName : "cloudinary:" + publicId + extension);
       throw new ResponseStatusException(
-          HttpStatus.INTERNAL_SERVER_ERROR, "Could not save image", e);
+              HttpStatus.INTERNAL_SERVER_ERROR, "Could not save image to Cloudinary", e);
     }
   }
 
@@ -136,10 +161,10 @@ public class HomePhotoService {
     getOwnedHome(homeId);
 
     HomePhoto photo =
-        photoRepository
-            .findById(photoId)
-            .orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found"));
+            photoRepository
+                    .findById(photoId)
+                    .orElseThrow(
+                            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found"));
 
     if (!photo.getHome().getId().equals(homeId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo does not belong to this home");
@@ -156,14 +181,14 @@ public class HomePhotoService {
     photoRepository.saveAll(remaining);
 
     if (TransactionSynchronizationManager.isActualTransactionActive()
-        && TransactionSynchronizationManager.isSynchronizationActive()) {
+            && TransactionSynchronizationManager.isSynchronizationActive()) {
       TransactionSynchronizationManager.registerSynchronization(
-          new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-              deleteFileQuietly(fileName);
-            }
-          });
+              new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                  deleteFileQuietly(fileName);
+                }
+              });
     } else {
       deleteFileQuietly(fileName);
     }
@@ -178,9 +203,9 @@ public class HomePhotoService {
     }
 
     Home home =
-        homeRepository
-            .findById(homeId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
+            homeRepository
+                    .findById(homeId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
 
     if (!home.getOwner().getId().equals(principal.getId())) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You do not own this home");
@@ -195,20 +220,20 @@ public class HomePhotoService {
 
   private boolean isPng(byte[] b) {
     return b.length >= 8
-        && (b[0] & 0xFF) == 0x89
-        && b[1] == 'P'
-        && b[2] == 'N'
-        && b[3] == 'G'
-        && (b[4] & 0xFF) == 13
-        && (b[5] & 0xFF) == 10
-        && (b[6] & 0xFF) == 26
-        && (b[7] & 0xFF) == 10;
+            && (b[0] & 0xFF) == 0x89
+            && b[1] == 'P'
+            && b[2] == 'N'
+            && b[3] == 'G'
+            && (b[4] & 0xFF) == 13
+            && (b[5] & 0xFF) == 10
+            && (b[6] & 0xFF) == 26
+            && (b[7] & 0xFF) == 10;
   }
 
   private boolean isWebp(byte[] b) {
     return b.length >= 12
-        && new String(b, 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("RIFF")
-        && new String(b, 8, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("WEBP");
+            && new String(b, 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("RIFF")
+            && new String(b, 8, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("WEBP");
   }
 
   @Transactional(readOnly = true)
@@ -217,23 +242,31 @@ public class HomePhotoService {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found");
     }
 
-    Path imagePath = uploadDirectory.resolve(photo.getFileName()).normalize();
+    String fileName = photo.getFileName();
+    if (fileName != null && fileName.startsWith("cloudinary:")) {
+      String asset = fileName.substring("cloudinary:".length());
+      try {
+        String deliveryUrl = cloudinary.url().secure(true).resourceType("image").generate(asset);
+        return new UrlResource(deliveryUrl);
+      } catch (MalformedURLException e) {
+        throw new ResponseStatusException(
+                HttpStatus.INTERNAL_SERVER_ERROR, "Could not load Cloudinary image", e);
+      }
+    }
 
+    Path imagePath = uploadDirectory.resolve(fileName).normalize();
     if (!imagePath.startsWith(uploadDirectory)) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid image path");
     }
-
     try {
       Resource resource = new UrlResource(imagePath.toUri());
-
       if (!resource.exists() || !resource.isReadable()) {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Image file not found");
       }
-
       return resource;
     } catch (MalformedURLException e) {
       throw new ResponseStatusException(
-          HttpStatus.INTERNAL_SERVER_ERROR, "Could not load image", e);
+              HttpStatus.INTERNAL_SERVER_ERROR, "Could not load image", e);
     }
   }
 
@@ -247,10 +280,10 @@ public class HomePhotoService {
   public HomePhoto getPhotoById(Long homeId, Long photoId) {
 
     HomePhoto photo =
-        photoRepository
-            .findById(photoId)
-            .orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found"));
+            photoRepository
+                    .findById(photoId)
+                    .orElseThrow(
+                            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found"));
 
     if (!photo.getHome().getId().equals(homeId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo does not belong to this home");
@@ -292,38 +325,49 @@ public class HomePhotoService {
   public void scheduleHomePhotoCleanup(Long homeId) {
 
     List<String> fileNames =
-        photoRepository.findByHomeIdOrderByDisplayOrderAscIdAsc(homeId).stream()
-            .map(HomePhoto::getFileName)
-            .collect(Collectors.toList());
+            photoRepository.findByHomeIdOrderByDisplayOrderAscIdAsc(homeId).stream()
+                    .map(HomePhoto::getFileName)
+                    .collect(Collectors.toList());
 
     if (fileNames.isEmpty()) {
       return;
     }
 
     if (!TransactionSynchronizationManager.isActualTransactionActive()
-        || !TransactionSynchronizationManager.isSynchronizationActive()) {
+            || !TransactionSynchronizationManager.isSynchronizationActive()) {
       throw new IllegalStateException("Photo cleanup requires an active transaction");
     }
 
     TransactionSynchronizationManager.registerSynchronization(
-        new TransactionSynchronization() {
-          @Override
-          public void afterCommit() {
-            for (String fileName : fileNames) {
-              deleteFileQuietly(fileName);
-            }
-          }
-        });
+            new TransactionSynchronization() {
+              @Override
+              public void afterCommit() {
+                for (String fileName : fileNames) {
+                  deleteFileQuietly(fileName);
+                }
+              }
+            });
   }
 
   private void deleteFileQuietly(String fileName) {
-    Path path = uploadDirectory.resolve(fileName).normalize();
+    if (fileName == null) return;
+    if (fileName.startsWith("cloudinary:")) {
+      String asset = fileName.substring("cloudinary:".length());
+      int extensionIndex = asset.lastIndexOf('.');
+      String publicId = extensionIndex > 0 ? asset.substring(0, extensionIndex) : asset;
+      try {
+        cloudinary.uploader().destroy(publicId, ObjectUtils.emptyMap());
+      } catch (Exception e) {
+        LOGGER.warning("Could not delete Cloudinary photo: " + publicId + " (" + e.getMessage() + ")");
+      }
+      return;
+    }
 
+    Path path = uploadDirectory.resolve(fileName).normalize();
     if (!path.startsWith(uploadDirectory)) {
       LOGGER.warning("Invalid photo path: " + fileName);
       return;
     }
-
     try {
       Files.deleteIfExists(path);
     } catch (IOException e) {
