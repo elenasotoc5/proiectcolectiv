@@ -95,6 +95,58 @@ paths:
               schema:
                 $ref: "./models.yaml#/components/schemas/ErrorResponse"
 
+  /api/v1/auth/verify-email:
+    post:
+      summary: Verify an email address using its single-use token
+      operationId: verifyEmail
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./models.yaml#/components/schemas/EmailVerificationRequest"
+      responses:
+        "200":
+          description: Email verified successfully
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/EmailVerificationResponse"
+        "400":
+          description: Missing, unknown, expired, or already-used token
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ErrorResponse"
+
+  /api/v1/auth/resend-verification:
+    post:
+      summary: Resend an email verification link
+      operationId: resendVerification
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./models.yaml#/components/schemas/ResendVerificationRequest"
+      responses:
+        "200":
+          description: Generic response, including for unknown, verified, or rate-limited addresses
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/EmailVerificationResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ErrorResponse"
+
   /api/v1/users/{userId}/profile:
     get:
       summary: Get user profile, preferences, and host activities
@@ -1063,6 +1115,12 @@ paths:
         - Reviews
       operationId: createReview
       summary: Create a review for a completed swap
+  /api/v1/swap-requests/{swapRequestId}/cancel:
+    post:
+      tags:
+        - SwapRequests
+      operationId: cancelSwapRequest
+      summary: Cancel a pending swap request sent by the authenticated user
       security:
         - bearerAuth: []
       parameters:
@@ -1105,6 +1163,21 @@ paths:
                 $ref: './models.yaml#/components/schemas/ErrorResponse'
 
 
+      responses:
+        '200':
+          description: Swap request cancelled
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/SwapRequestResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Only the requester may cancel a swap request
+        '404':
+          description: Swap request not found
+        '409':
+          description: Only pending swap requests can be cancelled
 
 components:
   securitySchemes:

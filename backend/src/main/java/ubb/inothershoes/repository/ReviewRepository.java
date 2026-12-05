@@ -1,4 +1,3 @@
-
 package ubb.inothershoes.repository;
 
 import java.util.List;
@@ -14,4 +13,5 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
   List<Review> findBySwapRequest_Id(Long swapRequestId);
 
   long countByReviewedUser_Id(Long userId);
+  List<Review> findByReviewedUser_IdOrderByCreatedAtDesc(Long reviewedUserId);
 }
