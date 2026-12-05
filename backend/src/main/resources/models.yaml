@@ -124,7 +124,7 @@ components:
           format: email
           maxLength: 255
 
-    MessageResponse:
+    EmailVerificationResponse:
       type: object
       required:
         - message

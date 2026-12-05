@@ -17,11 +17,15 @@ import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.util.HexFormat;
 import java.util.Optional;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.web.server.ResponseStatusException;
@@ -44,7 +48,15 @@ class EmailVerificationServiceTest {
   void setUp() {
     service =
         new EmailVerificationService(
-            tokenRepository, userRepository, mailSender, "", "", "", "", "http://localhost:5173");
+            tokenRepository,
+            userRepository,
+            mailSender,
+            "",
+            "",
+            "",
+            "",
+            "http://localhost:5173",
+            false);
   }
 
   @Test
@@ -95,6 +107,61 @@ class EmailVerificationServiceTest {
 
     verify(tokenRepository, never()).save(any());
     verifyNoInteractions(mailSender);
+  }
+
+  @Test
+  void logsVerificationLinkOnlyWhenExplicitlyEnabled() {
+    User user = new User();
+    user.setId(11L);
+    user.setEmail("person@example.com");
+    when(userRepository.findById(user.getId())).thenReturn(Optional.of(user));
+
+    Logger logger = (Logger) LoggerFactory.getLogger(EmailVerificationService.class);
+    ListAppender<ILoggingEvent> appender = new ListAppender<>();
+    appender.start();
+    boolean additive = logger.isAdditive();
+    logger.setAdditive(false);
+    logger.addAppender(appender);
+    try {
+      service.sendForNewUser(user.getId());
+
+      assertTrue(
+          appender.list.stream()
+              .anyMatch(event -> event.getFormattedMessage().contains("verification email")));
+      assertTrue(
+          appender.list.stream()
+              .noneMatch(event -> event.getFormattedMessage().contains("?token=")));
+    } finally {
+      logger.detachAppender(appender);
+      logger.setAdditive(additive);
+    }
+
+    EmailVerificationService developmentService =
+        new EmailVerificationService(
+            tokenRepository,
+            userRepository,
+            mailSender,
+            "",
+            "",
+            "",
+            "",
+            "http://localhost:5173",
+            true);
+    appender = new ListAppender<>();
+    appender.start();
+    additive = logger.isAdditive();
+    logger.setAdditive(false);
+    logger.addAppender(appender);
+    try {
+      developmentService.sendForNewUser(user.getId());
+
+      assertTrue(
+          appender.list.stream()
+              .anyMatch(event -> event.getFormattedMessage().contains("?token=")));
+    } finally {
+      logger.detachAppender(appender);
+      logger.setAdditive(additive);
+    }
   }
 
   private static String hashToken(String token) throws NoSuchAlgorithmException {

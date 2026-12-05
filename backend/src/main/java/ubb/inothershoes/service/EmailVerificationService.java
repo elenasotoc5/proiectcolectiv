@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.EmailVerificationToken;
@@ -37,6 +38,7 @@ public class EmailVerificationService {
   private final String mailPassword;
   private final String mailFrom;
   private final String frontendUrl;
+  private final boolean logVerificationLinks;
 
   public EmailVerificationService(
       EmailVerificationTokenRepository tokenRepository,
@@ -46,7 +48,8 @@ public class EmailVerificationService {
       @Value("${spring.mail.username:}") String mailUsername,
       @Value("${spring.mail.password:}") String mailPassword,
       @Value("${mail.from:}") String mailFrom,
-      @Value("${app.frontend-url:http://localhost:5173}") String frontendUrl) {
+      @Value("${app.frontend-url:http://localhost:5173}") String frontendUrl,
+      @Value("${app.mail.log-verification-links:false}") boolean logVerificationLinks) {
     this.tokenRepository = tokenRepository;
     this.userRepository = userRepository;
     this.mailSender = mailSender;
@@ -55,10 +58,15 @@ public class EmailVerificationService {
     this.mailPassword = mailPassword;
     this.mailFrom = mailFrom;
     this.frontendUrl = frontendUrl;
+    this.logVerificationLinks = logVerificationLinks;
   }
 
-  @Transactional
-  public void sendForNewUser(User user) {
+  @Transactional(propagation = Propagation.REQUIRES_NEW)
+  public void sendForNewUser(Long userId) {
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(() -> new IllegalStateException("Registered user no longer exists"));
     createAndSendToken(user);
   }
 
@@ -131,9 +139,11 @@ public class EmailVerificationService {
       message.setSubject("Verify your email address");
       message.setText("Verify your email address using this link:\n\n" + link);
       mailSender.send(message);
-    } else {
+    } else if (logVerificationLinks) {
       logger.info(
           "SMTP is not configured. Email verification link for {}: {}", user.getEmail(), link);
+    } else {
+      logger.warn("SMTP is not configured; verification email was not sent");
     }
   }
 

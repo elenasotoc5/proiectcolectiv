@@ -7,7 +7,7 @@ import org.springframework.web.bind.annotation.RestController;
 import ubb.inothershoes.api.AuthApi;
 import ubb.inothershoes.model.LoginRequest;
 import ubb.inothershoes.model.EmailVerificationRequest;
-import ubb.inothershoes.model.MessageResponse;
+import ubb.inothershoes.model.EmailVerificationResponse;
 import ubb.inothershoes.model.RegisterRequest;
 import ubb.inothershoes.model.ResendVerificationRequest;
 import ubb.inothershoes.model.UserResponse;
@@ -38,19 +38,19 @@ public class AuthController implements AuthApi {
   }
 
   @Override
-  public ResponseEntity<MessageResponse> verifyEmail(
+  public ResponseEntity<EmailVerificationResponse> verifyEmail(
       @Valid EmailVerificationRequest emailVerificationRequest) {
     emailVerificationService.verify(emailVerificationRequest.getToken());
-    MessageResponse response = new MessageResponse();
+    EmailVerificationResponse response = new EmailVerificationResponse();
     response.setMessage("Email verified successfully");
     return ResponseEntity.ok(response);
   }
 
   @Override
-  public ResponseEntity<MessageResponse> resendVerification(
+  public ResponseEntity<EmailVerificationResponse> resendVerification(
       @Valid ResendVerificationRequest resendVerificationRequest) {
     emailVerificationService.resend(resendVerificationRequest.getEmail());
-    MessageResponse response = new MessageResponse();
+    EmailVerificationResponse response = new EmailVerificationResponse();
     response.setMessage("If the email is eligible, a verification link will be sent");
     return ResponseEntity.ok(response);
   }
