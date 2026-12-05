@@ -1,11 +1,17 @@
-
-import { ArrowRight, Globe2, House, HeartHandshake } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
-    Card,
-    CardContent,
-} from "@/components/ui/card";
+    ArrowRight,
+    ArrowLeftRight,
+    BriefcaseBusiness,
+    Compass,
+    House,
+    Leaf,
+    ShieldCheck,
+    UsersRound,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import "./HomePage.css";
+import terraceImage from '../../assets/terasa.jpg';
+import aboutImage from '../../assets/cabana.jpg';
 
 interface HomePageProps {
     isLoggedIn?: boolean;
@@ -15,104 +21,191 @@ interface HomePageProps {
     onLogout?: () => void;
 }
 
+const benefits = [
+    {
+        icon: House,
+        title: "Swap, don't pay",
+        description: "Stay in real homes through meaningful home exchanges.",
+    },
+    {
+        icon: Leaf,
+        title: "Live like a local",
+        description: "Discover local routines and experience each city authentically.",
+    },
+    {
+        icon: UsersRound,
+        title: "A trusted community",
+        description: "Connect with people who value thoughtful, respectful exchanges.",
+    },
+];
+
+const steps = [
+    {
+        number: "01",
+        icon: House,
+        title: "Create your profile",
+        description: "Add your home, share photos and tell the community what makes it special.",
+    },
+    {
+        number: "02",
+        icon: ArrowLeftRight,
+        title: "Find a match",
+        description: "Discover homes and connect with people in places you would love to visit.",
+    },
+    {
+        number: "03",
+        icon: BriefcaseBusiness,
+        title: "Swap and experience",
+        description: "Agree on an exchange and enjoy a new place as if you lived there.",
+    },
+];
+
 export default function HomePage({
-    isLoggedIn = false,
-    onGetStartedClick,
-    onSignInClick,
-    onProfileClick,
-    onLogout,
-}: HomePageProps) {
+                                     isLoggedIn = false,
+                                     onGetStartedClick,
+                                     onSignInClick,
+                                     onProfileClick,
+                                     onLogout,
+                                 }: HomePageProps) {
+    const scrollToHowItWorks = () => {
+        document.getElementById("how-it-works")?.scrollIntoView({
+            behavior: "smooth",
+            block: "start",
+        });
+    };
+
     return (
-        <main className="min-h-screen bg-background text-foreground">
-            <header className="border-b border-border">
-                <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-                    <div className="flex items-center gap-2">
-                        <House className="size-6 text-primary" />
-                        <span className="text-xl font-bold">LifeSwap</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                        {isLoggedIn ? (
-                            <>
-                                <Button variant="ghost" size="sm" onClick={onProfileClick}>
-                                    My Profile
-                                </Button>
-                                <Button variant="outline" size="sm" onClick={onLogout}>
-                                    Log Out
-                                </Button>
-                            </>
-                        ) : (
-                            <>
-                                <Button 
-                                    variant="outline" 
-                                    size="sm"
-                                    onClick={onSignInClick}
-                                    className="border-primary text-primary hover:bg-primary hover:text-primary-foreground font-semibold"
-                                >
-                                    Sign In
-                                </Button>
-                                <Button size="sm" onClick={onGetStartedClick}>
-                                    Register
-                                </Button>
-                            </>
-                        )}
-                    </div>
+        <main className="lifeswap-landing">
+            <header className="landing-header">
+                <a className="landing-brand" href="#home" aria-label="LifeSwap home">
+                    <House aria-hidden="true" />
+                    <span>LifeSwap</span>
+                </a>
+
+                <nav className="landing-nav" aria-label="Main navigation">
+                    <a href="#home">Home</a>
+                    <a href="#how-it-works">How It Works</a>
+                    <a href="#benefits">Benefits</a>
+                    <a href="#about">About</a>
+                </nav>
+
+                <div className="landing-auth-actions">
+                    {isLoggedIn ? (
+                        <>
+                            <Button variant="outline" onClick={onProfileClick}>My Profile</Button>
+                            <Button onClick={onLogout}>Log Out</Button>
+                        </>
+                    ) : (
+                        <>
+                            <Button className="landing-sign-in" variant="outline" onClick={onSignInClick}>
+                                Sign In
+                            </Button>
+                            <Button onClick={onGetStartedClick}>Register</Button>
+                        </>
+                    )}
                 </div>
             </header>
 
-            <section className="mx-auto flex max-w-4xl flex-col items-center px-6 py-24 text-center">
-                <Badge variant="secondary" className="mb-6">
-                    Welcome to LifeSwap
-                </Badge>
-
-                <h1 className="mb-6 text-5xl font-bold tracking-tight md:text-6xl">
-                    Don't just visit.
-                    <br />
-                    <span className="text-primary">Live somewhere new.</span>
-                </h1>
-
-                <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground">
-                    Exchange homes, discover local routines, and experience
-                    everyday life in a different city.
-                    Live like a local, not like a tourist.
-                </p>
-
-                <div className="mt-8 flex flex-wrap justify-center gap-3">
-                    <Button onClick={onGetStartedClick}>
-                        Get Started <ArrowRight />
-                    </Button>
-                    <Button variant="outline" className="pointer-events-none">
-                        Learn More
-                    </Button>
+            <section
+                className="landing-hero"
+                id="home"
+                style={{
+                    backgroundImage: `url("${terraceImage}")`,
+                }}
+            >
+                <div className="landing-hero-overlay" />
+                <div className="landing-hero-content">
+                    <span className="landing-eyebrow">
+                        <House size={16} aria-hidden="true" />
+                        Home exchange made simple
+                    </span>
+                    <h1>
+                        Don't just visit.
+                        <span>Live somewhere new.</span>
+                    </h1>
+                    <p>
+                        Exchange homes, discover local routines, and experience everyday life
+                        in a different city. Live like a local, not like a tourist.
+                    </p>
+                    <div className="landing-hero-actions">
+                        <Button className="landing-primary-cta" onClick={onGetStartedClick}>
+                            Get Started <ArrowRight size={18} aria-hidden="true" />
+                        </Button>
+                        <Button className="landing-secondary-cta" variant="outline" onClick={scrollToHowItWorks}>
+                            <Compass size={17} aria-hidden="true" />
+                            See How It Works
+                        </Button>
+                    </div>
+                </div>
+                <div className="landing-hero-caption">
+                    <ShieldCheck size={17} aria-hidden="true" />
+                    <span>Discover a more personal way to travel</span>
                 </div>
             </section>
 
-            <section className="mx-auto grid max-w-5xl gap-5 px-6 pb-20 md:grid-cols-2">
-                <Card>
-                    <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
-                        <Globe2 className="size-9 text-primary" />
-                        <h2 className="text-xl font-semibold">
-                            Explore new cities
-                        </h2>
-                        <p className="text-muted-foreground">
-                            Discover places through the eyes of someone
-                            who actually lives there.
-                        </p>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardContent className="flex flex-col items-center gap-3 p-8 text-center">
-                        <HeartHandshake className="size-9 text-primary" />
-                        <h2 className="text-xl font-semibold">
-                            Exchange experiences
-                        </h2>
-                        <p className="text-muted-foreground">
-                            Swap homes and daily routines to experience
-                            a completely different lifestyle.
-                        </p>
-                    </CardContent>
-                </Card>
+            <section className="landing-benefits" id="benefits" aria-label="LifeSwap benefits">
+                {benefits.map(({ icon: Icon, title, description }) => (
+                    <article className="landing-benefit" key={title}>
+                        <div className="landing-icon-tile">
+                            <Icon size={27} aria-hidden="true" />
+                        </div>
+                        <div>
+                            <h2>{title}</h2>
+                            <p>{description}</p>
+                        </div>
+                    </article>
+                ))}
             </section>
+
+            <section className="landing-how" id="how-it-works">
+                <div className="landing-section-heading">
+                    <span className="landing-section-kicker">A simple way to exchange</span>
+                    <h2>How <span>LifeSwap</span> works</h2>
+                    <p>A simple, safe and flexible way to experience somewhere new.</p>
+                </div>
+
+                <div className="landing-steps">
+                    {steps.map(({ number, icon: Icon, title, description }) => (
+                        <article className="landing-step" key={number}>
+                            <div className="landing-step-icon">
+                                <span className="landing-step-number">{number}</span>
+                                <Icon size={31} aria-hidden="true" />
+                            </div>
+                            <h3>{title}</h3>
+                            <p>{description}</p>
+                        </article>
+                    ))}
+                </div>
+            </section>
+
+            <section className="landing-about" id="about">
+                <div className="landing-about-copy">
+                    <span className="landing-section-kicker">More than a place to stay</span>
+                    <h2>Travel differently. <span>Feel at home.</span></h2>
+                    <p>
+                        LifeSwap brings people together through their homes. Trade the usual
+                        tourist experience for a chance to discover a destination through the
+                        eyes of someone who calls it home.
+                    </p>
+                    <Button onClick={onGetStartedClick}>
+                        Join the community <ArrowRight size={18} aria-hidden="true" />
+                    </Button>
+                </div>
+                <div
+                    className="landing-about-image"
+                    role="img"
+                    aria-label="Beautiful alpine cabin by a mountain lake"
+                    style={{ backgroundImage: `url(${aboutImage})` }}
+                />
+            </section>
+
+            <footer className="landing-footer">
+                <a className="landing-brand" href="#home">
+                    <House aria-hidden="true" />
+                    <span>LifeSwap</span>
+                </a>
+                <p>Discover the feeling of belonging, wherever you go.</p>
+            </footer>
         </main>
     );
 }
