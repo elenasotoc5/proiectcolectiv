@@ -252,7 +252,7 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
                         <HeartHandshake className="size-6 text-primary mb-1" />
                         <CardTitle className="text-base font-semibold">My Matches</CardTitle>
                         <CardDescription className="text-xs">
-                            Check match requirements and prospective life swappers.
+                            See homes, owners, and dates that match your exchange preferences.
                         </CardDescription>
                     </CardHeader>
                 </Card>
