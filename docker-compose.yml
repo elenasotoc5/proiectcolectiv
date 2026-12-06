@@ -42,6 +42,7 @@ services:
       DB_USER: ${DB_USER}
       DB_PASS: ${DB_PASS}
       HOME_UPLOAD_DIR: /app/uploads
+      CLOUDINARY_URL:
       MAIL_HOST: ${MAIL_HOST:-}
       MAIL_PORT: ${MAIL_PORT:-587}
       MAIL_USERNAME: ${MAIL_USERNAME:-}

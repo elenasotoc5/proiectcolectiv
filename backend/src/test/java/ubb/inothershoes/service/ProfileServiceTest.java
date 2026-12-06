@@ -102,7 +102,7 @@ class ProfileServiceTest {
         new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
     SecurityContextHolder.getContext().setAuthentication(auth);
 
-    when(userRepository.findById(1L)).thenReturn(Optional.of(currentUser));
+    when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(currentUser));
     when(userRepository.save(anyNonNull(User.class))).thenReturn(currentUser);
     when(homeRepository.findByOwnerId(1L)).thenReturn(List.of(new Home()));
 
@@ -123,6 +123,20 @@ class ProfileServiceTest {
     verify(userRepository).save(currentUser);
   }
 
+  @Test
+  void updateProfile_preservesManagedPhotoAndReturnsItsUrl() {
+    user.setAvatarPublicId("lifeswap/profiles/1/photo");
+    user.setAvatarUrl("https://res.cloudinary.com/demo/image/upload/photo.jpg");
+    when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+    when(userRepository.save(user)).thenReturn(user);
+
+    UserProfileResponse response = profileService.updateProfile(
+        1L, new UserProfileRequest().avatarUrl("https://example.com/other.jpg"));
+
+    assertThat(response.getAvatarUrl()).isEqualTo(user.getAvatarUrl());
+    assertThat(user.getAvatarUrl()).contains("res.cloudinary.com");
+  }
+
   @NonNull
   @SuppressWarnings("null")
   private static <T> T anyNonNull(Class<T> type) {
@@ -136,7 +150,7 @@ class ProfileServiceTest {
         new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
     SecurityContextHolder.getContext().setAuthentication(auth);
 
-    when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+    when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
     when(countyService.isValidCountyCode("INVALID")).thenReturn(false);
 
     UserProfileRequest request = new UserProfileRequest();
@@ -154,7 +168,7 @@ class ProfileServiceTest {
         new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
     SecurityContextHolder.getContext().setAuthentication(auth);
 
-    when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+    when(userRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
     when(countyService.isValidCountyCode("CJ")).thenReturn(true);
     when(countyService.isValidCountyCode("BV")).thenReturn(true);
 
