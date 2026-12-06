@@ -283,8 +283,8 @@ class SwapRequestServiceTest {
         stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
-        when(swapRequestRepository.existsConflictingAcceptedSwap(
-                eq(List.of(100L, 200L)), eq(start), eq(start.plusDays(6)), eq(SwapRequestStatus.ACCEPTED)))
+        when(swapRequestRepository.existsConflictingReservation(
+                eq(List.of(100L, 200L)), eq(start), eq(start.plusDays(6)), eq(SwapRequestStatus.RESERVED_STATUSES)))
                 .thenReturn(true);
         assertResponseStatus(HttpStatus.CONFLICT, () -> service.acceptSwapRequest(10L));
         verify(swapRequestRepository, never()).saveAndFlush(any());
@@ -366,12 +366,79 @@ class SwapRequestServiceTest {
         stubHomes();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
-        when(swapRequestRepository.existsConflictingAcceptedSwap(
-                eq(List.of(100L, 200L)), eq(start), eq(start.plusDays(6)), eq(SwapRequestStatus.ACCEPTED)))
+        when(swapRequestRepository.existsConflictingReservation(
+                eq(List.of(100L, 200L)), eq(start), eq(start.plusDays(6)), eq(SwapRequestStatus.RESERVED_STATUSES)))
                 .thenReturn(true);
 
         assertStatus(HttpStatus.CONFLICT, request(myHome, otherHome, start));
         verify(swapRequestRepository, never()).save(any());
+    }
+
+    @Test
+    void onlySwapParticipantsCanConfirmCompletion() {
+        stubAcceptedSwapEndingOn(LocalDate.now().minusDays(1));
+        authenticateAs(3L);
+
+        assertResponseStatus(HttpStatus.FORBIDDEN, () -> service.confirmSwapCompletion(10L));
+
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void cannotConfirmOnOrBeforeTheAgreedEndDate() {
+        LocalDate today = LocalDate.now();
+        SwapRequest request = stubAcceptedSwapEndingOn(today);
+
+        assertResponseStatus(HttpStatus.CONFLICT, () -> service.confirmSwapCompletion(10L));
+        request.setEndDate(today.plusDays(1));
+        assertResponseStatus(HttpStatus.CONFLICT, () -> service.confirmSwapCompletion(10L));
+
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void cannotConfirmPendingRejectedOrCancelledSwap() {
+        SwapRequest request = stubAcceptedSwapEndingOn(LocalDate.now().minusDays(1));
+
+        for (SwapRequestStatus status : List.of(
+                SwapRequestStatus.PENDING, SwapRequestStatus.REJECTED, SwapRequestStatus.CANCELLED)) {
+            request.setStatus(status);
+            assertResponseStatus(HttpStatus.CONFLICT, () -> service.confirmSwapCompletion(10L));
+        }
+
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void repeatedConfirmationOnlySavesOnceAndTheOtherParticipantCompletesTheSwap() {
+        SwapRequest request = stubAcceptedSwapEndingOn(LocalDate.now().minusDays(1));
+        when(swapRequestRepository.saveAndFlush(request)).thenReturn(request);
+
+        SwapRequestResponse first = service.confirmSwapCompletion(10L);
+        assertEquals(SwapRequestResponse.StatusEnum.ACCEPTED, first.getStatus());
+        assertTrue(first.getCompletionEligible());
+        assertTrue(first.getRequesterConfirmedCompletion());
+        assertFalse(first.getTargetConfirmedCompletion());
+
+        assertEquals(first, service.confirmSwapCompletion(10L));
+        verify(swapRequestRepository).saveAndFlush(request);
+
+        authenticateAs(2L);
+        SwapRequestResponse completed = service.confirmSwapCompletion(10L);
+        assertEquals(SwapRequestResponse.StatusEnum.COMPLETED, completed.getStatus());
+        assertFalse(completed.getCompletionEligible());
+        assertTrue(completed.getRequesterConfirmedCompletion());
+        assertTrue(completed.getTargetConfirmedCompletion());
+        assertEquals(completed, service.confirmSwapCompletion(10L));
+        verify(swapRequestRepository, times(2)).saveAndFlush(request);
+    }
+
+    private SwapRequest stubAcceptedSwapEndingOn(LocalDate endDate) {
+        SwapRequest request = stubRequestForResponse();
+        request.setStartDate(endDate.minusDays(6));
+        request.setEndDate(endDate);
+        request.setStatus(SwapRequestStatus.ACCEPTED);
+        return request;
     }
 
     private void authenticateAs(Long userId) {

@@ -1111,6 +1111,38 @@ paths:
         '409':
           description: Only pending swap requests can be cancelled
 
+  /api/v1/swap-requests/{swapRequestId}/complete:
+    post:
+      tags:
+        - SwapRequests
+      operationId: confirmSwapCompletion
+      summary: Confirm completion as a swap participant
+      description: An accepted swap becomes eligible on the day after its agreed end date. Each participant can confirm independently. The second confirmation completes the swap. Repeated confirmations return the current swap state.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: swapRequestId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Current swap status and confirmation progress
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/SwapRequestResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Only swap participants may confirm completion
+        '404':
+          description: Swap request not found
+        '409':
+          description: The swap is ineligible for completion
+
 components:
   securitySchemes:
     bearerAuth:
