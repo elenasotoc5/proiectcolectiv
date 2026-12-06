@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -31,6 +32,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -65,6 +67,8 @@ class SwapRequestServiceIntegrationTest {
     @AfterEach
     void cleanUp() {
         for (TestHome home : homes) {
+            jdbc.update("DELETE FROM reviews WHERE reviewer_id = ? OR reviewed_user_id = ?",
+                    home.ownerId(), home.ownerId());
             jdbc.update("DELETE FROM homes WHERE id = ?", home.id());
             jdbc.update("DELETE FROM users WHERE id = ?", home.ownerId());
         }
@@ -207,6 +211,50 @@ class SwapRequestServiceIntegrationTest {
                 .andExpect(jsonPath("$.status").value("COMPLETED"))
                 .andExpect(jsonPath("$.requesterConfirmedCompletion").value(true))
                 .andExpect(jsonPath("$.targetConfirmedCompletion").value(true));
+    }
+
+    @Test
+    void withdrawingHomePreservesReviewedSwapAndAllowsCompletion() throws Exception {
+        TestHome requester = createHome();
+        TestHome target = createHome();
+        long requestId = createPastAcceptedRequest(requester, target);
+        String swapPath = "/api/v1/swap-requests/" + requestId;
+        String requesterAuth = authorization(requester);
+        String targetAuth = authorization(target);
+        String reviewBody = "{\"rating\":5}";
+
+        mvc.perform(post(swapPath + "/reviews").header("Authorization", requesterAuth)
+                        .contentType(MediaType.APPLICATION_JSON).content(reviewBody))
+                .andExpect(status().isConflict());
+        jdbc.update("""
+                INSERT INTO reviews (swap_request_id, reviewer_id, reviewed_user_id, rating)
+                VALUES (?, ?, ?, 4)
+                """, requestId, requester.ownerId(), target.ownerId());
+
+        mvc.perform(delete("/api/v1/homes/{homeId}", target.id()).header("Authorization", targetAuth))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/homes/{homeId}", target.id()).header("Authorization", requesterAuth))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/homes/mine").header("Authorization", targetAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/v1/users/{userId}/reviews", target.ownerId()).header("Authorization", requesterAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviews[0].swapRequestId").value(requestId));
+        mvc.perform(get(swapPath).header("Authorization", requesterAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetHome.id").value(target.id()));
+
+        mvc.perform(post(swapPath + "/complete").header("Authorization", requesterAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mvc.perform(post(swapPath + "/complete").header("Authorization", targetAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        mvc.perform(post(swapPath + "/reviews").header("Authorization", targetAuth)
+                        .contentType(MediaType.APPLICATION_JSON).content(reviewBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rating").value(5));
     }
 
     private long createPastAcceptedRequest(TestHome requester, TestHome target) {

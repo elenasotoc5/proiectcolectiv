@@ -336,7 +336,7 @@ paths:
       tags:
         - Homes
       operationId: deleteHome
-      summary: Delete an existing home
+      summary: Withdraw a home from active listings and preserve its swap and review history
       security:
         - bearerAuth: []
       parameters:
@@ -348,7 +348,7 @@ paths:
             format: int64
       responses:
         "204":
-          description: Home deleted successfully
+          description: Home withdrawn successfully
         "401":
           description: Authentication required
         "403":

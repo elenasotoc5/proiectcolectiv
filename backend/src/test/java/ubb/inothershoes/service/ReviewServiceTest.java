@@ -77,7 +77,7 @@ class ReviewServiceTest {
     }
 
     @Test
-    void requesterCanCreateReviewForTargetUser() {
+    void requesterCanCreateReviewForTargetUserAfterSwapCompletion() {
         stubCompletedSwap();
 
         when(reviewRepository.saveAndFlush(any(Review.class)))
@@ -158,7 +158,19 @@ class ReviewServiceTest {
     }
 
     @Test
-    void rejectsReviewBeforeSwapEndDate() {
+    void rejectsReviewForAcceptedSwapAfterEndDate() {
+        completedSwap.setStatus(SwapRequestStatus.ACCEPTED);
+        stubCompletedSwap();
+
+        assertStatus(
+                HttpStatus.CONFLICT,
+                () -> service.createReview(10L, request(5, "Good")));
+        verify(reviewRepository, never()).saveAndFlush(any(Review.class));
+    }
+
+    @Test
+    void rejectsReviewForAcceptedSwapBeforeEndDate() {
+        completedSwap.setStatus(SwapRequestStatus.ACCEPTED);
         completedSwap.setEndDate(LocalDate.now().plusDays(1));
         stubCompletedSwap();
 
@@ -374,7 +386,7 @@ class ReviewServiceTest {
         request.setTargetHome(to);
         request.setStartDate(LocalDate.now().minusDays(14));
         request.setEndDate(LocalDate.now().minusDays(8));
-        request.setStatus(SwapRequestStatus.ACCEPTED);
+        request.setStatus(SwapRequestStatus.COMPLETED);
 
         return request;
     }

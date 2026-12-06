@@ -148,7 +148,7 @@ public class HomePhotoService {
   @Transactional(readOnly = true)
   public List<HomePhoto> getHomePhotos(Long homeId) {
 
-    if (!homeRepository.existsById(homeId)) {
+    if (!homeRepository.existsByIdAndArchivedFalse(homeId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found");
     }
 
@@ -205,6 +205,7 @@ public class HomePhotoService {
     Home home =
             homeRepository
                     .findById(homeId)
+                    .filter(candidate -> !candidate.isArchived())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
 
     if (!home.getOwner().getId().equals(principal.getId())) {
@@ -287,6 +288,10 @@ public class HomePhotoService {
 
     if (!photo.getHome().getId().equals(homeId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo does not belong to this home");
+    }
+
+    if (photo.getHome().isArchived()) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found");
     }
 
     return photo;

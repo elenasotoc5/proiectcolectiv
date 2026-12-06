@@ -1,7 +1,6 @@
 
 package ubb.inothershoes.service;
 
-import java.time.LocalDate;
 import java.util.List;
 
 import org.hibernate.exception.ConstraintViolationException;
@@ -67,8 +66,7 @@ public class ReviewService {
                     "Only swap participants can leave reviews");
         }
 
-        if (swapRequest.getStatus() != SwapRequestStatus.ACCEPTED
-                || !swapRequest.getEndDate().isBefore(LocalDate.now())) {
+        if (swapRequest.getStatus() != SwapRequestStatus.COMPLETED) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Reviews can only be submitted after a completed swap");

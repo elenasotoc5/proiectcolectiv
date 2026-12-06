@@ -69,7 +69,7 @@ class SwapRequestServiceTest {
 
     @Test
     void createsPendingSevenDayRequest() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start.minusDays(1), start.plusDays(10));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
@@ -85,7 +85,7 @@ class SwapRequestServiceTest {
 
     @Test
     void createsConversationWithTheRequest() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
@@ -98,21 +98,21 @@ class SwapRequestServiceTest {
 
     @Test
     void rejectsOfferingSomeoneElsesHome() {
-        stubHomes();
+        stubHomeLocks();
         assertStatus(HttpStatus.FORBIDDEN, request(otherHome, myHome, start));
     }
 
     @Test
     void rejectsSwapWithOwnHome() {
         Home mySecondHome = home(101L, myHome.getOwner());
-        when(homeRepository.findById(100L)).thenReturn(Optional.of(myHome));
-        when(homeRepository.findById(101L)).thenReturn(Optional.of(mySecondHome));
+        when(homeRepository.findActiveByIdForUpdate(100L)).thenReturn(Optional.of(myHome));
+        when(homeRepository.findActiveByIdForUpdate(101L)).thenReturn(Optional.of(mySecondHome));
         assertStatus(HttpStatus.BAD_REQUEST, request(myHome, mySecondHome, start));
     }
 
     @Test
     void rejectsMissingHome() {
-        when(homeRepository.findById(anyLong())).thenReturn(Optional.empty());
+        when(homeRepository.findActiveByIdForUpdate(anyLong())).thenReturn(Optional.empty());
         assertStatus(HttpStatus.NOT_FOUND, request(myHome, otherHome, start));
     }
 
@@ -123,7 +123,7 @@ class SwapRequestServiceTest {
 
     @Test
     void rejectsWhenTargetHomeIsNotAvailableForAllSevenDays() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(5));
         assertStatus(HttpStatus.BAD_REQUEST, request(myHome, otherHome, start));
@@ -131,14 +131,14 @@ class SwapRequestServiceTest {
 
     @Test
     void rejectsWhenOwnHomeIsNotAvailable() {
-        stubHomes();
+        stubHomeLocks();
         when(availabilityRepository.findByHome_IdOrderByStartDateAsc(100L)).thenReturn(List.of());
         assertStatus(HttpStatus.BAD_REQUEST, request(myHome, otherHome, start));
     }
 
     @Test
     void rejectsSecondPendingRequestForSameHomePair() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.existsByRequesterHome_IdAndTargetHome_IdAndStatus(
@@ -151,7 +151,7 @@ class SwapRequestServiceTest {
 
     @Test
     void rejectsWhenPendingLimitReached() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.countByRequesterHome_Owner_IdAndStatus(1L, SwapRequestStatus.PENDING))
@@ -163,7 +163,7 @@ class SwapRequestServiceTest {
 
     @Test
     void allowsRequestJustBelowPendingLimit() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.countByRequesterHome_Owner_IdAndStatus(1L, SwapRequestStatus.PENDING))
@@ -177,7 +177,7 @@ class SwapRequestServiceTest {
     void doesNotRequireAMatch() {
         myHome.setCounty("Cluj");
         otherHome.setCounty("Constanta");
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
@@ -308,6 +308,17 @@ class SwapRequestServiceTest {
     }
 
     @Test
+    void cannotAcceptPendingRequestForWithdrawnHome() {
+        authenticateAs(2L);
+        stubRequestForResponse();
+        when(homeRepository.findActiveByIdForUpdate(100L)).thenReturn(Optional.of(myHome));
+        when(homeRepository.findActiveByIdForUpdate(200L)).thenReturn(Optional.empty());
+
+        assertResponseStatus(HttpStatus.CONFLICT, () -> service.acceptSwapRequest(10L));
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
     void recipientCanRejectPendingSwapRequest() {
         authenticateAs(2L);
         SwapRequest request = stubRequestForResponse();
@@ -363,7 +374,7 @@ class SwapRequestServiceTest {
 
     @Test
     void cannotCreateSwapRequestForReservedDates() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.existsConflictingReservation(
@@ -455,8 +466,8 @@ class SwapRequestServiceTest {
     }
 
     private void stubHomeLocks() {
-        when(homeRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(myHome));
-        when(homeRepository.findByIdForUpdate(200L)).thenReturn(Optional.of(otherHome));
+        when(homeRepository.findActiveByIdForUpdate(100L)).thenReturn(Optional.of(myHome));
+        when(homeRepository.findActiveByIdForUpdate(200L)).thenReturn(Optional.of(otherHome));
     }
 
     private void assertResponseStatus(HttpStatus expected, Runnable action) {
@@ -479,11 +490,6 @@ class SwapRequestServiceTest {
         ResponseStatusException ex =
                 assertThrows(ResponseStatusException.class, () -> service.createSwapRequest(request));
         assertEquals(expected.value(), ex.getStatusCode().value());
-    }
-
-    private void stubHomes() {
-        when(homeRepository.findById(100L)).thenReturn(Optional.of(myHome));
-        when(homeRepository.findById(200L)).thenReturn(Optional.of(otherHome));
     }
 
     private void stubAvailability(Home home, LocalDate from, LocalDate to) {

@@ -135,6 +135,9 @@ public class HomeService {
     public HomeResponse updateHome(Long homeId, CreateHomeRequest request) {
 
         Home home = getOwnedHome(homeId);
+        if (home.isArchived()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found");
+        }
 
         if (request == null
                 || isBlank(request.getTitle())
@@ -178,9 +181,7 @@ public class HomeService {
 
         Home home = getOwnedHome(homeId);
 
-        homePhotoService.scheduleHomePhotoCleanup(homeId);
-
-        homeRepository.delete(home);
+        home.setArchived(true);
     }
 
     private @NonNull Home getOwnedHome(Long homeId) {
@@ -198,7 +199,7 @@ public class HomeService {
 
         Home home =
                 homeRepository
-                        .findById(homeId)
+                        .findByIdForUpdate(homeId)
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
 
         if (!home.getOwner().getId().equals(principal.getId())) {
@@ -211,6 +212,15 @@ public class HomeService {
 
     @Transactional(readOnly = true)
     public HomeResponse getHomeById(Long homeId) {
+        return getHomeById(homeId, true);
+    }
+
+    @Transactional(readOnly = true)
+    public HomeResponse getListedHomeById(Long homeId) {
+        return getHomeById(homeId, false);
+    }
+
+    private HomeResponse getHomeById(Long homeId, boolean includeArchived) {
         if (homeId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Home ID is required");
         }
@@ -218,6 +228,7 @@ public class HomeService {
         Home home =
                 homeRepository
                         .findById(homeId)
+                        .filter(candidate -> includeArchived || !candidate.isArchived())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
 
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -247,10 +258,12 @@ public class HomeService {
         response.setAmenities(home.getAmenities());
         response.setCreatedAt(home.getCreatedAt());
 
-        List<HomePhoto> photos = homePhotoService.getHomePhotos(home.getId());
-        if (photos != null && !photos.isEmpty()) {
-            response.setPrimaryPhotoUrl(
-                    "/api/v1/homes/" + home.getId() + "/photos/" + photos.get(0).getId() + "/image");
+        if (!home.isArchived()) {
+            List<HomePhoto> photos = homePhotoService.getHomePhotos(home.getId());
+            if (photos != null && !photos.isEmpty()) {
+                response.setPrimaryPhotoUrl(
+                        "/api/v1/homes/" + home.getId() + "/photos/" + photos.get(0).getId() + "/image");
+            }
         }
 
         return response;
@@ -278,8 +291,8 @@ public class HomeService {
         }
 
         List<Home> homes = countyCodes.isEmpty()
-                ? homeRepository.findAll()
-                : homeRepository.findByCountyIn(countyCodes);
+                ? homeRepository.findAllByArchivedFalse()
+                : homeRepository.findByCountyInAndArchivedFalse(countyCodes);
 
         List<HomeResponse> responses = new ArrayList<>();
         for (Home home : homes) {
