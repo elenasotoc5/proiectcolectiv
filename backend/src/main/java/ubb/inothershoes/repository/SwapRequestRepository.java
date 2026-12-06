@@ -21,7 +21,12 @@ public interface SwapRequestRepository extends JpaRepository<SwapRequest, Long> 
     boolean existsByRequesterHome_IdAndTargetHome_IdAndStatus(
             Long requesterHomeId, Long targetHomeId, SwapRequestStatus status);
 
-    long countByRequesterHome_Owner_IdAndStatus(Long ownerId, SwapRequestStatus status);
+    @Query("""
+      SELECT COUNT(r) FROM SwapRequest r
+      WHERE r.requesterHome.owner.id = :ownerId AND r.status = :status
+      AND r.requesterHome.archived = false AND r.targetHome.archived = false
+      """)
+    long countActiveByRequesterAndStatus(@Param("ownerId") Long ownerId, @Param("status") SwapRequestStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM SwapRequest r WHERE r.id = :requestId")

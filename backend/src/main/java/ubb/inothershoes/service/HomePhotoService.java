@@ -8,6 +8,7 @@ import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -148,11 +149,15 @@ public class HomePhotoService {
   @Transactional(readOnly = true)
   public List<HomePhoto> getHomePhotos(Long homeId) {
 
-    if (!homeRepository.existsById(homeId)) {
+    if (!homeRepository.existsByIdAndArchivedFalse(homeId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found");
     }
 
     return photoRepository.findByHomeIdOrderByDisplayOrderAscIdAsc(homeId);
+  }
+
+  Optional<HomePhoto> findPrimaryListedHomePhoto(Long homeId) {
+    return photoRepository.findFirstByHome_IdAndHome_ArchivedFalseOrderByDisplayOrderAscIdAsc(homeId);
   }
 
   @Transactional
@@ -205,6 +210,7 @@ public class HomePhotoService {
     Home home =
             homeRepository
                     .findById(homeId)
+                    .filter(candidate -> !candidate.isArchived())
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
 
     if (!home.getOwner().getId().equals(principal.getId())) {
@@ -287,6 +293,10 @@ public class HomePhotoService {
 
     if (!photo.getHome().getId().equals(homeId)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo does not belong to this home");
+    }
+
+    if (photo.getHome().isArchived()) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Photo not found");
     }
 
     return photo;

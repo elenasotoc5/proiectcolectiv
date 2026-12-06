@@ -336,7 +336,7 @@ paths:
       tags:
         - Homes
       operationId: deleteHome
-      summary: Delete an existing home
+      summary: Withdraw a home from active listings and preserve its swap and review history
       security:
         - bearerAuth: []
       parameters:
@@ -348,7 +348,7 @@ paths:
             format: int64
       responses:
         "204":
-          description: Home deleted successfully
+          description: Home withdrawn successfully
         "401":
           description: Authentication required
         "403":
@@ -1079,6 +1079,80 @@ paths:
           description: Swap request not found
         '409':
           description: Only pending swap requests can be rejected
+
+  /api/v1/users/{userId}/reviews:
+    get:
+      tags:
+        - Reviews
+      operationId: getUserReviews
+      summary: Get reviews and rating summary for a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: User reviews retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ReviewSummaryResponse'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ErrorResponse'
+
+  /api/v1/swap-requests/{swapRequestId}/reviews:
+    post:
+      tags:
+        - Reviews
+      operationId: createReview
+      summary: Create a review for a completed swap
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: swapRequestId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './models.yaml#/components/schemas/CreateReviewRequest'
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ReviewResponse'
+        '400':
+          description: Invalid rating or comment
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: User is not a participant in this swap
+        '404':
+          description: Swap request not found
+        '409':
+          description: Swap is not completed or review already exists
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ErrorResponse'
 
   /api/v1/swap-requests/{swapRequestId}/cancel:
     post:

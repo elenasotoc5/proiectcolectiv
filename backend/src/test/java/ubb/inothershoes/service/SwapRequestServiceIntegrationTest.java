@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -31,6 +32,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -56,6 +58,7 @@ class SwapRequestServiceIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JwtService jwtService;
     @SpyBean private HomeService homeService;
+    @SpyBean private HomePhotoService homePhotoService;
 
     private final List<TestHome> homes = new ArrayList<>();
     private final LocalDate start = LocalDate.now().plusDays(14);
@@ -65,7 +68,11 @@ class SwapRequestServiceIntegrationTest {
     @AfterEach
     void cleanUp() {
         for (TestHome home : homes) {
+            jdbc.update("DELETE FROM reviews WHERE reviewer_id = ? OR reviewed_user_id = ?",
+                    home.ownerId(), home.ownerId());
             jdbc.update("DELETE FROM homes WHERE id = ?", home.id());
+        }
+        for (TestHome home : homes) {
             jdbc.update("DELETE FROM users WHERE id = ?", home.ownerId());
         }
     }
@@ -209,6 +216,117 @@ class SwapRequestServiceIntegrationTest {
                 .andExpect(jsonPath("$.targetConfirmedCompletion").value(true));
     }
 
+    @Test
+    void withdrawingHomePreservesReviewedSwapAndAllowsCompletion() throws Exception {
+        TestHome requester = createHome();
+        TestHome target = createHome();
+        long requestId = createPastAcceptedRequest(requester, target);
+        String swapPath = "/api/v1/swap-requests/" + requestId;
+        String requesterAuth = authorization(requester);
+        String targetAuth = authorization(target);
+        String reviewBody = "{\"rating\":5}";
+
+        mvc.perform(post(swapPath + "/reviews").header("Authorization", requesterAuth)
+                        .contentType(MediaType.APPLICATION_JSON).content(reviewBody))
+                .andExpect(status().isConflict());
+        jdbc.update("""
+                INSERT INTO reviews (swap_request_id, reviewer_id, reviewed_user_id, rating)
+                VALUES (?, ?, ?, 4)
+                """, requestId, requester.ownerId(), target.ownerId());
+
+        mvc.perform(delete("/api/v1/homes/{homeId}", target.id()).header("Authorization", targetAuth))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/homes/{homeId}", target.id()).header("Authorization", requesterAuth))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/homes/mine").header("Authorization", targetAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/v1/users/{userId}/reviews", target.ownerId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reviewCount").value(1))
+                .andExpect(jsonPath("$.averageRating").value(4.0))
+                .andExpect(jsonPath("$.reviews[0].swapRequestId").value(requestId));
+        mvc.perform(get(swapPath).header("Authorization", requesterAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.targetHome.id").value(target.id()));
+
+        mvc.perform(post(swapPath + "/complete").header("Authorization", requesterAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"));
+        mvc.perform(post(swapPath + "/complete").header("Authorization", targetAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        mvc.perform(post(swapPath + "/reviews").header("Authorization", targetAuth)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"rating\":5.9}"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(swapPath + "/reviews").header("Authorization", targetAuth)
+                        .contentType(MediaType.APPLICATION_JSON).content(reviewBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rating").value(5));
+    }
+
+    @Test
+    void pendingRequestsForWithdrawnHomesDoNotCountAgainstTheLimit() throws Exception {
+        TestHome requester = createHome();
+        TestHome oldRequester = createHome(requester.ownerId(), requester.email());
+        TestHome activeTarget = createHome();
+        TestHome oldTarget = createHome();
+        TestHome newTarget = createHome();
+        TestHome anotherTarget = createHome();
+        long oldRequesterSwap = createRequest(oldRequester, activeTarget, start);
+        long oldTargetSwap = createRequest(requester, oldTarget, start);
+        for (int i = 0; i < SwapRequestService.MAX_PENDING_REQUESTS - 1; i++) {
+            createRequest(requester, activeTarget, start);
+        }
+
+        mvc.perform(delete("/api/v1/homes/{homeId}", oldRequester.id())
+                        .header("Authorization", authorization(requester)))
+                .andExpect(status().isNoContent());
+        mvc.perform(delete("/api/v1/homes/{homeId}", oldTarget.id())
+                        .header("Authorization", authorization(oldTarget)))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(post("/api/v1/swap-requests").header("Authorization", authorization(requester))
+                        .contentType(MediaType.APPLICATION_JSON).content(swapRequestBody(requester, newTarget)))
+                .andExpect(status().isCreated());
+        mvc.perform(post("/api/v1/swap-requests").header("Authorization", authorization(requester))
+                        .contentType(MediaType.APPLICATION_JSON).content(swapRequestBody(requester, anotherTarget)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("You can have at most 10 pending swap requests at a time"));
+        assertEquals("PENDING", persistedStatus(oldRequesterSwap));
+        assertEquals("PENDING", persistedStatus(oldTargetSwap));
+    }
+
+    @Test
+    void listingKeepsOtherHomesWhenOneIsWithdrawnDuringPhotoLookup() throws Exception {
+        TestHome withdrawing = createHome();
+        TestHome active = createHome();
+        jdbc.update("""
+                INSERT INTO home_photos (home_id, file_name, content_type)
+                VALUES (?, 'withdrawn.jpg', 'image/jpeg')
+                """, withdrawing.id());
+
+        try (var executor = Executors.newSingleThreadExecutor()) {
+            doAnswer(invocation -> {
+                executor.submit(() -> jdbc.update("UPDATE homes SET archived = true WHERE id = ?", withdrawing.id()))
+                        .get(10, TimeUnit.SECONDS);
+                return invocation.callRealMethod();
+            }).when(homePhotoService).findPrimaryListedHomePhoto(withdrawing.id());
+
+            mvc.perform(get("/api/v1/homes"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.id == %s)]".formatted(active.id())).isNotEmpty())
+                    .andExpect(jsonPath("$[?(@.id == %s && @.primaryPhotoUrl != null)]"
+                            .formatted(withdrawing.id())).isEmpty());
+        }
+    }
+
+    private String swapRequestBody(TestHome requester, TestHome target) {
+        return """
+                {"requesterHomeId":%d,"targetHomeId":%d,"startDate":"%s"}
+                """.formatted(requester.id(), target.id(), start);
+    }
+
     private long createPastAcceptedRequest(TestHome requester, TestHome target) {
         long requestId = createRequest(requester, target, LocalDate.now().minusDays(7));
         jdbc.update("UPDATE swap_requests SET status = 'ACCEPTED' WHERE id = ?", requestId);
@@ -238,6 +356,10 @@ class SwapRequestServiceIntegrationTest {
         long ownerId = jdbc.queryForObject("""
                 INSERT INTO users (email, password_hash) VALUES (?, 'unused') RETURNING id
                 """, Long.class, email);
+        return createHome(ownerId, email);
+    }
+
+    private TestHome createHome(long ownerId, String email) {
         long homeId = jdbc.queryForObject("""
                 INSERT INTO homes (owner_id, title, city, county, address, description, housing_type, guest_capacity)
                 VALUES (?, 'Test home', 'Cluj-Napoca', 'CJ', 'Test address', 'Test description', 'Apartment', 2)

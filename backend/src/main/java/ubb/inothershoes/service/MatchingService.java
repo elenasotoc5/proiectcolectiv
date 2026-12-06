@@ -66,7 +66,7 @@ public class MatchingService {
         }
 
         List<MatchResponse> matches = new ArrayList<>();
-        for (Home candidate : homeRepository.findAll()) {
+        for (Home candidate : homeRepository.findAllByArchivedFalse()) {
             if (candidate.getOwner().getId().equals(currentUser.getId())) {
                 continue;
             }
