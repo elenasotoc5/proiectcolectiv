@@ -16,6 +16,7 @@ import aboutImage from '../../assets/cabana.jpg';
 interface HomePageProps {
     isLoggedIn?: boolean;
     onGetStartedClick?: () => void;
+    onLearnMoreClick?: () => void;
     onSignInClick?: () => void;
     onProfileClick?: () => void;
     onLogout?: () => void;
@@ -63,6 +64,7 @@ const steps = [
 export default function HomePage({
                                      isLoggedIn = false,
                                      onGetStartedClick,
+                                     onLearnMoreClick,
                                      onSignInClick,
                                      onProfileClick,
                                      onLogout,
@@ -175,6 +177,11 @@ export default function HomePage({
                             <p>{description}</p>
                         </article>
                     ))}
+                </div>
+                <div className="mt-8 text-center">
+                    <Button className="min-h-11 rounded-full px-5 text-sm" onClick={onLearnMoreClick}>
+                        Learn More <ArrowRight size={18} aria-hidden="true" />
+                    </Button>
                 </div>
             </section>
 
