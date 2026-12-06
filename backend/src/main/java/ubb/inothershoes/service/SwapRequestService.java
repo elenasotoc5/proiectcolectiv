@@ -124,7 +124,7 @@ public class SwapRequestService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "You already have a pending request for this home");
         }
-        if (swapRequestRepository.countByRequesterHome_Owner_IdAndStatus(
+        if (swapRequestRepository.countActiveByRequesterAndStatus(
                 userId, SwapRequestStatus.PENDING)
                 >= MAX_PENDING_REQUESTS) {
             throw new ResponseStatusException(

@@ -8,6 +8,7 @@ import java.net.MalformedURLException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -153,6 +154,10 @@ public class HomePhotoService {
     }
 
     return photoRepository.findByHomeIdOrderByDisplayOrderAscIdAsc(homeId);
+  }
+
+  Optional<HomePhoto> findPrimaryListedHomePhoto(Long homeId) {
+    return photoRepository.findFirstByHome_IdAndHome_ArchivedFalseOrderByDisplayOrderAscIdAsc(homeId);
   }
 
   @Transactional

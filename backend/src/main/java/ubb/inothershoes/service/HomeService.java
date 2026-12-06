@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.Home;
-import ubb.inothershoes.entity.HomePhoto;
 import ubb.inothershoes.entity.User;
 import ubb.inothershoes.model.CreateHomeRequest;
 import ubb.inothershoes.model.HomeResponse;
@@ -259,11 +258,9 @@ public class HomeService {
         response.setCreatedAt(home.getCreatedAt());
 
         if (!home.isArchived()) {
-            List<HomePhoto> photos = homePhotoService.getHomePhotos(home.getId());
-            if (photos != null && !photos.isEmpty()) {
-                response.setPrimaryPhotoUrl(
-                        "/api/v1/homes/" + home.getId() + "/photos/" + photos.get(0).getId() + "/image");
-            }
+            homePhotoService.findPrimaryListedHomePhoto(home.getId())
+                    .ifPresent(photo -> response.setPrimaryPhotoUrl(
+                            "/api/v1/homes/" + home.getId() + "/photos/" + photo.getId() + "/image"));
         }
 
         return response;

@@ -154,7 +154,7 @@ class SwapRequestServiceTest {
         stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
-        when(swapRequestRepository.countByRequesterHome_Owner_IdAndStatus(1L, SwapRequestStatus.PENDING))
+        when(swapRequestRepository.countActiveByRequesterAndStatus(1L, SwapRequestStatus.PENDING))
                 .thenReturn((long) SwapRequestService.MAX_PENDING_REQUESTS);
 
         assertStatus(HttpStatus.CONFLICT, request(myHome, otherHome, start));
@@ -166,7 +166,7 @@ class SwapRequestServiceTest {
         stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
-        when(swapRequestRepository.countByRequesterHome_Owner_IdAndStatus(1L, SwapRequestStatus.PENDING))
+        when(swapRequestRepository.countActiveByRequesterAndStatus(1L, SwapRequestStatus.PENDING))
                 .thenReturn((long) SwapRequestService.MAX_PENDING_REQUESTS - 1);
         when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
 
