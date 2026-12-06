@@ -64,9 +64,14 @@ export default function DashboardSidebar({
                 }`}
             >
                 {!collapsed && (
-                    <h2 className="text-xl font-bold tracking-tight">
-                        LifeSwap
-                    </h2>
+                    <div className="flex items-center gap-2.5">
+                        <img
+                            src="/life-swap.png"
+                            alt="LifeSwap logo"
+                            className="size-8 shrink-0 rounded-full object-cover"
+                        />
+                        <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
+                    </div>
                 )}
 
                 <Button
@@ -153,7 +158,7 @@ export default function DashboardSidebar({
                     isCollapsed ? "w-16" : "w-64"
                 }`}
             >
-            {renderSidebarContent(isCollapsed)}
+                {renderSidebarContent(isCollapsed)}
             </aside>
 
             {/* Mobile menu button */}
@@ -179,9 +184,14 @@ export default function DashboardSidebar({
 
                     <aside className="relative flex h-full w-64 max-w-[85vw] flex-col bg-card shadow-xl">
                         <div className="flex h-20 items-center justify-between border-b px-5">
-                            <h2 className="text-xl font-bold tracking-tight">
-                                LifeSwap
-                            </h2>
+                            <div className="flex items-center gap-2.5">
+                                <img
+                                    src="/life-swap.png"
+                                    alt="LifeSwap logo"
+                                    className="size-8 shrink-0 rounded-full object-cover"
+                                />
+                                <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
+                            </div>
                             <Button
                                 variant="ghost"
                                 size="icon"
