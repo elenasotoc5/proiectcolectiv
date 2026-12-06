@@ -437,6 +437,10 @@ components:
 
     SwapRequestResponse:
       type: object
+      required:
+        - completionEligible
+        - requesterConfirmedCompletion
+        - targetConfirmedCompletion
       properties:
         id:
           type: integer
@@ -464,8 +468,17 @@ components:
           example: "2026-12-07"
         status:
           type: string
-          enum: [PENDING, ACCEPTED, REJECTED, CANCELLED]
+          enum: [PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED]
           example: PENDING
+        completionEligible:
+          type: boolean
+          description: The swap is accepted and the agreed end date has passed
+        requesterConfirmedCompletion:
+          type: boolean
+          description: The requester confirmed completion
+        targetConfirmedCompletion:
+          type: boolean
+          description: The recipient confirmed completion
         createdAt:
           type: string
           format: date-time

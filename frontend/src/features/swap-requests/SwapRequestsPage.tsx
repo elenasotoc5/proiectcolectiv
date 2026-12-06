@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import {
     acceptSwapRequest,
     cancelSwapRequest,
+    confirmSwapCompletion,
     rejectSwapRequest,
     getReceivedSwapRequests,
     getSentSwapRequests,
@@ -40,6 +41,7 @@ const STATUS_STYLES: Record<SwapRequestStatus, { label: string; className: strin
     ACCEPTED: { label: "Accepted", className: "bg-emerald-100 text-emerald-800 border-emerald-200" },
     REJECTED: { label: "Rejected", className: "bg-red-100 text-red-800 border-red-200" },
     CANCELLED: { label: "Cancelled", className: "bg-muted text-muted-foreground" },
+    COMPLETED: { label: "Completed", className: "bg-emerald-100 text-emerald-800 border-emerald-200" },
 };
 
 function StatusBadge({ status, label }: { status: SwapRequestStatus; label?: string }) {
@@ -63,6 +65,22 @@ function homesFor(request: SwapRequest, direction: Direction) {
     return direction === "sent"
         ? { mine: request.requesterHome, theirs: request.targetHome }
         : { mine: request.targetHome, theirs: request.requesterHome };
+}
+
+function completionProgress(request: SwapRequest, direction: Direction) {
+    const { requesterConfirmedCompletion, targetConfirmedCompletion } = request;
+    return direction === "sent"
+        ? { mine: requesterConfirmedCompletion, theirs: targetConfirmedCompletion }
+        : { mine: targetConfirmedCompletion, theirs: requesterConfirmedCompletion };
+}
+
+function CompletionProgress({ mine, theirs }: ReturnType<typeof completionProgress>) {
+    return (
+        <p className="text-sm text-muted-foreground">
+            {mine ? "You confirmed." : "Your confirmation is pending."}{" "}
+            {theirs ? "The other participant confirmed." : "The other participant’s confirmation is pending."}
+        </p>
+    );
 }
 
 function HomeThumb({ home, className }: { home?: SwapHome; className?: string }) {
@@ -125,6 +143,11 @@ function RequestCard({
                         </span>
                     </div>
                 </div>
+                {(request.completionEligible || request.status === "COMPLETED") && (
+                    <div className="mt-3">
+                        <CompletionProgress {...completionProgress(request, direction)} />
+                    </div>
+                )}
             </button>
             {direction === "sent" && request.status === "PENDING" && onCancel && (
                 <div className="mt-3 flex justify-end">
@@ -178,12 +201,10 @@ function RequestDetails({
                             requestId,
                             direction,
                             onBack,
-                            onAnswered,
                         }: {
     requestId: number;
     direction: Direction;
     onBack: () => void;
-    onAnswered: () => void;
 }) {
     const [request, setRequest] = useState<SwapRequest | null>(null);
     const [error, setError] = useState("");
@@ -191,24 +212,27 @@ function RequestDetails({
     const [success, setSuccess] = useState("");
     const [actionError, setActionError] = useState("");
 
-    const respond = async (action: "accept" | "reject") => {
-        if (!request || request.status !== "PENDING" || submitting) return;
-        if (action === "accept" && isExpiredPending(request)) return;
+    const submitAction = async (action: () => Promise<SwapRequest>, message: string) => {
+        if (submitting) return;
         setSubmitting(true);
         setActionError("");
         setSuccess("");
         try {
-            const updated = action === "accept"
-                ? await acceptSwapRequest(request.id)
-                : await rejectSwapRequest(request.id);
-            setRequest(updated);
-            setSuccess(action === "accept" ? "Swap confirmed successfully." : "Swap request rejected.");
-            onAnswered();
+            setRequest(await action());
+            setSuccess(message);
         } catch (err) {
             setActionError(err instanceof Error ? err.message : "Could not process swap request");
         } finally {
             setSubmitting(false);
         }
+    };
+
+    const respond = (action: "accept" | "reject") => {
+        if (!request || request.status !== "PENDING") return;
+        if (action === "accept" && isExpiredPending(request)) return;
+        return action === "accept"
+            ? submitAction(() => acceptSwapRequest(request.id), "Swap confirmed successfully.")
+            : submitAction(() => rejectSwapRequest(request.id), "Swap request rejected.");
     };
 
     useEffect(() => {
@@ -224,6 +248,7 @@ function RequestDetails({
     }, [requestId]);
 
     const homes = request ? homesFor(request, direction) : null;
+    const progress = request ? completionProgress(request, direction) : null;
 
     return (
         <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
@@ -237,7 +262,7 @@ function RequestDetails({
                     <AlertCircle className="size-5" />
                     {error}
                 </div>
-            ) : !request || !homes ? (
+            ) : !request || !homes || !progress ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" />
                     Loading request...
@@ -285,6 +310,26 @@ function RequestDetails({
                                 Reject
                             </Button>
                         </div>
+                    )}
+                    {(request.status === "ACCEPTED" || request.status === "COMPLETED") && (
+                        <section className="space-y-3 rounded-xl border bg-muted/40 p-4">
+                            <h2 className="font-semibold">Swap completion</h2>
+                            <CompletionProgress {...progress} />
+                            {request.status === "ACCEPTED" && (
+                                request.completionEligible ? (
+                                    !progress.mine && (
+                                        <Button
+                                            disabled={submitting}
+                                            onClick={() => void submitAction(
+                                                () => confirmSwapCompletion(request.id), "Completion confirmed.",
+                                            )}
+                                        >
+                                            Confirm completion
+                                        </Button>
+                                    )
+                                ) : <p className="text-sm text-muted-foreground">You can confirm after the exchange ends.</p>
+                            )}
+                        </section>
                     )}
                     {actionError && (
                         <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
@@ -362,8 +407,10 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
             <RequestDetails
                 requestId={openRequestId}
                 direction={tab}
-                onBack={() => setOpenRequestId(null)}
-                onAnswered={() => setReloadKey((value) => value + 1)}
+                onBack={() => {
+                    setOpenRequestId(null);
+                    setReloadKey((value) => value + 1);
+                }}
             />
         );
     }
@@ -374,11 +421,12 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     ];
     const today = startOfToday();
     const sections = [
-        { title: "Upcoming", items: entries.filter(({ request }) => request.status === "ACCEPTED" && isAfter(parseISO(request.startDate), today)) },
-        { title: "Ongoing", items: entries.filter(({ request }) => request.status === "ACCEPTED" && !isAfter(parseISO(request.startDate), today) && !isBefore(parseISO(request.endDate), today)) },
-        { title: "Completed", items: entries.filter(({ request }) => request.status === "ACCEPTED" && isBefore(parseISO(request.endDate), today)) },
-        { title: "Sent", items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && direction === "sent") },
-        { title: "Received", items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && direction === "received") },
+        { title: "Upcoming", items: entries.filter(({ request }) => request.status === "ACCEPTED" && !request.completionEligible && isAfter(parseISO(request.startDate), today)) },
+        { title: "Ongoing", items: entries.filter(({ request }) => request.status === "ACCEPTED" && !request.completionEligible && !isAfter(parseISO(request.startDate), today)) },
+        { title: "Awaiting confirmation", items: entries.filter(({ request }) => request.completionEligible) },
+        { title: "Completed", items: entries.filter(({ request }) => request.status === "COMPLETED") },
+        { title: "Sent", items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && request.status !== "COMPLETED" && direction === "sent") },
+        { title: "Received", items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && request.status !== "COMPLETED" && direction === "received") },
     ];
 
     return (

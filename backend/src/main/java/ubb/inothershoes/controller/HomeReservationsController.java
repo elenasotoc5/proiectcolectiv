@@ -32,7 +32,7 @@ public class HomeReservationsController {
         if (!homeRepository.existsById(homeId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found");
         }
-        return swapRequestRepository.findReservationsForHome(homeId, SwapRequestStatus.ACCEPTED)
+        return swapRequestRepository.findReservationsForHome(homeId, SwapRequestStatus.RESERVED_STATUSES)
                 .stream()
                 .map(request -> new ReservedPeriod(request.getStartDate(), request.getEndDate()))
                 .toList();

@@ -199,8 +199,8 @@ public class HomeAvailabilityService {
     }
 
     private void validateNoReservationOverlap(Long homeId, LocalDate startDate, LocalDate endDate) {
-        if (swapRequestRepository.existsConflictingAcceptedSwap(
-                List.of(homeId), startDate, endDate, SwapRequestStatus.ACCEPTED)) {
+        if (swapRequestRepository.existsConflictingReservation(
+                List.of(homeId), startDate, endDate, SwapRequestStatus.RESERVED_STATUSES)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "The selected dates are already reserved.");
         }
