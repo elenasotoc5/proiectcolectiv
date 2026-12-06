@@ -199,13 +199,7 @@ export default function HomePage({
                 />
             </section>
 
-            <footer className="landing-footer">
-                <a className="landing-brand" href="#home">
-                    <House aria-hidden="true" />
-                    <span>LifeSwap</span>
-                </a>
-                <p>Discover the feeling of belonging, wherever you go.</p>
-            </footer>
+
         </main>
     );
 }

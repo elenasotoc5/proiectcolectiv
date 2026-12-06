@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import {
     CheckCircle2,
     AlertCircle,
@@ -14,6 +14,14 @@ import {
     Check,
     X,
     CalendarCheck,
+    Mail,
+    Compass,
+    ArrowUpRight,
+    Image as ImageIcon,
+    ShieldCheck,
+    MapPinned,
+    UserRound,
+    CalendarDays,
 } from "lucide-react";
 import type { DashboardView } from "@/components/layout/DashboardSidebar";
 import RomaniaCountyMap from "@/features/counties/RomaniaCountyMap";
@@ -54,6 +62,8 @@ import {
     getCountyName,
     isValidCountyId,
 } from "@/features/counties/counties";
+import { getHomeAvailability, type AvailabilityPeriod } from "@/features/swap-requests/swapRequestsApi";
+import "./ProfilePage.css";
 
 const API_URL = import.meta.env.API_URL || import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -80,16 +90,28 @@ export interface UserProfile {
     hasHome?: boolean;
 }
 
+interface ProfileHome {
+    id: number;
+    title: string;
+    city: string;
+    county: string;
+    housingType: string;
+    guestCapacity: number;
+    description: string;
+    amenities?: string[];
+    primaryPhotoUrl?: string;
+}
+
 interface ProfilePageProps {
     onLogout?: () => void;
     onNavigate?: (view: DashboardView) => void;
 }
 
 const CURATED_PREFERENCES = [
-    { category: "⏰ Daily Routine", tags: ["Early Bird", "Night Owl", "Remote Worker", "Office Commuter", "Active & On-the-Go", "Peace & Quiet"] },
-    { category: "💻 Hobbies & Passions", tags: ["Tech & Coding", "Gaming", "Photography", "Arts & Museums", "Reading & Literature", "Music & Concerts", "Film & Cinema"] },
-    { category: "🏃 Lifestyle & Movement", tags: ["Sports & Gym", "Running", "Hiking & Outdoors", "Cooking & Foodie", "Coffee Culture", "Cycling", "Yoga & Wellness"] },
-    { category: "🍻 Social & Community", tags: ["Social & Extrovert", "Cozy & Introvert", "Food & Dining Out", "Live Events", "Language Exchange", "Pet Lover"] },
+    { category: "Daily Routine", tags: ["Early Bird", "Night Owl", "Remote Worker", "Office Commuter", "Active & On-the-Go", "Peace & Quiet"] },
+    { category: "Hobbies & Passions", tags: ["Tech & Coding", "Gaming", "Photography", "Arts & Museums", "Reading & Literature", "Music & Concerts", "Film & Cinema"] },
+    { category: "Lifestyle & Movement", tags: ["Sports & Gym", "Running", "Hiking & Outdoors", "Cooking & Foodie", "Coffee Culture", "Cycling", "Yoga & Wellness"] },
+    { category: "Social & Community", tags: ["Social & Extrovert", "Cozy & Introvert", "Food & Dining Out", "Live Events", "Language Exchange", "Pet Lover"] },
 ];
 
 const ACTIVITY_CATEGORIES = [
@@ -122,13 +144,15 @@ const getInitialProfile = (): UserProfile => {
         const storedUser = localStorage.getItem("lifeSwapUser");
         const storedUserId = getStoredUserId();
         if (storedUser) {
-            const parsed = JSON.parse(storedUser);
+            const parsed: unknown = JSON.parse(storedUser);
+            const user = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
+            const id = typeof user.id === "number" ? user.id : storedUserId;
             return {
                 ...EMPTY_PROFILE,
-                userId: parsed.id || storedUserId || 0,
-                firstName: parsed.firstName || "",
-                lastName: parsed.lastName || "",
-                email: parsed.email || "",
+                userId: id || 0,
+                firstName: typeof user.firstName === "string" ? user.firstName : "",
+                lastName: typeof user.lastName === "string" ? user.lastName : "",
+                email: typeof user.email === "string" ? user.email : "",
             };
         }
         if (storedUserId) {
@@ -140,6 +164,26 @@ const getInitialProfile = (): UserProfile => {
     } catch {
     }
     return EMPTY_PROFILE;
+};
+
+const getStoredMemberSince = (): string | null => {
+    try {
+        const storedUser = localStorage.getItem("lifeSwapUser");
+        if (!storedUser) return null;
+        const parsed: unknown = JSON.parse(storedUser);
+        if (!parsed || typeof parsed !== "object" || !("createdAt" in parsed)) return null;
+        const createdAt = parsed.createdAt;
+        return typeof createdAt === "string" && !Number.isNaN(Date.parse(createdAt)) ? createdAt : null;
+    } catch {
+        return null;
+    }
+};
+
+const getApiErrorMessage = (body: unknown): string | null => {
+    if (body && typeof body === "object" && "message" in body && typeof body.message === "string") {
+        return body.message;
+    }
+    return null;
 };
 
 const getProfileSnapshot = (profile: UserProfile) =>
@@ -159,16 +203,21 @@ const getProfileSnapshot = (profile: UserProfile) =>
 export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) {
     const availableCounties = useCounties();
     const [profile, setProfile] = useState<UserProfile>(getInitialProfile);
+    const [savedProfile, setSavedProfile] = useState<UserProfile>(getInitialProfile);
+    const [memberSince] = useState<string | null>(getStoredMemberSince);
     const [savedSnapshot, setSavedSnapshot] = useState(
         () => getProfileSnapshot(getInitialProfile())
     );
     const hasUnsavedChanges = getProfileSnapshot(profile) !== savedSnapshot;
-    const [, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
+    const [profileLoadError, setProfileLoadError] = useState("");
+    const [profileReloadKey, setProfileReloadKey] = useState(0);
     const [isSaving, setIsSaving] = useState(false);
     const [isUpdatingInfo, setIsUpdatingInfo] = useState(false);
     const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
     const [hasHome, setHasHome] = useState(false);
-    const [userHomeTitle, setUserHomeTitle] = useState("");
+    const [userHome, setUserHome] = useState<ProfileHome | null>(null);
+    const [homeAvailability, setHomeAvailability] = useState<AvailabilityPeriod[] | null>(null);
     const [activeTab, setActiveTab] = useState("overview");
 
     const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -200,22 +249,24 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     useEffect(() => {
         const userIdNum = profile.userId || getStoredUserId();
         if (!userIdNum || userIdNum <= 0) {
+            setIsLoading(false);
+            setProfileLoadError("We couldn't identify your account. Please sign in again.");
             return;
         }
 
+        const controller = new AbortController();
         const fetchProfile = async () => {
             setIsLoading(true);
+            setProfileLoadError("");
             try {
                 const [profileRes, homeRes] = await Promise.all([
                     fetch(`${API_URL}/api/v1/users/${userIdNum}/profile`, {
-                        headers: {
-                            ...getAuthHeaders(),
-                        },
+                        headers: getAuthHeaders(),
+                        signal: controller.signal,
                     }),
                     fetch(`${API_URL}/api/v1/homes/mine`, {
-                        headers: {
-                            ...getAuthHeaders(),
-                        },
+                        headers: getAuthHeaders(),
+                        signal: controller.signal,
                     }).catch(() => null),
                 ]);
 
@@ -224,8 +275,11 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                     onLogout?.();
                     return;
                 }
-                if (profileRes.ok) {
-                    const data = await profileRes.json();
+                if (!profileRes.ok) {
+                    throw new Error(`Couldn't load your profile (${profileRes.status}).`);
+                }
+                {
+                    const data: Partial<UserProfile> & { hasHome?: boolean } = await profileRes.json();
 
                     const updatedProfile: UserProfile = {
                         ...profile,
@@ -244,31 +298,40 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                         hasHome: Boolean(data.hasHome),
                     };
                     setProfile(updatedProfile);
+                    setSavedProfile(updatedProfile);
                     setSavedSnapshot(getProfileSnapshot(updatedProfile));
-                    if (data.hasHome) {
-                        setHasHome(true);
-                    }
+                    setHasHome(Boolean(data.hasHome));
                 }
 
                 if (homeRes && homeRes.ok) {
-                    const homes = await homeRes.json();
-                    if (Array.isArray(homes) && homes.length > 0) {
+                    const homes: ProfileHome[] = await homeRes.json();
+                    if (homes.length > 0) {
                         setHasHome(true);
-                        setUserHomeTitle(homes[0].title || "My Home");
+                        setUserHome(homes[0]);
+                        try {
+                            const periods = await getHomeAvailability(homes[0].id, controller.signal);
+                            if (!controller.signal.aborted) setHomeAvailability(periods);
+                        } catch {
+                            if (!controller.signal.aborted) setHomeAvailability(null);
+                        }
                     } else if (homeRes.status === 200) {
                         setHasHome(false);
-                        setUserHomeTitle("");
+                        setUserHome(null);
+                        setHomeAvailability([]);
                     }
                 }
             } catch (err) {
-                console.warn("Could not fetch profile from backend:", err);
+                if (!controller.signal.aborted) {
+                    setProfileLoadError(err instanceof Error ? err.message : "Could not load your profile.");
+                }
             } finally {
-                setIsLoading(false);
+                if (!controller.signal.aborted) setIsLoading(false);
             }
         };
 
-        fetchProfile();
-    }, [onLogout]);
+        void fetchProfile();
+        return () => controller.abort();
+    }, [onLogout, profileReloadKey]);
 
     const handleTogglePreference = (tag: string) => {
         setProfile((prev) => {
@@ -372,18 +435,19 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
             }
 
             if (!response.ok) {
-                const errData = await response.json().catch(() => null);
-                throw new Error(errData?.message || "Failed to update profile info.");
+                const errData: unknown = await response.json().catch(() => null);
+                throw new Error(getApiErrorMessage(errData) || "Failed to update profile info.");
             }
 
-            const data = await response.json().catch(() => null);
+            const data: Partial<UserProfile> | null = await response.json().catch(() => null);
 
             try {
                 const storedUser = localStorage.getItem("lifeSwapUser");
                 if (storedUser) {
-                    const parsed = JSON.parse(storedUser);
+                    const parsed: unknown = JSON.parse(storedUser);
+                    const user = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
                     localStorage.setItem("lifeSwapUser", JSON.stringify({
-                        ...parsed,
+                        ...user,
                         firstName: newFirstName,
                         lastName: newLastName,
                     }));
@@ -411,6 +475,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                     : profile.activities,
             };
             setProfile(updatedProfile);
+            setSavedProfile(updatedProfile);
             setSavedSnapshot(getProfileSnapshot(updatedProfile));
 
 
@@ -486,6 +551,20 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     const hasEnoughActivities = profile.activities.length >= 1;
     const hasLocation = Boolean(profile.location?.trim());
     const isReadyForMatching = hasHome && hasEnoughPreferences && hasEnoughActivities && hasLocation;
+    const completionItems = [
+        { label: "Full name", complete: Boolean(profile.firstName.trim() && profile.lastName.trim()) },
+        { label: "Location", complete: hasLocation },
+        { label: "Introduction", complete: Boolean(profile.bio.trim()) },
+        { label: "Occupation", complete: Boolean(profile.occupation.trim()) },
+        { label: "Profile photo", complete: Boolean(profile.avatarUrl.trim()) },
+        { label: "Home listing", complete: hasHome },
+        { label: "Three preferences", complete: hasEnoughPreferences },
+        { label: "Host activity", complete: hasEnoughActivities },
+    ];
+    const profileCompletion = Math.round(
+        (completionItems.filter((item) => item.complete).length / completionItems.length) * 100,
+    );
+    const incompleteProfileItems = completionItems.filter((item) => !item.complete).map((item) => item.label);
     const missingRequirements = [
         !hasHome ? "home" : null,
         !hasEnoughPreferences ? "preferences (need at least 3)" : null,
@@ -544,10 +623,11 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                     });
                     return;
                 }
-                const errData = await response.json().catch(() => null);
-                throw new Error(errData?.message || "Failed to save profile changes.");
+                const errData: unknown = await response.json().catch(() => null);
+                throw new Error(getApiErrorMessage(errData) || "Failed to save profile changes.");
             }
             setSavedSnapshot(getProfileSnapshot(profile));
+            setSavedProfile(profile);
             if (isReadyForMatching) {
                 setStatusMessage({
                     type: "success",
@@ -570,528 +650,431 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
         }
     };
 
+    const handleDiscardChanges = () => {
+        setProfile(savedProfile);
+        setStatusMessage(null);
+    };
+
     return (
-        <main className="min-h-screen bg-background text-foreground pb-20">
-            <header className="border-b border-border bg-background">
-                <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-5">
-                    <h1 className="text-2xl font-bold tracking-tight">
-                        My Profile
-                    </h1>
-
-
-                </div>
-            </header>
-
-            <div className="mx-auto w-full max-w-5xl px-6 pt-8 space-y-8">
-
-                {statusMessage && (
-                    <Alert
-                        variant={statusMessage.type === "error" ? "destructive" : "default"}
-                        className={statusMessage.type === "success" ? "border-green-500/50 bg-green-500/10 text-green-700 dark:text-green-300" : ""}
-                    >
-                        {statusMessage.type === "success" ? (
-                            <CheckCircle2 className="size-4 text-green-600 dark:text-green-400" />
-                        ) : (
-                            <AlertCircle className="size-4" />
-                        )}
-                        <AlertTitle>{statusMessage.type === "success" ? "Success" : "Notice"}</AlertTitle>
-                        <AlertDescription>{statusMessage.text}</AlertDescription>
-                    </Alert>
-                )}
-
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                    <TabsList className="mb-6">
-                        <TabsTrigger value="overview">
-                            Overview
-                        </TabsTrigger>
-
-                        <TabsTrigger value="preferences">
-                            Preferences
-                        </TabsTrigger>
-
-                        <TabsTrigger value="activities">
-                            Host Activities
-                        </TabsTrigger>
-                    </TabsList>
-                    <TabsContent value="overview" className="space-y-6">
-                        <Card className={`border-2 transition-all ${isReadyForMatching ? "border-green-500/40 bg-green-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
-                            <CardContent className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5">
-                                <div className="flex items-center gap-3">
-                                    <div className={`p-3 rounded-2xl ${isReadyForMatching ? "bg-green-500/20 text-green-600" : "bg-amber-500/20 text-amber-600"}`}>
-                                        <Sparkles className="size-6" />
-                                    </div>
-                                    <div>
-                                        <h3 className="font-semibold text-lg flex items-center gap-2">
-                                            {isReadyForMatching ? "Profile Ready for Matching!" : "Complete Requirements to Enable Matching"}
-                                            {isReadyForMatching && (
-                                                <Badge variant="default" className="bg-green-600 text-white">Active</Badge>
-                                            )}
-                                        </h3>
-                                        <p className="text-sm text-muted-foreground">
-                                            {isReadyForMatching
-                                                ? "Your profile has home, preferences, and host activities set for life swap pairing."
-                                                : "You can't match because you didn't add your home, preferences, or host activities."}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-2 text-sm font-medium self-end sm:self-center">
-                                    <span className={`px-2.5 py-1 rounded-full text-xs flex items-center gap-1 ${hasHome ? "bg-green-500/20 text-green-700 dark:text-green-300" : "bg-destructive/15 text-destructive border border-destructive/30 font-medium"}`}>
-                                        {hasHome ? <Check className="size-3" /> : <AlertCircle className="size-3 text-destructive" />}
-                                        {hasHome ? "Home Added" : "Home Missing (Required)"}
-                                    </span>
-                                    <span className={`px-2.5 py-1 rounded-full text-xs flex items-center gap-1 ${hasEnoughPreferences ? "bg-green-500/20 text-green-700 dark:text-green-300" : "bg-amber-500/20 text-amber-700 dark:text-amber-300"}`}>
-                                        {hasEnoughPreferences ? <Check className="size-3" /> : <AlertCircle className="size-3" />}
-                                        {profile.preferences.length}/3 Preferences
-                                    </span>
-                                    <span className={`px-2.5 py-1 rounded-full text-xs flex items-center gap-1 ${hasEnoughActivities ? "bg-green-500/20 text-green-700 dark:text-green-300" : "bg-amber-500/20 text-amber-700 dark:text-amber-300"}`}>
-                                        {hasEnoughActivities ? <Check className="size-3" /> : <AlertCircle className="size-3" />}
-                                        {profile.activities.length}/1 Activity
-                                    </span>
-                                    <span className={`px-2.5 py-1 rounded-full text-xs flex items-center gap-1 ${hasLocation ? "bg-green-500/20 text-green-700 dark:text-green-300" : "bg-destructive/15 text-destructive border border-destructive/30 font-medium"}`}>
-                                        {hasLocation ? <Check className="size-3" /> : <AlertCircle className="size-3 text-destructive" />}
-                                        {hasLocation ? "Location Set" : "Location Missing"}
-                                    </span>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                        {!isReadyForMatching && (
-                            <div className="flex flex-col gap-3 p-4 rounded-xl border border-destructive/20 bg-destructive/10 text-sm">
-                                <div className="flex items-center gap-2 font-semibold text-destructive">
-                                    <AlertCircle className="size-4 shrink-0 text-destructive" />
-                                    <span>
-                                        You can't match because you didn't add your {missingRequirements.join(", ")}.
-                                    </span>
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    Complete the missing requirements below to activate matching with swap partners:
-                                </p>
-                                <div className="grid gap-2.5 sm:grid-cols-3 pt-1">
-                                    <div className={`p-3 rounded-lg border text-xs flex flex-col justify-between gap-2.5 ${hasHome ? "bg-background/80 border-border" : "bg-background border-destructive/30 shadow-sm"}`}>
-                                        <div>
-                                            <div className="flex items-center gap-2 font-medium">
-                                                <House className={`size-4 ${hasHome ? "text-green-600" : "text-destructive"}`} />
-                                                <span>1. Home Listing</span>
-                                            </div>
-                                            <p className="text-muted-foreground text-[11px] mt-1">
-                                                {hasHome ? (userHomeTitle || "Home listing added") : "Add your home so partners know where they'll stay."}
-                                            </p>
-                                        </div>
-                                        {!hasHome && onNavigate && (
-                                            <Button size="sm" variant="default" className="w-full h-7 text-xs font-semibold" onClick={() => onNavigate("my-home")}>
-                                                Add Home
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <div className={`p-3 rounded-lg border text-xs flex flex-col justify-between gap-2.5 ${hasEnoughPreferences ? "bg-background/80 border-border" : "bg-background border-amber-500/30 shadow-sm"}`}>
-                                        <div>
-                                            <div className="flex items-center gap-2 font-medium">
-                                                <Sparkles className={`size-4 ${hasEnoughPreferences ? "text-green-600" : "text-amber-600"}`} />
-                                                <span>2. Preferences ({profile.preferences.length}/3)</span>
-                                            </div>
-                                            <p className="text-muted-foreground text-[11px] mt-1">
-                                                {hasEnoughPreferences ? "Preferences selected" : "Choose at least 3 preferences to define your vibe."}
-                                            </p>
-                                        </div>
-                                        {!hasEnoughPreferences && (
-                                            <Button size="sm" variant="outline" className="w-full h-7 text-xs font-semibold" onClick={() => setActiveTab("preferences")}>
-                                                Set Preferences
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <div className={`p-3 rounded-lg border text-xs flex flex-col justify-between gap-2.5 ${hasEnoughActivities ? "bg-background/80 border-border" : "bg-background border-amber-500/30 shadow-sm"}`}>
-                                        <div>
-                                            <div className="flex items-center gap-2 font-medium">
-                                                <CalendarCheck className={`size-4 ${hasEnoughActivities ? "text-green-600" : "text-amber-600"}`} />
-                                                <span>3. Host Activities ({profile.activities.length}/1)</span>
-                                            </div>
-                                            <p className="text-muted-foreground text-[11px] mt-1">
-                                                {hasEnoughActivities ? "Activity ready" : "Add at least 1 host activity or local insider tip."}
-                                            </p>
-                                        </div>
-                                        {!hasEnoughActivities && (
-                                            <Button size="sm" variant="outline" className="w-full h-7 text-xs font-semibold" onClick={() => setActiveTab("activities")}>
-                                                Add Activity
-                                            </Button>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-
-                        <Card className="overflow-hidden">
-                            <div className="h-28 bg-gradient-to-r from-primary/30 via-primary/10 to-accent" />
-                            <CardContent className="relative px-6 pb-6 pt-0">
-                                <div className="flex flex-col sm:flex-row sm:items-end justify-between -mt-12 sm:-mt-14 mb-4 gap-4">
-                                    <div className="flex items-end gap-4">
-                                        <div className="size-24 sm:size-28 rounded-2xl bg-primary text-primary-foreground font-bold text-3xl flex items-center justify-center border-4 border-background shadow-md overflow-hidden">
-                                            {profile.avatarUrl ? (
-                                                <img src={profile.avatarUrl} alt="Avatar" className="size-full object-cover" />
-                                            ) : profile.firstName || profile.lastName ? (
-                                                `${profile.firstName?.[0] || ""}${profile.lastName?.[0] || ""}`
-                                            ) : (
-                                                <User className="size-10 text-primary-foreground" />
-                                            )}
-                                        </div>
-                                        <div className="mb-1">
-                                            <h2 className="text-2xl font-bold tracking-tight">
-                                                {profile.firstName || profile.lastName
-                                                    ? `${profile.firstName} ${profile.lastName}`.trim()
-                                                    : "Your Profile"}
-                                            </h2>
-                                            <p className="text-sm text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                                                <Briefcase className="size-4 text-primary" />
-                                                <span>{profile.occupation || "Profession / Occupation not set"}</span>
-                                            </p>
-                                            {profile.gender && (
-                                                <p className="text-sm text-muted-foreground mt-1">
-                                                    Gender: {profile.gender}
-                                                </p>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={handleOpenEditModal}
-                                        className="gap-2"
-                                    >
-                                        <Edit3 className="size-4" /> Edit Info
-                                    </Button>
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-2 mb-3 text-xs">
-                                    <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors ${!profile.location?.trim() ? "bg-destructive/10 text-destructive border border-destructive/30 font-medium" : "bg-muted text-muted-foreground"}`}>
-                                        <MapPin className={`size-3.5 ${!profile.location?.trim() ? "text-destructive" : "text-primary"}`} />
-                                        <span>{profile.location || "City not set"}</span>
-                                        {!profile.location?.trim() && (
-                                            <span className="text-destructive font-semibold text-[11px]">(Required)</span>
-                                        )}
-                                    </div>
-                                </div>
-
-                                {!hasLocation && (
-                                    <div className="flex items-center gap-2 text-xs text-destructive font-medium bg-destructive/10 border border-destructive/20 px-3.5 py-2 rounded-xl mb-4">
-                                        <AlertCircle className="size-4 shrink-0 text-destructive" />
-                                        <span>
-                                <strong>Required field missing:</strong> City & Country. Please edit info to complete this before matching.
-                            </span>
-                                    </div>
-                                )}
-
-                                <p className="text-sm leading-relaxed text-muted-foreground bg-muted/30 p-4 rounded-xl border border-border/50">
-                                    {profile.bio || "No bio provided yet. Tell others what your daily life and routine look like!"}
-                                </p>
-                            </CardContent>
-                        </Card>
-
-                    </TabsContent>
-
-                    <TabsContent value="preferences" className="space-y-6">
-                        <Card>
-                            <CardHeader className="pb-3">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                    <div>
-                                        <CardTitle className="text-xl flex items-center gap-2">
-                                            <Sparkles className="size-5 text-primary" />
-                                            Matching Preferences & Interests
-                                        </CardTitle>
-                                        <CardDescription className="mt-1">
-                                            Choose at least <strong className="text-foreground">3 preferences</strong> to help our algorithm match you with members having complementary or similar vibes.
-                                        </CardDescription>
-                                    </div>
-                                    <Badge
-                                        variant={hasEnoughPreferences ? "default" : "destructive"}
-                                        className="w-fit"
-                                    >
-                                        {profile.preferences.length} / 3 selected {hasEnoughPreferences && "✓"}
-                                    </Badge>
-                                </div>
-                            </CardHeader>
-
-                            <CardContent className="space-y-6 pt-2">
-                                <div className="p-4 rounded-xl bg-muted/40 border border-border/60">
-                                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">
-                                        Your Active Matching Tags ({profile.preferences.length})
-                                    </p>
-                                    {profile.preferences.length === 0 ? (
-                                        <p className="text-sm text-muted-foreground italic">
-                                            No preferences selected yet. Click any tag below to select.
-                                        </p>
-                                    ) : (
-                                        <div className="flex flex-wrap gap-2">
-                                            {profile.preferences.map((tag) => (
-                                                <Badge
-                                                    key={tag}
-                                                    variant="secondary"
-                                                    className="px-3 py-1.5 text-sm font-medium gap-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 cursor-pointer"
-                                                    onClick={() => handleTogglePreference(tag)}
-                                                >
-                                                    {tag}
-                                                    <X className="size-3.5 hover:text-destructive" />
-                                                </Badge>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="space-y-4">
-                                    {CURATED_PREFERENCES.map((cat) => (
-                                        <div key={cat.category} className="space-y-2">
-                                            <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-                                                {cat.category}
-                                            </h4>
-                                            <div className="flex flex-wrap gap-2">
-                                                {cat.tags.map((tag) => {
-                                                    const isSelected = profile.preferences.includes(tag);
-                                                    return (
-                                                        <button
-                                                            key={tag}
-                                                            type="button"
-                                                            onClick={() => handleTogglePreference(tag)}
-                                                            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-1.5 border ${
-                                                                isSelected
-                                                                    ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                                                                    : "bg-background hover:bg-muted text-foreground border-border"
-                                                            }`}
-                                                        >
-                                                            {isSelected && <Check className="size-3.5" />}
-                                                            {tag}
-                                                        </button>
-                                                    );
-                                                })}
-                                            </div>
-                                        </div>
-                                    ))}
-                                </div>
-
-                                <form onSubmit={handleAddCustomTag} className="flex items-center gap-2 pt-2 border-t border-border">
-                                    <Input
-                                        placeholder="Add a custom interest (e.g. Specialty Coffee, Film Photography)..."
-                                        value={customTagInput}
-                                        onChange={(e) => setCustomTagInput(e.target.value)}
-                                        className="max-w-md"
-                                    />
-                                    <Button type="submit" variant="secondary" size="sm" className="gap-1.5">
-                                        <Plus className="size-4" /> Add Tag
-                                    </Button>
-                                </form>
-                            </CardContent>
-                        </Card>
-
-                        <Card>
-                            <CardHeader className="pb-3">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div>
-                                        <CardTitle className="text-xl flex items-center gap-2">
-                                            <MapPin className="size-5 text-primary" />
-                                            Preferred Swap Destinations
-                                        </CardTitle>
-                                        <CardDescription className="mt-1">
-                                            Choose the Romanian counties and Bucharest where you are looking to swap homes.
-                                        </CardDescription>
-                                    </div>
-                                    <Badge
-                                        variant="outline"
-                                        className={
-                                            profile.preferredCounties.length > 0
-                                                ? "border-primary text-primary"
-                                                : "border-muted-foreground/40 text-muted-foreground"
-                                        }
-                                    >
-                                        {profile.preferredCounties.length} selected
-                                    </Badge>
-                                </div>
-                            </CardHeader>
-
-                            <CardContent className="space-y-5 pt-2">
-                                <RomaniaCountyMap
-                                    selectedCounties={profile.preferredCounties}
-                                    onToggle={handleTogglePreferredCounty}
-                                />
-                                <div className="p-4 rounded-xl bg-muted/40 border border-border/60">
-                                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2.5">
-                                        Your Target Swap Counties ({profile.preferredCounties.length})
-                                    </p>
-                                    {profile.preferredCounties.length === 0 ? (
-                                        <p className="text-sm text-muted-foreground italic">
-                                            No destination counties selected yet. Choose a county below to indicate your preferred swap locations.
-                                        </p>
-                                    ) : (
-                                        <div className="flex flex-wrap gap-2">
-                                            {profile.preferredCounties.map((code) => (
-                                                <Badge
-                                                    key={code}
-                                                    variant="secondary"
-                                                    className="px-3 py-1.5 text-sm font-medium gap-1.5 bg-primary/10 text-primary border border-primary/20 hover:bg-primary/20 cursor-pointer"
-                                                    onClick={() => handleTogglePreferredCounty(code)}
-                                                >
-                                                    📍 {getCountyName(code)} ({code})
-                                                    <X className="size-3.5 hover:text-destructive" />
-                                                </Badge>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-
-                                <div className="space-y-2">
-                                    <Label>Preferred Counties (Multi-select)</Label>
-                                    <details className="group max-w-md rounded-lg border border-border bg-background">
-                                        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-                                            <span>
-                                                {profile.preferredCounties.length === 0
-                                                    ? "Select Romanian counties or Bucharest..."
-                                                    : `${profile.preferredCounties.length} counties selected`}
-                                            </span>
-                                            <span aria-hidden="true" className="text-muted-foreground transition-transform group-open:rotate-180">⌄</span>
-                                        </summary>
-                                        <div className="max-h-64 overflow-y-auto border-t border-border p-2" role="group" aria-label="Romanian counties">
-                                            {availableCounties.map((county) => (
-                                                <label
-                                                    key={county.id}
-                                                    className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted"
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        className="size-4 accent-primary"
-                                                        checked={profile.preferredCounties.includes(county.id)}
-                                                        onChange={() => handleTogglePreferredCounty(county.id)}
-                                                    />
-                                                    <span>{county.name} ({county.id})</span>
-                                                </label>
-                                            ))}
-                                        </div>
-                                    </details>
-                                    <p className="text-xs text-muted-foreground">
-                                        Select multiple counties using the checkboxes or the map. Changes are saved only when you click Save Changes.
-                                    </p>
-                                </div>
-                            </CardContent>
-                        </Card>
-
-                    </TabsContent>
-
-                    <TabsContent value="activities" className="space-y-6">
-                        <Card>
-                            <CardHeader className="pb-3">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div>
-                                        <CardTitle className="text-xl flex items-center gap-2">
-                                            <CalendarCheck className="size-5 text-primary" />
-                                            Host Activities ("In My Shoes")
-                                        </CardTitle>
-                                        <CardDescription className="mt-1">
-                                            What can your swap partner experience in your city and neighborhood while living your routine? (Minimum 1 required)
-                                        </CardDescription>
-                                    </div>
-                                    <Button
-                                        size="sm"
-                                        onClick={() => handleOpenActivityModal(null)}
-                                        className="gap-2 shrink-0 font-medium"
-                                    >
-                                        <Plus className="size-4" /> Add Activity
-                                    </Button>
-                                </div>
-                            </CardHeader>
-
-                            <CardContent className="pt-2">
-                                {profile.activities.length === 0 ? (
-                                    <div className="flex flex-col items-center justify-center p-8 text-center border-2 border-dashed border-border rounded-xl bg-muted/20">
-                                        <CalendarCheck className="size-10 text-muted-foreground/60 mb-3" />
-                                        <h4 className="font-semibold text-base mb-1">No host activities added yet</h4>
-                                        <p className="text-sm text-muted-foreground max-w-sm mb-4">
-                                            Add at least 1 activity (e.g. your favorite local cafe, gym access, co-working desk, or neighborhood spot) so your swap partner knows what they'll experience.
-                                        </p>
-                                        <Button size="sm" onClick={() => handleOpenActivityModal(null)} className="gap-2">
-                                            <Plus className="size-4" /> Add Your First Activity
-                                        </Button>
-                                    </div>
-                                ) : (
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        {profile.activities.map((act, index) => (
-                                            <Card key={index} className="flex flex-col justify-between border border-border/80 hover:border-primary/40 transition-colors">
-                                                <CardContent className="p-4 space-y-2">
-                                                    <div className="flex items-center justify-between gap-2">
-                                                        <Badge variant="outline" className="text-xs bg-muted/60">
-                                                            {act.category || "General"}
-                                                        </Badge>
-                                                        <div className="flex items-center gap-1">
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon-sm"
-                                                                onClick={() => handleOpenActivityModal(index)}
-                                                                className="text-muted-foreground hover:text-foreground"
-                                                                title="Edit Activity"
-                                                            >
-                                                                <Edit3 className="size-3.5" />
-                                                            </Button>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="icon-sm"
-                                                                onClick={() => handleDeleteActivity(index)}
-                                                                className="text-muted-foreground hover:text-destructive"
-                                                                title="Delete Activity"
-                                                            >
-                                                                <Trash2 className="size-3.5" />
-                                                            </Button>
-                                                        </div>
-                                                    </div>
-
-                                                    <h4 className="font-semibold text-base leading-snug">
-                                                        {act.title}
-                                                    </h4>
-                                                    {act.description && (
-                                                        <p className="text-sm text-muted-foreground leading-relaxed">
-                                                            {act.description}
-                                                        </p>
-                                                    )}
-                                                </CardContent>
-                                            </Card>
-                                        ))}
-                                    </div>
-                                )}
-                            </CardContent>
-                        </Card>
-
-                    </TabsContent>
-                </Tabs>
-
-                <div className="sticky bottom-4 z-10 flex items-center justify-between p-4 rounded-2xl bg-card/95 border border-border shadow-xl backdrop-blur-md">
-                    <div className="flex items-center gap-2">
-                        {isReadyForMatching ? (
-                            <div className="flex items-center gap-2 text-sm text-green-600 dark:text-green-400 font-medium">
-                                <CheckCircle2 className="size-5" />
-                                <span>Requirements fulfilled for Life Swap matching</span>
-                            </div>
-                        ) : (
-                            <div className="flex items-center gap-2 text-sm text-destructive font-medium">
-                                <AlertCircle className="size-5 shrink-0" />
-                                <span>
-                                Can't match yet — Needs: {[
-                                    !hasHome ? "home" : null,
-                                    profile.preferences.length < 3 ? `${3 - profile.preferences.length} more preference(s)` : null,
-                                    profile.activities.length < 1 ? "1 host activity" : null,
-                                    !hasLocation ? "city & country" : null,
-                                ].filter(Boolean).join(", ")}
-                            </span>
-                            </div>
-                        )}
+        <main className="profile-page min-h-screen bg-background text-foreground">
+            <div className="profile-page-shell">
+                <header className="profile-page-header">
+                    <div>
+                        <p className="profile-eyebrow">YOUR LIFESWAP IDENTITY</p>
+                        <h1>My Profile</h1>
+                        <p>Manage your identity and make your next home exchange happen.</p>
                     </div>
+                    {!isLoading && !profileLoadError && (
+                        <Badge className={isReadyForMatching ? "profile-status profile-status-ready" : "profile-status"}>
+                            {isReadyForMatching ? "Eligible for matching" : "Profile in progress"}
+                        </Badge>
+                    )}
+                </header>
 
-                    <Button
-                        size="default"
-                        onClick={handleSaveAll}
-                        disabled={isSaving || !hasUnsavedChanges}
-                        className="gap-2 font-semibold px-6 shadow-md"
-                    >
-                        {isSaving ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
-                        Save Changes
-                    </Button>
-                </div>
+                {isLoading ? (
+                    <div className="profile-state" role="status">
+                        <Loader2 className="size-5 animate-spin text-primary" />
+                        <span>Loading your profile...</span>
+                    </div>
+                ) : profileLoadError ? (
+                    <Alert variant="destructive" className="profile-load-error">
+                        <AlertCircle className="size-4" />
+                        <AlertTitle>We couldn't load your profile</AlertTitle>
+                        <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
+                            <span>{profileLoadError}</span>
+                            <Button size="sm" variant="outline" onClick={() => setProfileReloadKey((key) => key + 1)}>
+                                Try again
+                            </Button>
+                        </AlertDescription>
+                    </Alert>
+                ) : (
+                    <>
+                        {statusMessage && (
+                            <Alert
+                                variant={statusMessage.type === "error" ? "destructive" : "default"}
+                                className={statusMessage.type === "success" ? "profile-success-alert" : ""}
+                            >
+                                {statusMessage.type === "success" ? (
+                                    <CheckCircle2 className="size-4 text-primary" />
+                                ) : (
+                                    <AlertCircle className="size-4" />
+                                )}
+                                <AlertTitle>{statusMessage.type === "success" ? "Saved" : "Needs attention"}</AlertTitle>
+                                <AlertDescription>{statusMessage.text}</AlertDescription>
+                            </Alert>
+                        )}
+
+                        <section className="profile-completion" aria-label="Profile completion">
+                            <div className="profile-completion-top">
+                                <div className="profile-completion-copy">
+                                    <span className="profile-completion-icon">
+                                        {isReadyForMatching ? <CheckCircle2 className="size-5" /> : <Sparkles className="size-5" />}
+                                    </span>
+                                    <div>
+                                        <h2>Profile completion</h2>
+                                        <p>{isReadyForMatching ? "Your profile is ready to find a match." : "Complete the matching essentials to become eligible."}</p>
+                                    </div>
+                                </div>
+                                <div className="profile-completion-status">
+                                    <strong>{profileCompletion}%</strong>
+                                    <span>{isReadyForMatching ? "Matching eligible" : "Not yet eligible"}</span>
+                                </div>
+                            </div>
+                            <div
+                                className="profile-progress-track"
+                                role="progressbar"
+                                aria-label="Profile completion"
+                                aria-valuemin={0}
+                                aria-valuemax={100}
+                                aria-valuenow={profileCompletion}
+                            >
+                                <span style={{ width: profileCompletion + "%" }} />
+                            </div>
+                            <p className="profile-completion-missing">
+                                {incompleteProfileItems.length
+                                    ? "Still to add: " + incompleteProfileItems.join(", ")
+                                    : "All profile details are complete."}
+                            </p>
+                        </section>
+
+                        <section className="profile-overview" aria-label="Profile overview">
+                            <div className="profile-avatar">
+                                {profile.avatarUrl ? (
+                                    <img src={profile.avatarUrl} alt={profile.firstName + " " + profile.lastName} />
+                                ) : profile.firstName || profile.lastName ? (
+                                    <span>{(profile.firstName[0] || "") + (profile.lastName[0] || "")}</span>
+                                ) : (
+                                    <UserRound className="size-9" />
+                                )}
+                            </div>
+                            <div className="profile-overview-copy">
+                                <p className="profile-overline">YOUR PROFILE</p>
+                                <h2>{profile.firstName || profile.lastName ? (profile.firstName + " " + profile.lastName).trim() : "Add your name"}</h2>
+                                <div className="profile-overview-meta">
+                                    {profile.occupation && <span><Briefcase className="size-4" />{profile.occupation}</span>}
+                                    {profile.location && <span><MapPin className="size-4" />{profile.location}</span>}
+                                    {profile.gender && <span><User className="size-4" />{profile.gender}</span>}
+                                    {memberSince && <span><CalendarDays className="size-4" />Member since {new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(new Date(memberSince))}</span>}
+                                </div>
+                                {profile.bio && <p className="profile-overview-bio">{profile.bio}</p>}
+                            </div>
+                            <Button variant="outline" size="sm" onClick={handleOpenEditModal} className="profile-edit-button">
+                                <Edit3 className="size-4" />
+                                Edit profile
+                            </Button>
+                        </section>
+
+                        <Tabs value={activeTab} onValueChange={setActiveTab} className="profile-tabs">
+                            <TabsList className="profile-tab-list" aria-label="Profile sections">
+                                <TabsTrigger value="overview"><UserRound className="size-4" />Overview</TabsTrigger>
+                                <TabsTrigger value="preferences"><Compass className="size-4" />Preferences</TabsTrigger>
+                                <TabsTrigger value="activities"><CalendarCheck className="size-4" />Host Activities</TabsTrigger>
+                            </TabsList>
+
+                            <TabsContent value="overview" className="profile-tab-panel">
+                                <div className="profile-overview-grid">
+                                    <Card className="profile-section-card profile-about-card">
+                                        <CardHeader>
+                                            <div className="profile-section-heading">
+                                                <span className="profile-section-icon"><User className="size-4" /></span>
+                                                <div>
+                                                    <CardTitle>About me</CardTitle>
+                                                    <CardDescription>A little about the person behind the home.</CardDescription>
+                                                </div>
+                                            </div>
+                                        </CardHeader>
+                                        <CardContent className="profile-about-content">
+                                            <p className={profile.bio ? "profile-bio" : "profile-empty-copy"}>
+                                                {profile.bio || "Add a short introduction to help future exchange partners get to know you."}
+                                            </p>
+                                            <div className="profile-detail-list">
+                                                <div><Briefcase className="size-4" /><span><small>Occupation</small>{profile.occupation || "Not provided"}</span></div>
+                                                <div><MapPin className="size-4" /><span><small>Location</small>{profile.location || "Not provided"}</span></div>
+                                                {profile.gender && <div><User className="size-4" /><span><small>Gender</small>{profile.gender}</span></div>}
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+
+                                    <Card className="profile-section-card profile-home-card">
+                                        <CardHeader>
+                                            <div className="profile-section-heading">
+                                                <span className="profile-section-icon"><House className="size-4" /></span>
+                                                <div>
+                                                    <CardTitle>My home</CardTitle>
+                                                    <CardDescription>Your place in the exchange.</CardDescription>
+                                                </div>
+                                            </div>
+                                        </CardHeader>
+                                        <CardContent>
+                                            {userHome ? (
+                                                <>
+                                                    <div className="profile-home-image">
+                                                        {userHome.primaryPhotoUrl ? (
+                                                            <img
+                                                                src={userHome.primaryPhotoUrl.startsWith("http") ? userHome.primaryPhotoUrl : API_URL + userHome.primaryPhotoUrl}
+                                                                alt={userHome.title}
+                                                            />
+                                                        ) : (
+                                                            <ImageIcon className="size-8" />
+                                                        )}
+                                                    </div>
+                                                    <h3 className="profile-home-title">{userHome.title}</h3>
+                                                    <p className="profile-home-location"><MapPin className="size-4" />{userHome.city}, {getCountyName(userHome.county)}</p>
+                                                    <div className="profile-home-facts">
+                                                        <span>{userHome.housingType}</span>
+                                                        <span>Up to {userHome.guestCapacity} guests</span>
+                                                    </div>
+                                                    {userHome.description && <p className="profile-home-description">{userHome.description}</p>}
+                                                    {(userHome.amenities?.length ?? 0) > 0 && (
+                                                        <div className="profile-home-amenities" aria-label="Home amenities">
+                                                            {userHome.amenities?.slice(0, 4).map((amenity) => <span key={amenity}>{amenity}</span>)}
+                                                            {(userHome.amenities?.length ?? 0) > 4 && <span>+{(userHome.amenities?.length ?? 0) - 4}</span>}
+                                                        </div>
+                                                    )}
+                                                    <div className="profile-availability">
+                                                        <CalendarCheck className="size-4" />
+                                                        {homeAvailability === null
+                                                            ? "Availability details unavailable"
+                                                            : homeAvailability.length === 0
+                                                                ? "No availability dates added"
+                                                                : homeAvailability.length + (homeAvailability.length === 1 ? " availability period" : " availability periods")}
+                                                    </div>
+                                                </>
+                                            ) : (
+                                                <div className="profile-home-empty">
+                                                    <House className="size-7" />
+                                                    <p>{hasHome ? "Your home listing is available." : "Add a home listing to take part in exchanges."}</p>
+                                                </div>
+                                            )}
+                                            {onNavigate && (
+                                                <Button variant="outline" size="sm" className="profile-home-action" onClick={() => onNavigate("my-home")}>
+                                                    {userHome ? "View or edit home" : "Add your home"}
+                                                    <ArrowUpRight className="size-4" />
+                                                </Button>
+                                            )}
+                                        </CardContent>
+                                    </Card>
+
+                                    <Card className="profile-section-card profile-travel-card">
+                                        <CardHeader>
+                                            <div className="profile-section-heading">
+                                                <span className="profile-section-icon"><Compass className="size-4" /></span>
+                                                <div>
+                                                    <CardTitle>Travel preferences</CardTitle>
+                                                    <CardDescription>Interests and places you selected for matching.</CardDescription>
+                                                </div>
+                                            </div>
+                                        </CardHeader>
+                                        <CardContent className="profile-travel-content">
+                                            <div>
+                                                <h3>Interests</h3>
+                                                {profile.preferences.length ? (
+                                                    <div className="profile-chip-list">
+                                                        {profile.preferences.map((preference) => <Badge key={preference} variant="secondary">{preference}</Badge>)}
+                                                    </div>
+                                                ) : <p className="profile-empty-copy">No interests selected yet.</p>}
+                                            </div>
+                                            <div>
+                                                <h3>Preferred destinations</h3>
+                                                {profile.preferredCounties.length ? (
+                                                    <div className="profile-chip-list">
+                                                        {profile.preferredCounties.map((county) => <Badge key={county} variant="outline">{getCountyName(county)}</Badge>)}
+                                                    </div>
+                                                ) : <p className="profile-empty-copy">No preferred counties selected.</p>}
+                                            </div>
+                                            <Button variant="ghost" size="sm" onClick={() => setActiveTab("preferences")}>Edit preferences</Button>
+                                        </CardContent>
+                                    </Card>
+
+                                    <Card className="profile-section-card profile-account-card">
+                                        <CardHeader>
+                                            <div className="profile-section-heading">
+                                                <span className="profile-section-icon"><ShieldCheck className="size-4" /></span>
+                                                <div>
+                                                    <CardTitle>Account</CardTitle>
+                                                    <CardDescription>Account details available for this profile.</CardDescription>
+                                                </div>
+                                            </div>
+                                        </CardHeader>
+                                        <CardContent>
+                                            <div className="profile-account-email">
+                                                <Mail className="size-4" />
+                                                <span><small>Email address</small>{profile.email || "Not available"}</span>
+                                            </div>
+                                        </CardContent>
+                                    </Card>
+                                </div>
+                            </TabsContent>
+
+                            <TabsContent value="preferences" className="profile-tab-panel profile-tab-panel-narrow">
+                                <Card className="profile-section-card">
+                                    <CardHeader>
+                                        <div className="profile-section-heading">
+                                            <span className="profile-section-icon"><Sparkles className="size-4" /></span>
+                                            <div>
+                                                <CardTitle>Travel preferences</CardTitle>
+                                                <CardDescription>Select at least three interests to help the matching system find like-minded members.</CardDescription>
+                                            </div>
+                                        </div>
+                                        <Badge variant={hasEnoughPreferences ? "secondary" : "outline"} className="profile-count-badge">
+                                            {profile.preferences.length} selected · 3 needed
+                                        </Badge>
+                                    </CardHeader>
+                                    <CardContent className="profile-preferences-content">
+                                        <div className="profile-selected-preferences">
+                                            <h3>Selected interests</h3>
+                                            {profile.preferences.length ? (
+                                                <div className="profile-chip-list">
+                                                    {profile.preferences.map((tag) => (
+                                                        <button key={tag} type="button" className="profile-selected-chip" onClick={() => handleTogglePreference(tag)} aria-label={"Remove " + tag}>
+                                                            {tag}<X className="size-3.5" />
+                                                        </button>
+                                                    ))}
+                                                </div>
+                                            ) : <p className="profile-empty-copy">Choose interests below to personalize your exchange.</p>}
+                                        </div>
+
+                                        <div className="profile-preference-categories">
+                                            {CURATED_PREFERENCES.map((category) => (
+                                                <section key={category.category} className="profile-preference-category">
+                                                    <h3>{category.category}</h3>
+                                                    <div className="profile-preference-options">
+                                                        {category.tags.map((tag) => {
+                                                            const selected = profile.preferences.includes(tag);
+                                                            return (
+                                                                <button
+                                                                    key={tag}
+                                                                    type="button"
+                                                                    aria-pressed={selected}
+                                                                    onClick={() => handleTogglePreference(tag)}
+                                                                    className={selected ? "profile-preference-option selected" : "profile-preference-option"}
+                                                                >
+                                                                    {selected && <Check className="size-3.5" />}
+                                                                    {tag}
+                                                                </button>
+                                                            );
+                                                        })}
+                                                    </div>
+                                                </section>
+                                            ))}
+                                        </div>
+
+                                        <form onSubmit={handleAddCustomTag} className="profile-custom-preference">
+                                            <Label htmlFor="customPreference">Add another interest</Label>
+                                            <div>
+                                                <Input
+                                                    id="customPreference"
+                                                    placeholder="e.g. Specialty coffee"
+                                                    value={customTagInput}
+                                                    onChange={(event) => setCustomTagInput(event.target.value)}
+                                                />
+                                                <Button type="submit" variant="outline" size="sm" disabled={!customTagInput.trim()}>
+                                                    <Plus className="size-4" />Add
+                                                </Button>
+                                            </div>
+                                        </form>
+                                    </CardContent>
+                                </Card>
+
+                                <Card className="profile-section-card">
+                                    <CardHeader>
+                                        <div className="profile-section-heading">
+                                            <span className="profile-section-icon"><MapPinned className="size-4" /></span>
+                                            <div>
+                                                <CardTitle>Preferred destinations</CardTitle>
+                                                <CardDescription>Choose counties where you would like to exchange homes.</CardDescription>
+                                            </div>
+                                        </div>
+                                        <Badge variant="outline" className="profile-count-badge">{profile.preferredCounties.length} selected</Badge>
+                                    </CardHeader>
+                                    <CardContent className="profile-destinations-content">
+                                        <RomaniaCountyMap selectedCounties={profile.preferredCounties} onToggle={handleTogglePreferredCounty} />
+                                        <div className="profile-destination-list" role="group" aria-label="Romanian counties">
+                                            {availableCounties.map((county) => {
+                                                const selected = profile.preferredCounties.includes(county.id);
+                                                return (
+                                                    <button
+                                                        key={county.id}
+                                                        type="button"
+                                                        aria-pressed={selected}
+                                                        onClick={() => handleTogglePreferredCounty(county.id)}
+                                                        className={selected ? "profile-destination-option selected" : "profile-destination-option"}
+                                                    >
+                                                        {selected && <Check className="size-3.5" />}
+                                                        <span>{county.name}</span>
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                <div className="profile-tab-actions">
+                                    <Button variant="outline" size="sm" onClick={handleDiscardChanges} disabled={!hasUnsavedChanges || isSaving}>Cancel</Button>
+                                    <Button size="sm" onClick={() => void handleSaveAll()} disabled={!hasUnsavedChanges || isSaving}>
+                                        {isSaving && <Loader2 className="size-4 animate-spin" />}
+                                        Save changes
+                                    </Button>
+                                </div>
+                            </TabsContent>
+
+                            <TabsContent value="activities" className="profile-tab-panel profile-tab-panel-narrow">
+                                <Card className="profile-section-card">
+                                    <CardHeader>
+                                        <div className="profile-section-heading">
+                                            <span className="profile-section-icon"><CalendarCheck className="size-4" /></span>
+                                            <div>
+                                                <CardTitle>Host activities</CardTitle>
+                                                <CardDescription>Share places, routines and experiences your exchange partner can enjoy.</CardDescription>
+                                            </div>
+                                        </div>
+                                        <Button size="sm" onClick={() => handleOpenActivityModal(null)} className="profile-add-activity">
+                                            <Plus className="size-4" />Add activity
+                                        </Button>
+                                    </CardHeader>
+                                    <CardContent>
+                                        {profile.activities.length === 0 ? (
+                                            <div className="profile-activities-empty">
+                                                <CalendarCheck className="size-8" />
+                                                <h3>No host activities yet</h3>
+                                                <p>Add a local recommendation or experience to help your exchange partner feel at home.</p>
+                                                <Button size="sm" onClick={() => handleOpenActivityModal(null)}><Plus className="size-4" />Add your first activity</Button>
+                                            </div>
+                                        ) : (
+                                            <div className="profile-activities-grid">
+                                                {profile.activities.map((activity, index) => (
+                                                    <article className="profile-activity-card" key={activity.id ?? activity.title + index}>
+                                                        <div className="profile-activity-card-top">
+                                                            <span className="profile-activity-category">{activity.category || "General"}</span>
+                                                            <div>
+                                                                <Button variant="ghost" size="icon-sm" aria-label={"Edit " + activity.title} onClick={() => handleOpenActivityModal(index)}>
+                                                                    <Edit3 className="size-4" />
+                                                                </Button>
+                                                                <Button variant="ghost" size="icon-sm" aria-label={"Delete " + activity.title} onClick={() => handleDeleteActivity(index)}>
+                                                                    <Trash2 className="size-4" />
+                                                                </Button>
+                                                            </div>
+                                                        </div>
+                                                        <h3>{activity.title}</h3>
+                                                        <p>{activity.description || "No additional details provided."}</p>
+                                                    </article>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </CardContent>
+                                </Card>
+                                <div className="profile-tab-actions">
+                                    <Button variant="outline" size="sm" onClick={handleDiscardChanges} disabled={!hasUnsavedChanges || isSaving}>Cancel</Button>
+                                    <Button size="sm" onClick={() => void handleSaveAll()} disabled={!hasUnsavedChanges || isSaving}>
+                                        {isSaving && <Loader2 className="size-4 animate-spin" />}
+                                        Save changes
+                                    </Button>
+                                </div>
+                            </TabsContent>
+                        </Tabs>
+                    </>
+                )}
             </div>
-
             <Dialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen}>
                 <DialogContent className="max-w-lg">
                     <DialogHeader>
@@ -1102,7 +1085,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                     </DialogHeader>
 
                     <form onSubmit={handleSaveEditModal} className="space-y-4 py-2">
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="firstName">First Name</Label>
                                 <Input
@@ -1155,7 +1138,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             />
                         </div>
 
-                        <div className="grid grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                             <div className="space-y-1.5">
                                 <Label htmlFor="occupation">Occupation / Profession</Label>
                                 <Input
