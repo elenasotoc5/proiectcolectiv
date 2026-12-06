@@ -5,9 +5,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,10 +18,12 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
+
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.Review;
 import ubb.inothershoes.entity.SwapRequest;
@@ -74,7 +79,8 @@ class ReviewServiceTest {
     @Test
     void requesterCanCreateReviewForTargetUser() {
         stubCompletedSwap();
-        when(reviewRepository.save(any(Review.class)))
+
+        when(reviewRepository.saveAndFlush(any(Review.class)))
                 .thenAnswer(invocation -> {
                     Review review = invocation.getArgument(0);
                     review.setId(50L);
@@ -90,7 +96,7 @@ class ReviewServiceTest {
         assertEquals("John Doe", response.getReviewerName());
         assertEquals(5, response.getRating());
 
-        verify(reviewRepository).save(any(Review.class));
+        verify(reviewRepository).saveAndFlush(any(Review.class));
     }
 
     @Test
@@ -98,7 +104,7 @@ class ReviewServiceTest {
         authenticateAs(2L);
         stubCompletedSwap();
 
-        when(reviewRepository.save(any(Review.class)))
+        when(reviewRepository.saveAndFlush(any(Review.class)))
                 .thenAnswer(invocation -> {
                     Review review = invocation.getArgument(0);
                     review.setId(51L);
@@ -111,6 +117,8 @@ class ReviewServiceTest {
         assertEquals(2L, response.getReviewerId());
         assertEquals("Jane Smith", response.getReviewerName());
         assertEquals(4, response.getRating());
+
+        verify(reviewRepository).saveAndFlush(any(Review.class));
     }
 
     @Test
@@ -121,8 +129,8 @@ class ReviewServiceTest {
         assertStatus(
                 HttpStatus.FORBIDDEN,
                 () -> service.createReview(10L, request(5, "Good")));
-        
-        verify(reviewRepository, never()).save(any(Review.class));
+
+        verify(reviewRepository, never()).saveAndFlush(any(Review.class));
     }
 
     @Test
@@ -133,6 +141,8 @@ class ReviewServiceTest {
         assertStatus(
                 HttpStatus.NOT_FOUND,
                 () -> service.createReview(10L, request(5, "Good")));
+
+        verify(reviewRepository, never()).saveAndFlush(any(Review.class));
     }
 
     @Test
@@ -144,7 +154,7 @@ class ReviewServiceTest {
                 HttpStatus.CONFLICT,
                 () -> service.createReview(10L, request(5, "Good")));
 
-        verify(reviewRepository, never()).save(any(Review.class));
+        verify(reviewRepository, never()).saveAndFlush(any(Review.class));
     }
 
     @Test
@@ -156,7 +166,7 @@ class ReviewServiceTest {
                 HttpStatus.CONFLICT,
                 () -> service.createReview(10L, request(5, "Good")));
 
-        verify(reviewRepository, never()).save(any(Review.class));
+        verify(reviewRepository, never()).saveAndFlush(any(Review.class));
     }
 
     @Test
@@ -170,7 +180,35 @@ class ReviewServiceTest {
                 HttpStatus.CONFLICT,
                 () -> service.createReview(10L, request(5, "Good")));
 
-        verify(reviewRepository, never()).save(any(Review.class));
+        verify(reviewRepository, never()).saveAndFlush(any(Review.class));
+    }
+
+    @Test
+    void returnsConflictWhenConcurrentReviewViolatesUniqueConstraint() {
+        stubCompletedSwap();
+
+        // The initial duplicate check finds no review.
+        when(reviewRepository.existsBySwapRequest_IdAndReviewer_Id(10L, 1L))
+                .thenReturn(false);
+
+        // The database rejects the insert because another request
+        // has already inserted a review for this swap and reviewer.
+        ConstraintViolationException constraintException =
+                new ConstraintViolationException(
+                        "Duplicate review",
+                        new SQLException("Unique constraint violation"),
+                        "uq_reviews_swap_request_reviewer");
+
+        when(reviewRepository.saveAndFlush(any(Review.class)))
+                .thenThrow(new DataIntegrityViolationException(
+                        "Duplicate review",
+                        constraintException));
+
+        assertStatus(
+                HttpStatus.CONFLICT,
+                () -> service.createReview(10L, request(5, "Good")));
+
+        verify(reviewRepository).saveAndFlush(any(Review.class));
     }
 
     @Test
@@ -181,7 +219,7 @@ class ReviewServiceTest {
                 HttpStatus.BAD_REQUEST,
                 () -> service.createReview(10L, request(0, "Good")));
 
-        verify(reviewRepository, never()).save(any(Review.class));
+        verify(reviewRepository, never()).saveAndFlush(any(Review.class));
     }
 
     @Test
@@ -192,7 +230,7 @@ class ReviewServiceTest {
                 HttpStatus.BAD_REQUEST,
                 () -> service.createReview(10L, request(6, "Good")));
 
-        verify(reviewRepository, never()).save(any(Review.class));
+        verify(reviewRepository, never()).saveAndFlush(any(Review.class));
     }
 
     @Test
@@ -205,14 +243,14 @@ class ReviewServiceTest {
                 HttpStatus.BAD_REQUEST,
                 () -> service.createReview(10L, request(5, longComment)));
 
-        verify(reviewRepository, never()).save(any(Review.class));
+        verify(reviewRepository, never()).saveAndFlush(any(Review.class));
     }
 
     @Test
     void allowsReviewWithoutComment() {
         stubCompletedSwap();
 
-        when(reviewRepository.save(any(Review.class)))
+        when(reviewRepository.saveAndFlush(any(Review.class)))
                 .thenAnswer(invocation -> {
                     Review review = invocation.getArgument(0);
                     review.setId(52L);
@@ -223,8 +261,10 @@ class ReviewServiceTest {
                 service.createReview(10L, request(5, null));
 
         assertEquals(5, response.getRating());
-        assertNull(response.getComment().orElse(null));   
-     }
+        assertNull(response.getComment().orElse(null));
+
+        verify(reviewRepository).saveAndFlush(any(Review.class));
+    }
 
     @Test
     void calculatesAverageRatingAndReviewCount() {
@@ -232,7 +272,12 @@ class ReviewServiceTest {
                 .thenReturn(Optional.of(other));
 
         Review first = review(1L, me, other, 5, "Excellent");
-        Review second = review(2L, user(3L, "Alice", "Brown"), other, 3, "Good");
+        Review second = review(
+                2L,
+                user(3L, "Alice", "Brown"),
+                other,
+                3,
+                "Good");
 
         when(reviewRepository.findByReviewedUser_IdOrderByCreatedAtDesc(2L))
                 .thenReturn(List.of(first, second));
@@ -298,11 +343,11 @@ class ReviewServiceTest {
         assertEquals(expected.value(), exception.getStatusCode().value());
     }
 
-   private CreateReviewRequest request(Integer rating, String comment) {
-    return new CreateReviewRequest()
-            .rating(rating)
-            .comment(comment);
-}
+    private CreateReviewRequest request(Integer rating, String comment) {
+        return new CreateReviewRequest()
+                .rating(rating)
+                .comment(comment);
+    }
 
     private Review review(
             Long id,

@@ -1080,7 +1080,6 @@ paths:
         '409':
           description: Only pending swap requests can be rejected
 
-   
   /api/v1/users/{userId}/reviews:
     get:
       tags:
@@ -1108,19 +1107,12 @@ paths:
               schema:
                 $ref: './models.yaml#/components/schemas/ErrorResponse'
 
-  
   /api/v1/swap-requests/{swapRequestId}/reviews:
     post:
       tags:
         - Reviews
       operationId: createReview
       summary: Create a review for a completed swap
-  /api/v1/swap-requests/{swapRequestId}/cancel:
-    post:
-      tags:
-        - SwapRequests
-      operationId: cancelSwapRequest
-      summary: Cancel a pending swap request sent by the authenticated user
       security:
         - bearerAuth: []
       parameters:
@@ -1162,7 +1154,21 @@ paths:
               schema:
                 $ref: './models.yaml#/components/schemas/ErrorResponse'
 
-
+  /api/v1/swap-requests/{swapRequestId}/cancel:
+    post:
+      tags:
+        - SwapRequests
+      operationId: cancelSwapRequest
+      summary: Cancel a pending swap request sent by the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: swapRequestId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
       responses:
         '200':
           description: Swap request cancelled

@@ -2,23 +2,6 @@
 package ubb.inothershoes.entity;
 
 import jakarta.persistence.*;
-import java.time.OffsetDateTime;
-
-@Entity
-@Table(name = "reviews", uniqueConstraints = {@UniqueConstraint(name = "uk_review_swap_reviewer", columnNames = {"swap_request_id", "reviewer_id"})})
-package ubb.inothershoes.entity;
-
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
-import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -61,8 +44,6 @@ public class Review {
   @Column(columnDefinition = "TEXT")
   private String comment;
 
-  @Column(name = "created_at", nullable = false, updatable = false)
-  private OffsetDateTime createdAt = OffsetDateTime.now();
   @NotNull
   @Column(name = "created_at", nullable = false, updatable = false)
   private OffsetDateTime createdAt;
@@ -72,6 +53,7 @@ public class Review {
     if (reviewer != null && reviewedUser != null) {
       Long reviewerId = reviewer.getId();
       Long reviewedUserId = reviewedUser.getId();
+
       if (reviewer == reviewedUser
           || (reviewerId != null && reviewerId.equals(reviewedUserId))) {
         throw new IllegalStateException("A user cannot review themselves");
@@ -133,5 +115,9 @@ public class Review {
 
   public OffsetDateTime getCreatedAt() {
     return createdAt;
+  }
+
+  public void setCreatedAt(OffsetDateTime createdAt) {
+    this.createdAt = createdAt;
   }
 }

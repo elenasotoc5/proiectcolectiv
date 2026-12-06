@@ -3,12 +3,16 @@ package ubb.inothershoes.service;
 
 import java.time.LocalDate;
 import java.util.List;
+
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+
 import ubb.inothershoes.entity.Review;
 import ubb.inothershoes.entity.SwapRequest;
 import ubb.inothershoes.entity.SwapRequestStatus;
@@ -99,7 +103,19 @@ public class ReviewService {
         review.setRating(rating);
         review.setComment(comment);
 
-        return toResponse(reviewRepository.save(review));
+        try {
+            Review savedReview = reviewRepository.saveAndFlush(review);
+            return toResponse(savedReview);
+        } catch (DataIntegrityViolationException exception) {
+            if (isDuplicateReviewConstraint(exception)) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "You have already reviewed this swap",
+                        exception);
+            }
+
+            throw exception;
+        }
     }
 
     @Transactional(readOnly = true)
@@ -125,6 +141,21 @@ public class ReviewService {
                 .averageRating(averageRating)
                 .reviewCount((long) reviews.size())
                 .reviews(reviewResponses);
+    }
+
+    private boolean isDuplicateReviewConstraint(Throwable exception) {
+        Throwable cause = exception;
+
+        while (cause != null) {
+            if (cause instanceof ConstraintViolationException constraintException) {
+                return "uq_reviews_swap_request_reviewer"
+                        .equals(constraintException.getConstraintName());
+            }
+
+            cause = cause.getCause();
+        }
+
+        return false;
     }
 
     private Long authenticatedUserId() {
