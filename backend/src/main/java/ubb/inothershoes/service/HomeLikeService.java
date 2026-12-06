@@ -43,7 +43,7 @@ public class HomeLikeService {
     @Transactional
     public boolean likeHome(Long homeId) {
         Long userId = authenticatedUserId();
-        Home home = homeRepository.findById(homeId).orElseThrow(() ->
+        Home home = homeRepository.findActiveByIdForUpdate(homeId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
         if (home.getOwner().getId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot like your own home");
@@ -70,7 +70,9 @@ public class HomeLikeService {
         Long userId = authenticatedUserId();
         List<HomeResponse> homes = new ArrayList<>();
         for (HomeLike like : homeLikeRepository.findByUser_IdOrderByIdDesc(userId)) {
-            homes.add(homeService.getHomeById(like.getHome().getId()));
+            if (!like.getHome().isArchived()) {
+                homes.add(homeService.getHomeById(like.getHome().getId()));
+            }
         }
         return homes;
     }

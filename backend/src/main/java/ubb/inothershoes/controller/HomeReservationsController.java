@@ -29,7 +29,7 @@ public class HomeReservationsController {
     @GetMapping
     @Transactional(readOnly = true)
     public List<ReservedPeriod> getReservedDates(@PathVariable Long homeId) {
-        if (!homeRepository.existsById(homeId)) {
+        if (!homeRepository.existsByIdAndArchivedFalse(homeId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found");
         }
         return swapRequestRepository.findReservationsForHome(homeId, SwapRequestStatus.RESERVED_STATUSES)

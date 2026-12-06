@@ -50,6 +50,9 @@ public class Home {
   @Column(name = "updated_at", nullable = false)
   private OffsetDateTime updatedAt = OffsetDateTime.now();
 
+  @Column(nullable = false)
+  private boolean archived;
+
   @PreUpdate
   public void updateTimestamp() {
     updatedAt = OffsetDateTime.now();
@@ -141,5 +144,13 @@ public class Home {
 
   public OffsetDateTime getUpdatedAt() {
     return updatedAt;
+  }
+
+  public boolean isArchived() {
+    return archived;
+  }
+
+  public void setArchived(boolean archived) {
+    this.archived = archived;
   }
 }

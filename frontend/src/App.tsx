@@ -20,6 +20,7 @@ type AppView = "home" | "login" | "register" | "email-verification" | DashboardV
 
 function App() {
     const [selectedLikedHomeId, setSelectedLikedHomeId] = useState<number | null>(null);
+    const [selectedMatchHomeId, setSelectedMatchHomeId] = useState<number | null>(null);
     const [verificationEmail, setVerificationEmail] = useState("");
     const [currentView, setCurrentView] = useState<AppView>(() => {
         if (new URLSearchParams(window.location.search).has("token")) {
@@ -68,6 +69,7 @@ function App() {
         }
 
         setSelectedLikedHomeId(null);
+        setSelectedMatchHomeId(null);
         setCurrentView(view);
     };
 
@@ -158,10 +160,20 @@ function App() {
                 ) : currentView === "my-home" ? (
                     <AddHomePage />
                 ) : currentView === "matches" ? (
-                    <MatchesPage
-                        onNavigate={navigateToProtectedPage}
-                        onLogout={handleLogout}
-                    />
+                    selectedMatchHomeId !== null ? (
+                        <HomeDetailsPage
+                            homeId={selectedMatchHomeId}
+                            isOwner={false}
+                            backLabel="Back to My Matches"
+                            onBack={() => setSelectedMatchHomeId(null)}
+                        />
+                    ) : (
+                        <MatchesPage
+                            onNavigate={navigateToProtectedPage}
+                            onViewHome={setSelectedMatchHomeId}
+                            onLogout={handleLogout}
+                        />
+                    )
                 ) : currentView === "dashboard" ? (
                     <DashboardPage
                         onNavigate={navigateToProtectedPage}

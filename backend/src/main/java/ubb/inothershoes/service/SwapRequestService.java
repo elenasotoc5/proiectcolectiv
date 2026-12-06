@@ -86,8 +86,13 @@ public class SwapRequestService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start date cannot be in the past");
         }
 
-        Home requesterHome = findHome(request.getRequesterHomeId());
-        Home targetHome = findHome(request.getTargetHomeId());
+        Long requesterHomeId = request.getRequesterHomeId();
+        Long targetHomeId = request.getTargetHomeId();
+        boolean requesterFirst = requesterHomeId <= targetHomeId;
+        Home firstHome = findActiveHomeForUpdate(requesterFirst ? requesterHomeId : targetHomeId);
+        Home secondHome = findActiveHomeForUpdate(requesterFirst ? targetHomeId : requesterHomeId);
+        Home requesterHome = requesterFirst ? firstHome : secondHome;
+        Home targetHome = requesterFirst ? secondHome : firstHome;
 
         if (!requesterHome.getOwner().getId().equals(userId)) {
             throw new ResponseStatusException(
@@ -119,7 +124,7 @@ public class SwapRequestService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "You already have a pending request for this home");
         }
-        if (swapRequestRepository.countByRequesterHome_Owner_IdAndStatus(
+        if (swapRequestRepository.countActiveByRequesterAndStatus(
                 userId, SwapRequestStatus.PENDING)
                 >= MAX_PENDING_REQUESTS) {
             throw new ResponseStatusException(
@@ -238,8 +243,9 @@ public class SwapRequestService {
                     .toList();
 
             for (Long homeId : homeIds) {
-                homeRepository.findByIdForUpdate(homeId)
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
+                homeRepository.findActiveByIdForUpdate(homeId)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.CONFLICT, "One of the homes is no longer listed"));
             }
 
             if (request.getStartDate().isBefore(LocalDate.now())) {
@@ -305,9 +311,9 @@ public class SwapRequestService {
                 .anyMatch(p -> !p.getStartDate().isAfter(startDate) && !p.getEndDate().isBefore(endDate));
     }
 
-    private Home findHome(Long homeId) {
+    private Home findActiveHomeForUpdate(Long homeId) {
         return homeRepository
-                .findById(homeId)
+                .findActiveByIdForUpdate(homeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
     }
 

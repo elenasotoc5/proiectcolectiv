@@ -14,6 +14,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -186,16 +187,34 @@ public class HomeServiceTest {
   }
 
   @Test
-  void deleteHome_shouldSchedulePhotoCleanup_andDelete() {
+  void deleteHome_shouldArchiveHomeWithoutDeletingHistory() {
     Home home = new Home();
     home.setId(100L);
     home.setOwner(owner);
 
-    when(homeRepository.findById(100L)).thenReturn(Optional.of(home));
+    when(homeRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(home));
 
     homeService.deleteHome(100L);
+    homeService.deleteHome(100L);
 
-    verify(homePhotoService).scheduleHomePhotoCleanup(100L);
-    verify(homeRepository).delete(home);
+    assertTrue(home.isArchived());
+    verify(homeRepository, never()).delete(home);
+    verifyNoInteractions(homePhotoService);
+  }
+
+  @Test
+  void archivedHome_shouldBeAvailableToSwapHistoryButHiddenFromPublicDetails() {
+    Home home = new Home();
+    home.setId(100L);
+    home.setOwner(owner);
+    home.setArchived(true);
+    when(homeRepository.findById(100L)).thenReturn(Optional.of(home));
+
+    ResponseStatusException ex =
+        assertThrows(ResponseStatusException.class, () -> homeService.getListedHomeById(100L));
+
+    assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    assertEquals(100L, homeService.getHomeById(100L).getId());
+    verifyNoInteractions(homePhotoService);
   }
 }

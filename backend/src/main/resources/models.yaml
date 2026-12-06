@@ -396,6 +396,8 @@ components:
 
     MatchResponse:
       type: object
+      required:
+        - ownerName
       properties:
         homeId:
           type: integer
@@ -405,6 +407,9 @@ components:
           type: integer
           format: int64
           example: 3
+        ownerName:
+          type: string
+          example: "John Doe"
         title:
           type: string
         city:
@@ -545,3 +550,65 @@ components:
           minLength: 1
           maxLength: 2000
           example: "Hi! Is the parking spot included?"
+
+    
+    CreateReviewRequest:
+      type: object
+      required:
+        - rating
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+        comment:
+          type: string
+          nullable: true
+          maxLength: 1000
+          example: "Great experience! The apartment was exactly as described."
+
+    ReviewResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        swapRequestId:
+          type: integer
+          format: int64
+        reviewerId:
+          type: integer
+          format: int64
+        reviewerName:
+          type: string
+          example: "John Doe"
+        rating:
+          type: integer
+          example: 5
+        comment:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewSummaryResponse:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        averageRating:
+          type: number
+          format: double
+          example: 4.7
+        reviewCount:
+          type: integer
+          format: int64
+          example: 12
+        reviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewResponse"
+

@@ -237,15 +237,15 @@ export default function AddHomePage() {
             if (!response.ok) {
                 const data = await response.json().catch(() => null);
                 throw new Error(data?.message || data?.detail ||
-                    `Failed to delete home (${response.status}).`);
+                    `Failed to withdraw home (${response.status}).`);
             }
 
             setHomes((previous) => previous.filter((home) => home.id !== deletingHomeId));
             setDeletingHomeId(null);
             setSelectedHomeId(null);
-            setSuccess("Home deleted successfully!");
+            setSuccess("Home withdrawn successfully!");
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not delete home.");
+            setError(err instanceof Error ? err.message : "Could not withdraw home.");
             setDeletingHomeId(null);
         } finally {
             setIsDeleting(false);
@@ -432,12 +432,11 @@ export default function AddHomePage() {
                     <AlertDialogContent>
                         <AlertDialogHeader>
                             <AlertDialogTitle>
-                                Delete this home?
+                                Withdraw this home?
                             </AlertDialogTitle>
                             <AlertDialogDescription>
-                                You are about to permanently delete
-                                "{selectedHome?.title}".
-                                This action cannot be undone.
+                                "{selectedHome?.title}" will be removed from active listings.
+                                Your swap and review history will be kept.
                             </AlertDialogDescription>
                         </AlertDialogHeader>
 
@@ -454,7 +453,7 @@ export default function AddHomePage() {
                                     void handleDelete();
                                 }}
                             >
-                                {isDeleting ? "Deleting..." : "Delete Home"}
+                                {isDeleting ? "Withdrawing..." : "Withdraw Home"}
                             </AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>
@@ -596,10 +595,10 @@ export default function AddHomePage() {
                             >
                                 <AlertDialogContent>
                                     <AlertDialogHeader>
-                                        <AlertDialogTitle>Delete this home?</AlertDialogTitle>
+                                        <AlertDialogTitle>Withdraw this home?</AlertDialogTitle>
                                         <AlertDialogDescription>
-                                            You are about to permanently delete "{home.title}".
-                                            This action cannot be undone.
+                                            "{home.title}" will be removed from active listings.
+                                            Your swap and review history will be kept.
                                         </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
@@ -612,7 +611,7 @@ export default function AddHomePage() {
                                                 void handleDelete();
                                             }}
                                         >
-                                            {isDeleting ? "Deleting..." : "Delete Home"}
+                                            {isDeleting ? "Withdrawing..." : "Withdraw Home"}
                                         </AlertDialogAction>
                                     </AlertDialogFooter>
                                 </AlertDialogContent>
