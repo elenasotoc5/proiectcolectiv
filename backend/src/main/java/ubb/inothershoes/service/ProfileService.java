@@ -60,7 +60,7 @@ public class ProfileService {
 
     User user =
         userRepository
-            .findById(userId)
+            .findByIdForUpdate(userId)
             .orElseThrow(() ->
                 new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "User not found with id: " + userId));
@@ -81,7 +81,9 @@ public class ProfileService {
     if (request.getLocation() != null) {
       user.setLocation(request.getLocation().trim());
     }
-    user.setAvatarUrl(request.getAvatarUrl());
+    if (user.getAvatarPublicId() == null && request.getAvatarUrl() != null) {
+      user.setAvatarUrl(request.getAvatarUrl());
+    }
     if (request.getPreferences() != null) {
       user.setPreferences(new LinkedHashSet<>(request.getPreferences()));
     }

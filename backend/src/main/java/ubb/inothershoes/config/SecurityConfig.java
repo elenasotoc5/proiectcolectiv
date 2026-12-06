@@ -61,8 +61,6 @@ public class SecurityConfig {
                             .permitAll()
                             .requestMatchers(HttpMethod.GET, "/api/v1/homes", "/api/v1/homes/*", "/api/v1/homes/**")
                             .permitAll()
-                            // Browsers cannot send headers on the WebSocket handshake: the JWT is
-                            // checked on the STOMP CONNECT frame by StompAuthChannelInterceptor.
                             .requestMatchers("/ws", "/ws/**")
                             .permitAll()
                             .anyRequest()
