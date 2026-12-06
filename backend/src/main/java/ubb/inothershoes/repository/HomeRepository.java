@@ -11,13 +11,21 @@ import ubb.inothershoes.entity.Home;
 
 public interface HomeRepository extends JpaRepository<Home, Long> {
 
-    List<Home> findByOwnerId(Long ownerId);
+    @Query("SELECT h FROM Home h WHERE h.owner.id = :ownerId AND h.archived = false")
+    List<Home> findByOwnerId(@Param("ownerId") Long ownerId);
+
 
     List<Home> findByCountyIgnoreCase(String county);
 
-    List<Home> findByCountyIn(List<String> countyCodes);
+    List<Home> findAllByArchivedFalse();
+    List<Home> findByCountyInAndArchivedFalse(List<String> countyCodes);
+    boolean existsByIdAndArchivedFalse(Long homeId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT h FROM Home h WHERE h.id = :homeId")
     Optional<Home> findByIdForUpdate(@Param("homeId") Long homeId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT h FROM Home h WHERE h.id = :homeId AND h.archived = false")
+    Optional<Home> findActiveByIdForUpdate(@Param("homeId") Long homeId);
 }

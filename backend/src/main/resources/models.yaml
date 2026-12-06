@@ -105,6 +105,33 @@ components:
           maxLength: 72
           example: "SecretPassword123!"
 
+    EmailVerificationRequest:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          minLength: 1
+
+    ResendVerificationRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 255
+
+    EmailVerificationResponse:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+
     ActivityDto:
       type: object
       required:
@@ -415,6 +442,10 @@ components:
 
     SwapRequestResponse:
       type: object
+      required:
+        - completionEligible
+        - requesterConfirmedCompletion
+        - targetConfirmedCompletion
       properties:
         id:
           type: integer
@@ -442,8 +473,17 @@ components:
           example: "2026-12-07"
         status:
           type: string
-          enum: [PENDING, ACCEPTED, REJECTED, CANCELLED]
+          enum: [PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED]
           example: PENDING
+        completionEligible:
+          type: boolean
+          description: The swap is accepted and the agreed end date has passed
+        requesterConfirmedCompletion:
+          type: boolean
+          description: The requester confirmed completion
+        targetConfirmedCompletion:
+          type: boolean
+          description: The recipient confirmed completion
         createdAt:
           type: string
           format: date-time
@@ -502,3 +542,65 @@ components:
           minLength: 1
           maxLength: 2000
           example: "Hi! Is the parking spot included?"
+
+    
+    CreateReviewRequest:
+      type: object
+      required:
+        - rating
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+        comment:
+          type: string
+          nullable: true
+          maxLength: 1000
+          example: "Great experience! The apartment was exactly as described."
+
+    ReviewResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        swapRequestId:
+          type: integer
+          format: int64
+        reviewerId:
+          type: integer
+          format: int64
+        reviewerName:
+          type: string
+          example: "John Doe"
+        rating:
+          type: integer
+          example: 5
+        comment:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewSummaryResponse:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        averageRating:
+          type: number
+          format: double
+          example: 4.7
+        reviewCount:
+          type: integer
+          format: int64
+          example: 12
+        reviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewResponse"
+

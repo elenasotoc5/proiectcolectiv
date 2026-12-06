@@ -41,7 +41,7 @@ public class HomeAvailabilityService {
     @Transactional(readOnly = true)
     public List<HomeAvailabilityResponse> getHomeAvailability(Long homeId) {
 
-        if (!homeRepository.existsById(homeId)) {
+        if (!homeRepository.existsByIdAndArchivedFalse(homeId)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "Home not found.");
         }
@@ -141,6 +141,7 @@ public class HomeAvailabilityService {
         }
 
         Home home = homeRepository.findByIdForUpdate(homeId)
+                .filter(candidate -> !candidate.isArchived())
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Home not found."));
 
@@ -199,8 +200,8 @@ public class HomeAvailabilityService {
     }
 
     private void validateNoReservationOverlap(Long homeId, LocalDate startDate, LocalDate endDate) {
-        if (swapRequestRepository.existsConflictingAcceptedSwap(
-                List.of(homeId), startDate, endDate, SwapRequestStatus.ACCEPTED)) {
+        if (swapRequestRepository.existsConflictingReservation(
+                List.of(homeId), startDate, endDate, SwapRequestStatus.RESERVED_STATUSES)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "The selected dates are already reserved.");
         }
