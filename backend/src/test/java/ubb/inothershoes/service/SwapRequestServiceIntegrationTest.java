@@ -1,11 +1,17 @@
 package ubb.inothershoes.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Duration;
 import java.time.LocalDate;
@@ -16,21 +22,27 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
+import ubb.inothershoes.entity.User;
 import ubb.inothershoes.model.SwapRequestResponse;
+import ubb.inothershoes.security.JwtService;
 import ubb.inothershoes.security.UserPrincipal;
 
 @EnabledIfEnvironmentVariable(named = "SWAP_TEST_DB_URL", matches = "jdbc:postgresql:.+")
+@AutoConfigureMockMvc
 @SpringBootTest(properties = {
         "spring.datasource.url=${SWAP_TEST_DB_URL}",
         "spring.datasource.username=${SWAP_TEST_DB_USER}",
@@ -41,6 +53,8 @@ class SwapRequestServiceIntegrationTest {
 
     @Autowired private SwapRequestService service;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private MockMvc mvc;
+    @Autowired private JwtService jwtService;
     @SpyBean private HomeService homeService;
 
     private final List<TestHome> homes = new ArrayList<>();
@@ -92,8 +106,8 @@ class SwapRequestServiceIntegrationTest {
             }
         }
 
-        assertEquals("ACCEPTED", status(first));
-        assertEquals("PENDING", status(second));
+        assertEquals("ACCEPTED", persistedStatus(first));
+        assertEquals("PENDING", persistedStatus(second));
         assertEquals(availabilityAfterReservation(), availability(shared));
         assertEquals(availabilityAfterReservation(), availability(firstTarget));
         assertEquals(List.of(initial), availability(secondTarget));
@@ -106,7 +120,7 @@ class SwapRequestServiceIntegrationTest {
         long request = createRequest(requester, target, start);
         var failure = new IllegalStateException("Response mapping failed");
         doAnswer(invocation -> {
-            assertEquals("ACCEPTED", status(request));
+            assertEquals("ACCEPTED", persistedStatus(request));
             assertEquals(availabilityAfterReservation(), availability(requester));
             assertEquals(availabilityAfterReservation(), availability(target));
             throw failure;
@@ -114,17 +128,106 @@ class SwapRequestServiceIntegrationTest {
 
         assertSame(failure, assertThrows(IllegalStateException.class, () -> acceptAs(request, target)));
 
-        assertEquals("PENDING", status(request));
+        assertEquals("PENDING", persistedStatus(request));
         assertEquals(List.of(initial), availability(requester));
         assertEquals(List.of(initial), availability(target));
     }
 
     private SwapRequestResponse acceptAs(long requestId, TestHome recipient) {
-        var principal = new UserPrincipal(recipient.ownerId(), recipient.email(), "", List.of());
+        return asParticipant(recipient, () -> service.acceptSwapRequest(requestId));
+    }
+
+    @Test
+    void concurrentConfirmationsPersistBothParticipantsAndCompleteTheSwap() throws Exception {
+        TestHome requester = createHome();
+        TestHome target = createHome();
+        long requestId = createPastAcceptedRequest(requester, target);
+        var firstFlushed = new CountDownLatch(1);
+        var allowFirstCommit = new CountDownLatch(1);
+        int[] firstPid = new int[1];
+        doAnswer(invocation -> {
+            if (firstFlushed.getCount() > 0) {
+                firstPid[0] = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
+                firstFlushed.countDown();
+                await(allowFirstCommit);
+            }
+            return invocation.callRealMethod();
+        }).when(homeService).getHomeById(requester.id());
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> asParticipant(requester, () -> service.confirmSwapCompletion(requestId)));
+            try {
+                await(firstFlushed);
+                var second = executor.submit(() -> asParticipant(target, () -> service.confirmSwapCompletion(requestId)));
+                awaitBlockedTransaction(firstPid[0]);
+                allowFirstCommit.countDown();
+
+                SwapRequestResponse firstResponse = first.get(10, TimeUnit.SECONDS);
+                assertEquals(SwapRequestResponse.StatusEnum.ACCEPTED, firstResponse.getStatus());
+                assertTrue(firstResponse.getRequesterConfirmedCompletion());
+                assertFalse(firstResponse.getTargetConfirmedCompletion());
+                assertEquals(SwapRequestResponse.StatusEnum.COMPLETED, second.get(10, TimeUnit.SECONDS).getStatus());
+            } finally {
+                allowFirstCommit.countDown();
+            }
+        }
+
+        SwapRequestResponse reloaded = asParticipant(requester, () -> service.getSwapRequestById(requestId));
+        assertEquals(SwapRequestResponse.StatusEnum.COMPLETED, reloaded.getStatus());
+        assertTrue(reloaded.getRequesterConfirmedCompletion());
+        assertTrue(reloaded.getTargetConfirmedCompletion());
+    }
+
+    @Test
+    void completionEndpointExposesParticipantProgressAndPreservesReservationHistory() throws Exception {
+        TestHome requester = createHome();
+        TestHome target = createHome();
+        TestHome outsider = createHome();
+        long requestId = createPastAcceptedRequest(requester, target);
+        String path = "/api/v1/swap-requests/" + requestId;
+        String requesterAuth = authorization(requester);
+        String targetAuth = authorization(target);
+        String outsiderAuth = authorization(outsider);
+
+        mvc.perform(post(path + "/complete").header("Authorization", outsiderAuth))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path + "/complete").header("Authorization", targetAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACCEPTED"))
+                .andExpect(jsonPath("$.targetConfirmedCompletion").value(true))
+                .andExpect(jsonPath("$.requesterConfirmedCompletion").value(false));
+        mvc.perform(post(path + "/complete").header("Authorization", requesterAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"));
+        mvc.perform(get("/api/v1/homes/{homeId}/reserved-dates", target.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].endDate").value(LocalDate.now().minusDays(1).toString()));
+        mvc.perform(get(path).header("Authorization", targetAuth))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.requesterConfirmedCompletion").value(true))
+                .andExpect(jsonPath("$.targetConfirmedCompletion").value(true));
+    }
+
+    private long createPastAcceptedRequest(TestHome requester, TestHome target) {
+        long requestId = createRequest(requester, target, LocalDate.now().minusDays(7));
+        jdbc.update("UPDATE swap_requests SET status = 'ACCEPTED' WHERE id = ?", requestId);
+        return requestId;
+    }
+
+    private String authorization(TestHome home) {
+        User user = new User();
+        user.setId(home.ownerId());
+        user.setEmail(home.email());
+        return "Bearer " + jwtService.generateToken(user);
+    }
+
+    private SwapRequestResponse asParticipant(TestHome home, Supplier<SwapRequestResponse> action) {
+        var principal = new UserPrincipal(home.ownerId(), home.email(), "", List.of());
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
         try {
-            return service.acceptSwapRequest(requestId);
+            return action.get();
         } finally {
             SecurityContextHolder.clearContext();
         }
@@ -154,7 +257,7 @@ class SwapRequestServiceIntegrationTest {
                 """, Long.class, requester.id(), target.id(), firstDay, firstDay.plusDays(6));
     }
 
-    private String status(long requestId) {
+    private String persistedStatus(long requestId) {
         return jdbc.queryForObject("SELECT status FROM swap_requests WHERE id = ?", String.class, requestId);
     }
 
@@ -181,12 +284,12 @@ class SwapRequestServiceIntegrationTest {
             }
             Thread.sleep(25);
         }
-        fail("The second acceptance did not wait for the first transaction");
+        fail("The second transaction did not wait for the first transaction");
     }
 
     private static void await(CountDownLatch latch) throws InterruptedException {
         if (!latch.await(10, TimeUnit.SECONDS)) {
-            fail("Timed out waiting for the concurrent acceptance");
+            fail("Timed out waiting for the concurrent request");
         }
     }
 
