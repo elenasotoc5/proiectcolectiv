@@ -213,7 +213,7 @@ export default function HomePage({
                     <span>LifeSwap</span>
                 </a>
                 <p>Discover the feeling of belonging, wherever you go.</p>
-                <Link to="/terms" className="hover:text-emerald-800 hover:underline">
+                <Link to="/terms" className="landing-footer-terms">
                     Terms and Conditions
                 </Link>
             </footer>
