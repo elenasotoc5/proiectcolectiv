@@ -212,6 +212,72 @@ paths:
               schema:
                 $ref: "./models.yaml#/components/schemas/ErrorResponse"
 
+  /api/v1/users/{userId}/profile/photo:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    post:
+      tags:
+        - Profile
+      operationId: uploadProfilePhoto
+      summary: Upload or replace the authenticated user's profile photo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG or WebP image up to 5 MB
+      responses:
+        "200":
+          description: Profile photo saved
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ProfilePhotoResponse"
+        "400":
+          description: Invalid image
+        "401":
+          description: Authentication required
+        "403":
+          description: Only the profile owner can upload a photo
+        "404":
+          description: Profile not found
+        "413":
+          description: Image exceeds the upload limit
+        "502":
+          description: Image storage failed
+    delete:
+      tags:
+        - Profile
+      operationId: deleteProfilePhoto
+      summary: Remove the authenticated user's profile photo
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Profile photo removed
+        "401":
+          description: Authentication required
+        "403":
+          description: Only the profile owner can remove a photo
+        "404":
+          description: Profile not found
+        "502":
+          description: Image deletion failed
+
   /api/v1/homes:
     get:
       summary: Discover homes with optional county filters (excludes authenticated user's own homes)

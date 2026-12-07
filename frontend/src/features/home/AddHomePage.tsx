@@ -98,6 +98,8 @@ export default function AddHomePage() {
     const [guestCapacity, setGuestCapacity] = useState("1");
     const [amenities, setAmenities] = useState<string[]>([]);
     const [pendingPhotos, setPendingPhotos] = useState<File[]>([]);
+    const [photoUploadVersion, setPhotoUploadVersion] = useState(0);
+    const [isManagingPhotos, setIsManagingPhotos] = useState(false);
 
 
     const [homes, setHomes] = useState<Home[]>([]);
@@ -252,114 +254,99 @@ export default function AddHomePage() {
 
     const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        if (isSaving || isManagingPhotos) return;
 
         setError("");
         setSuccess("");
 
-        if (
-            !title.trim() ||
-            !city.trim() ||
-            !county ||
-            !address.trim() ||
-            !description.trim() ||
-            !housingType ||
-            !Number.isInteger(Number(guestCapacity)) ||
-            Number(guestCapacity) < 1
-        ) {
-            setError("Please complete all required fields.");
-            return;
-        }
+        const savingDetails = editingHomeId === null || hasChanges;
+        if (!savingDetails && pendingPhotos.length === 0) return;
 
-        if (!isValidCountyId(county)) {
-            setError("Please select a valid Romanian county.");
-            return;
+        if (savingDetails) {
+            if (
+                !title.trim() ||
+                !city.trim() ||
+                !county ||
+                !address.trim() ||
+                !description.trim() ||
+                !housingType ||
+                !Number.isInteger(Number(guestCapacity)) ||
+                Number(guestCapacity) < 1
+            ) {
+                setError("Please complete all required fields.");
+                return;
+            }
+
+            if (!isValidCountyId(county)) {
+                setError("Please select a valid Romanian county.");
+                return;
+            }
         }
 
         setIsSaving(true);
-
-        const isEditing = editingHomeId !== null;
+        let homeId = editingHomeId;
 
         try {
-            const url = isEditing
-                ? `${API_URL}/api/v1/homes/${editingHomeId}`
-                : `${API_URL}/api/v1/homes`;
+            if (savingDetails) {
+                const url = homeId === null
+                    ? `${API_URL}/api/v1/homes`
+                    : `${API_URL}/api/v1/homes/${homeId}`;
+                const response = await fetch(url, {
+                    method: homeId === null ? "POST" : "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...getAuthHeaders(),
+                    },
+                    body: JSON.stringify({
+                        title: title.trim(),
+                        city: city.trim(),
+                        county: county.trim().toUpperCase(),
+                        address: address.trim(),
+                        description: description.trim(),
+                        housingType,
+                        guestCapacity: Number(guestCapacity),
+                        amenities,
+                    }),
+                });
 
-            const response = await fetch(url, {
-                method: isEditing ? "PUT" : "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...getAuthHeaders(),
-                },
-                body: JSON.stringify({
-                    title: title.trim(),
-                    city: city.trim(),
-                    county: county.trim().toUpperCase(),
-                    address: address.trim(),
-                    description: description.trim(),
-                    housingType,
-                    guestCapacity: Number(guestCapacity),
-                    amenities,
-                }),
-            });
-
-            if (!response.ok) {
-                const data = await response.json().catch(() => null);
-
-                throw new Error(
-                    data?.message ||
-                    data?.detail ||
-                    `Failed to save home (${response.status}).`
-                );
-            }
-
-            const savedHome: Home = await response.json();
-
-            let photoError = "";
-            if (pendingPhotos.length > 0) {
-                try {
-                    await uploadHomePhotos(savedHome.id, pendingPhotos);
-                } catch (err) {
-                    photoError = err instanceof Error ? err.message : "Could not upload all photos.";
+                if (!response.ok) {
+                    const data = await response.json().catch(() => null);
+                    throw new Error(data?.message || data?.detail || `Failed to save home (${response.status}).`);
                 }
-            }
 
-            if (isEditing) {
+                const savedHome: Home = await response.json();
                 setHomes((previous) =>
-                    previous.map((home) =>
-                        home.id === editingHomeId ? savedHome : home
-                    )
+                    editingHomeId === null
+                        ? [...previous, savedHome]
+                        : previous.map((home) => home.id === editingHomeId ? savedHome : home)
                 );
+                homeId = savedHome.id;
+            }
 
-                if (photoError) {
-                    setError(`Home updated, but some photos could not be uploaded: ${photoError}`);
-                } else {
-                    setSuccess("Home updated successfully!");
-                }
-            } else {
-                setHomes((previous) => [...previous, savedHome]);
-                if (photoError) {
-                    setError(`Home added, but some photos could not be uploaded: ${photoError}`);
-                } else {
-                    setSuccess("Your home was added successfully!");
+            if (homeId !== null && pendingPhotos.length > 0) {
+                try {
+                    await uploadHomePhotos(homeId, pendingPhotos, (uploaded) => {
+                        setPendingPhotos((files) => files.filter((file) => file !== uploaded));
+                    });
+                } catch (err) {
+                    setEditingHomeId(homeId);
+                    const message = err instanceof Error ? err.message : "Could not upload all photos.";
+                    setError(savingDetails ? `Home details saved. ${message}` : message);
+                    return;
+                } finally {
+                    setPhotoUploadVersion((version) => version + 1);
                 }
             }
-            setPendingPhotos([]);
-            setEditingHomeId(null);
-            setTitle("");
-            setCity("");
-            setCounty("");
-            setAddress("");
-            setDescription("");
-            setHousingType("");
-            setGuestCapacity("1");
-            setAmenities([]);
 
+            if (!savingDetails) {
+                setSuccess("Home photos saved successfully!");
+                return;
+            }
+
+            handleCancelEdit();
+            setSuccess(editingHomeId === null ? "Your home was added successfully!" : "Home updated successfully!");
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Could not connect to the server."
-            );
+            setError(err instanceof Error ? err.message : "Could not connect to the server.");
         } finally {
             setIsSaving(false);
         }
@@ -664,6 +651,8 @@ export default function AddHomePage() {
 
                 <CardContent>
                     <form
+                        id="home-details-form"
+                        noValidate
                         onSubmit={handleSubmit}
                         className="space-y-6"
                     >
@@ -841,31 +830,40 @@ export default function AddHomePage() {
                         {editingHomeId === null && (
                             <PhotoPicker files={pendingPhotos} onChange={setPendingPhotos} disabled={isSaving} />
                         )}
-
-                        {editingHomeId !== null && (
-                            <PhotoManager homeId={editingHomeId} />
-                        )}
-
-                        <div className="flex justify-end gap-3 border-t pt-5">
-                            {editingHomeId !== null && (
-                                <Button type="button" variant="outline" onClick={handleCancelEdit} disabled={isSaving}>
-                                    Cancel
-                                </Button>
-                            )}
-                            <Button
-                                type="submit"
-                                disabled={isSaving || (editingHomeId !== null && !hasChanges && pendingPhotos.length === 0)}
-                            >
-                                {isSaving ? (
-                                    <Loader2 className="mr-2 size-4 animate-spin" />
-                                ) : (
-                                    <HousePlus className="mr-2 size-4" />
-                                )}
-
-                                {isSaving ? "Saving..." : editingHomeId !== null ? "Save Changes" : "Add Home"}
-                            </Button>
-                        </div>
                     </form>
+
+                    {editingHomeId !== null && (
+                        <PhotoManager
+                            key={editingHomeId}
+                            homeId={editingHomeId}
+                            files={pendingPhotos}
+                            onFilesChange={setPendingPhotos}
+                            uploadVersion={photoUploadVersion}
+                            disabled={isSaving}
+                            onWorkingChange={setIsManagingPhotos}
+                        />
+                    )}
+
+                    <div className="flex justify-end gap-3 border-t pt-5">
+                        {editingHomeId !== null && (
+                            <Button type="button" variant="outline" onClick={handleCancelEdit} disabled={isSaving || isManagingPhotos}>
+                                Cancel
+                            </Button>
+                        )}
+                        <Button
+                            type="submit"
+                            form="home-details-form"
+                            disabled={isSaving || isManagingPhotos || (editingHomeId !== null && !hasChanges && pendingPhotos.length === 0)}
+                        >
+                            {isSaving ? (
+                                <Loader2 className="mr-2 size-4 animate-spin" />
+                            ) : (
+                                <HousePlus className="mr-2 size-4" />
+                            )}
+
+                            {isSaving ? "Saving..." : editingHomeId !== null ? "Save Changes" : "Add Home"}
+                        </Button>
+                    </div>
                 </CardContent>
             </Card>
         </main>
