@@ -345,6 +345,7 @@ export default function ExploreHomesPage() {
     const savingLikeRef = useRef(false);
     const [swipeResetToken, setSwipeResetToken] = useState(0);
     const [passedIds, setPassedIds] = useState<number[]>([]);
+    const deckRevisionRef = useRef(0);
     const [selectedCounty, setSelectedCounty] = useState<string>("");
     const [searchTerm, setSearchTerm] = useState<string>("");
     const [loading, setLoading] = useState<boolean>(true);
@@ -401,16 +402,22 @@ export default function ExploreHomesPage() {
         return () => controller.abort();
     }, []);
 
-    const handleCountyChange = (countyId: string) => {
-        setSelectedCounty(countyId);
+    const resetDeckForFilterChange = () => {
+        deckRevisionRef.current += 1;
         setCurrentIndex(0);
+        setPassedIds([]);
+    };
+
+    const handleCountyChange = (countyId: string) => {
+        resetDeckForFilterChange();
+        setSelectedCounty(countyId);
         fetchHomes(countyId);
     };
 
     const handleClearFilters = () => {
+        resetDeckForFilterChange();
         setSelectedCounty("");
         setSearchTerm("");
-        setCurrentIndex(0);
         fetchHomes("");
     };
 
@@ -429,12 +436,15 @@ export default function ExploreHomesPage() {
         }
 
         savingLikeRef.current = true;
+        const deckRevision = deckRevisionRef.current;
         setSavingLike(true);
         setError(null);
         try {
             await likeHome(home.id);
             setLikedIds((prev) => prev.includes(home.id) ? prev : [...prev, home.id]);
-            setCurrentIndex((prev) => prev + 1);
+            if (deckRevisionRef.current === deckRevision) {
+                setCurrentIndex((prev) => prev + 1);
+            }
         } catch (err) {
             setError(err instanceof Error ? err.message : "Could not save this like.");
             setSwipeResetToken((prev) => prev + 1);
@@ -560,8 +570,8 @@ export default function ExploreHomesPage() {
                                 type="search"
                                 value={searchTerm}
                                 onChange={(event) => {
+                                    resetDeckForFilterChange();
                                     setSearchTerm(event.target.value);
-                                    setCurrentIndex(0);
                                 }}
                                 placeholder="Search homes, cities or counties..."
                                 aria-label="Search homes by name, city or county"
@@ -571,8 +581,8 @@ export default function ExploreHomesPage() {
                                 <button
                                     type="button"
                                     onClick={() => {
+                                        resetDeckForFilterChange();
                                         setSearchTerm("");
-                                        setCurrentIndex(0);
                                     }}
                                     aria-label="Clear search"
                                     className="explore-search-clear absolute right-3 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
@@ -630,7 +640,7 @@ export default function ExploreHomesPage() {
                                     if (selectedCounty) {
                                         handleClearFilters();
                                     } else {
-                                        setCurrentIndex(0);
+                                        resetDeckForFilterChange();
                                     }
                                 }}
                                 className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:text-primary"
@@ -692,11 +702,10 @@ export default function ExploreHomesPage() {
                             variant="outline"
                             className="rounded-xl"
                             onClick={() => {
+                                resetDeckForFilterChange();
                                 setSearchTerm("");
                                 if (selectedCounty) {
                                     handleClearFilters();
-                                } else {
-                                    setCurrentIndex(0);
                                 }
                             }}
                         >

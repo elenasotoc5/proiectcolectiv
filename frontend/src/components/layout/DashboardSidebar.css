@@ -10,7 +10,7 @@
 .lifeswap-sidebar-brand-row { min-height: 5rem; border-color: #edf1ed; }
 .lifeswap-sidebar.w-16 .lifeswap-sidebar-brand-row { height: auto; min-height: 5rem; flex-direction: column; gap: .3rem; padding-top: .45rem; padding-bottom: .45rem; }
 .lifeswap-sidebar-brand { display: flex; min-width: 0; align-items: center; gap: .7rem; }
-.lifeswap-sidebar-brand-mark { display: grid; width: 2.35rem; height: 2.35rem; flex: 0 0 auto; place-items: center; border: 1px solid #d6e8da; border-radius: .8rem; background: linear-gradient(145deg, #f1f8f2, #e4f0e7); color: #167451; box-shadow: 0 4px 11px rgb(25 102 59 / 8%); }
+.lifeswap-sidebar-brand-mark { display: block; width: 2.35rem; height: 2.35rem; flex: 0 0 auto; border: 0; border-radius: 50%; background: transparent; object-fit: contain; box-shadow: none; }
 .lifeswap-sidebar-brand h2 { margin: 0; color: #1e3b2b; font-size: 1.15rem; font-weight: 760; letter-spacing: -.035em; }
 .lifeswap-sidebar-nav { display: flex; flex-direction: column; gap: .35rem; }
 .lifeswap-nav-item { position: relative; min-height: 2.8rem; overflow: hidden; border: 1px solid transparent; border-radius: .82rem; color: #617168; font-size: .82rem; font-weight: 550; text-align: left; transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease; }

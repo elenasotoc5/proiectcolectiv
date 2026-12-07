@@ -189,6 +189,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     const [photoDraft, setPhotoDraft] = useState<{ file: File; preview: string } | null>();
     const [editError, setEditError] = useState("");
     const photoInput = useRef<HTMLInputElement>(null);
+    const editErrorRef = useRef<HTMLParagraphElement>(null);
     const pendingPreview = photoDraft?.preview;
     const photoPreview = photoDraft === null ? "" : pendingPreview ?? profile.avatarUrl;
     const hasEditedDetails = JSON.stringify(editForm) !== JSON.stringify(getEditableDetails(profile));
@@ -198,6 +199,12 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
             if (pendingPreview) URL.revokeObjectURL(pendingPreview);
         };
     }, [pendingPreview]);
+
+    useEffect(() => {
+        if (!editError || !isEditProfileOpen) return;
+        editErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        editErrorRef.current?.focus({ preventScroll: true });
+    }, [editError, isEditProfileOpen]);
 
     const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
     const [activityForm, setActivityForm] = useState<{
@@ -1203,7 +1210,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                                         </div>
                                     </div>
                                 </div>
-                                {editError && <p role="alert" className="edit-profile-save-error">{editError}</p>}
+                                {editError && <p ref={editErrorRef} role="alert" tabIndex={-1} className="edit-profile-save-error">{editError}</p>}
                             </div>
                             <DialogFooter className="edit-profile-footer">
                                 <Button type="button" variant="outline" className="edit-profile-cancel" onClick={closeEditModal} disabled={isUpdatingInfo}>Cancel</Button>

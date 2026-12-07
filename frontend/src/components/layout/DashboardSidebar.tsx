@@ -72,12 +72,12 @@ export default function DashboardSidebar({
                         <img
                             src="/life-swap.png"
                             alt="LifeSwap logo"
-                            className="lifeswap-sidebar-brand-mark size-9 shrink-0 rounded-xl object-cover"
+                            className="lifeswap-sidebar-brand-mark size-9 shrink-0"
                         />
                         <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
                     </div>
                 )}
-                {collapsed && <img src="/life-swap.png" alt="LifeSwap" className="lifeswap-sidebar-brand-mark size-9 rounded-xl object-cover" />}
+                {collapsed && <img src="/life-swap.png" alt="LifeSwap" className="lifeswap-sidebar-brand-mark size-9" />}
 
                 <Button
                     variant="ghost"
@@ -193,7 +193,7 @@ export default function DashboardSidebar({
                                 <img
                                     src="/life-swap.png"
                                     alt="LifeSwap logo"
-                                    className="lifeswap-sidebar-brand-mark size-9 shrink-0 rounded-xl object-cover"
+                                    className="lifeswap-sidebar-brand-mark size-9 shrink-0"
                                 />
                                 <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
                             </div>
