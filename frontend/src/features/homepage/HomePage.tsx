@@ -8,6 +8,7 @@ import {
     ShieldCheck,
     UsersRound,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import "./HomePage.css";
 import terraceImage from '../../assets/terasa.jpg';
@@ -175,6 +176,13 @@ export default function HomePage({
                             <p>{description}</p>
                         </article>
                     ))}
+                </div>
+                <div className="mt-8 text-center">
+                    <Button asChild className="min-h-11 rounded-full px-5 text-sm">
+                        <Link to="?view=help" state={{ fromHome: true }}>
+                            Learn More <ArrowRight size={18} aria-hidden="true" />
+                        </Link>
+                    </Button>
                 </div>
             </section>
 

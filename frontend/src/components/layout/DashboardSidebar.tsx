@@ -13,6 +13,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     ArrowLeftRight,
+    CircleHelp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -23,7 +24,8 @@ export type DashboardView =
     | "matches"
     | "swap-requests"
     | "my-home"
-    | "profile";
+    | "profile"
+    | "help";
 
 interface DashboardSidebarProps {
     currentView: DashboardView;
@@ -39,6 +41,7 @@ const menuItems = [
     { label: "My Swap Requests", view: "swap-requests", icon: ArrowLeftRight },
     { label: "My Home", view: "my-home", icon: House },
     { label: "My Profile", view: "profile", icon: UserRound },
+    { label: "Help & FAQ", view: "help", icon: CircleHelp },
 ] as const;
 
 export default function DashboardSidebar({
@@ -91,7 +94,7 @@ export default function DashboardSidebar({
 
             <nav
                 aria-label="Dashboard navigation"
-                className={`flex-1 space-y-1 ${
+                className={`flex-1 space-y-1 overflow-y-auto ${
                     collapsed ? "p-2" : "p-4"
                 }`}
             >
@@ -194,7 +197,7 @@ export default function DashboardSidebar({
 
                         <nav
                             aria-label="Mobile dashboard navigation"
-                            className="flex-1 space-y-1 p-4"
+                            className="flex-1 space-y-1 overflow-y-auto p-4"
                         >
                             {menuItems.map((item) => {
                                 const Icon = item.icon;
