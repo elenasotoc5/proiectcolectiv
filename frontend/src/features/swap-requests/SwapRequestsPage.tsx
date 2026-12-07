@@ -5,9 +5,13 @@ import {
     ArrowLeft,
     ArrowLeftRight,
     CalendarDays,
+    CheckCircle2,
+    Clock3,
     Home as HomeIcon,
+    Inbox,
     Loader2,
     MapPin,
+    Send,
     Users,
 } from "lucide-react";
 
@@ -29,6 +33,7 @@ import {
     type SwapRequest,
     type SwapRequestStatus,
 } from "./swapRequestsApi";
+import "./SwapRequestsPage.css";
 
 type Direction = "sent" | "received";
 
@@ -86,7 +91,7 @@ function CompletionProgress({ mine, theirs }: ReturnType<typeof completionProgre
 function HomeThumb({ home, className }: { home?: SwapHome; className?: string }) {
     const src = homeImageUrl(home?.primaryPhotoUrl);
     return (
-        <div className={cn("shrink-0 overflow-hidden rounded-lg bg-muted", className)}>
+        <div className={cn("swap-request-thumb shrink-0 overflow-hidden rounded-lg bg-muted", className)}>
             {src ? (
                 <img src={src} alt={home?.title ?? "Home"} className="size-full object-cover" />
             ) : (
@@ -106,6 +111,7 @@ function RequestCard({
                          cancelling,
                          cancelDisabled,
                          cancelError,
+                         sectionTitle,
                      }: {
     request: SwapRequest;
     direction: Direction;
@@ -114,31 +120,34 @@ function RequestCard({
     cancelling?: boolean;
     cancelDisabled?: boolean;
     cancelError?: string;
+    sectionTitle?: string;
 }) {
     const { mine, theirs } = homesFor(request, direction);
+    const sectionClass = sectionTitle?.toLowerCase().replace(/\s+/g, "-") ?? "request";
+    const statusLabel = request.status === "ACCEPTED" ? sectionTitle : isExpiredPending(request) ? "Expired" : undefined;
     return (
-        <div className="rounded-2xl border bg-card p-4 shadow-2xs">
+        <div className={`swap-request-card is-${sectionClass}`}>
             <button
                 type="button"
                 onClick={onOpen}
-                className="w-full text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary"
+                className="swap-request-card-open w-full text-left transition-colors focus-visible:outline-2 focus-visible:outline-primary"
             >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+                <div className="swap-request-card-content flex flex-col gap-4 sm:flex-row sm:items-center">
                     {[{ label: "Your home", home: mine }, { label: "Exchange home", home: theirs }].map(({ label, home }) => (
-                        <div key={label} className="flex min-w-0 flex-1 items-center gap-3">
+                        <div key={label} className="swap-request-home flex min-w-0 flex-1 items-center gap-3">
                             <HomeThumb home={home} className="size-16" />
-                            <div className="min-w-0 space-y-1">
-                                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
-                                <p className="truncate font-semibold">{home?.title ?? "Home"}</p>
-                                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                            <div className="swap-request-home-copy min-w-0 space-y-1">
+                                <span className="swap-request-home-label text-[10px] uppercase tracking-wide text-muted-foreground">{label}</span>
+                                <p className="swap-request-home-title">{home?.title ?? "Home"}</p>
+                                <p className="swap-request-home-location flex items-center gap-1 text-xs text-muted-foreground">
                                     <MapPin className="size-3" />{home?.city}{home?.county ? `, ${home.county}` : ""}
                                 </p>
                             </div>
                         </div>
                     ))}
-                    <div className="flex shrink-0 flex-col items-start gap-2 sm:items-end">
-                        <StatusBadge status={request.status} label={isExpiredPending(request) ? "Expired" : undefined} />
-                        <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <div className="swap-request-meta flex shrink-0 flex-col items-start gap-2 sm:items-end">
+                        <StatusBadge status={request.status} label={statusLabel} />
+                        <span className="swap-request-date flex items-center gap-1 text-xs text-muted-foreground">
                             <CalendarDays className="size-3" />{formatPeriod(request)}
                         </span>
                     </div>
@@ -251,7 +260,7 @@ function RequestDetails({
     const progress = request ? completionProgress(request, direction) : null;
 
     return (
-        <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
+        <main className="swap-request-detail-page mx-auto max-w-4xl space-y-6 px-6 py-8">
             <Button variant="outline" onClick={onBack} className="rounded-full">
                 <ArrowLeft className="mr-2 size-4" />
                 Back to My Swap Requests
@@ -430,20 +439,23 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     ];
 
     return (
-        <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
-            <div>
-                <h1 className="text-3xl font-bold tracking-tight">My Swap Requests</h1>
-                <p className="mt-1 text-sm text-muted-foreground">Track your upcoming exchanges and exchange history.</p>
-            </div>
+        <main className="swap-requests-page mx-auto max-w-5xl space-y-6 px-6 py-8">
+            <header className="swap-requests-header">
+                <span className="swap-requests-header-icon"><ArrowLeftRight className="size-5" /></span>
+                <div>
+                    <h1>My Swap Requests</h1>
+                    <p>Track your upcoming exchanges and exchange history.</p>
+                </div>
+            </header>
 
             {loading ? (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <div className="swap-requests-loading flex items-center gap-2 text-sm text-muted-foreground">
                     <Loader2 className="size-4 animate-spin" />
                     Loading swap requests...
                 </div>
             ) : error ? (
-                <div className="space-y-3">
-                    <div role="alert" className="flex items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-5 text-destructive">
+                <div className="swap-requests-error-wrap space-y-3">
+                    <div role="alert" className="swap-requests-error flex items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-5 text-destructive">
                         <AlertCircle className="size-5" />
                         {error}
                     </div>
@@ -453,25 +465,35 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
                 </div>
             ) : (
                 entries.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed p-10 text-center">
-                        <p className="font-medium">No swap history yet</p>
+                    <div className="swap-requests-empty rounded-2xl border border-dashed p-10 text-center">
+                        <span className="swap-requests-empty-icon"><ArrowLeftRight className="size-6" /></span>
+                        <p className="font-semibold">No swap history yet</p>
                         <p className="mt-1 text-sm text-muted-foreground">Your upcoming and past exchanges will appear here.</p>
-                        {onExplore && <Button className="mt-4 rounded-full" onClick={onExplore}>Explore Homes</Button>}
+                        {onExplore && <Button className="swap-requests-explore-button mt-4 rounded-full" onClick={onExplore}>Explore Homes</Button>}
                     </div>
                 ) : sections.map(({ title, items }) => (
-                    <section key={title} className="space-y-3">
-                        <h2 className="text-xl font-semibold">{title}</h2>
+                    <section key={title} className={`swap-requests-section is-${title.toLowerCase()}`}>
+                        <div className="swap-requests-section-heading">
+                            <span className="swap-requests-section-icon">
+                                {title === "Upcoming" ? <CalendarDays /> : title === "Ongoing" ? <Clock3 /> : title === "Completed" ? <CheckCircle2 /> : title === "Sent" ? <Send /> : <Inbox />}
+                            </span>
+                            <h2>{title}</h2>
+                            <span className="swap-requests-section-count">{items.length}</span>
+                        </div>
                         {items.length === 0 ? (
-                            <div className="space-y-3">
-                                <p className="text-sm text-muted-foreground">No {title.toLowerCase()} exchanges.</p>
+                            <div className="swap-requests-section-empty">
+                                <span className="swap-requests-section-empty-icon">
+                                    {title === "Upcoming" ? <CalendarDays /> : title === "Ongoing" ? <Clock3 /> : title === "Completed" ? <CheckCircle2 /> : title === "Sent" ? <Send /> : <Inbox />}
+                                </span>
+                                <p>No {title.toLowerCase()} exchanges yet.</p>
                                 {title === "Sent" && onExplore && (
-                                    <Button className="rounded-full" onClick={onExplore}>Explore Homes</Button>
+                                    <Button className="swap-requests-explore-button rounded-full" onClick={onExplore}>Explore Homes</Button>
                                 )}
                             </div>
                         ) : (
                             <div className="space-y-3">
                                 {items.map(({ request, direction }) => (
-                                    <RequestCard key={`${direction}-${request.id}`} request={request} direction={direction}
+                                    <RequestCard key={`${direction}-${request.id}`} request={request} direction={direction} sectionTitle={title}
                                         onOpen={() => { setTab(direction); setOpenRequestId(request.id); }}
                                         onCancel={direction === "sent" && request.status === "PENDING" ? cancelSentRequest : undefined}
                                         cancelling={cancellingId === request.id}

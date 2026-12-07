@@ -13,6 +13,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import "./RequestSwapDialog.css";
 import {
     SWAP_DAYS,
     coversSwap,
@@ -136,9 +137,9 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-xl">
-                <DialogHeader>
-                    <DialogTitle>Request a swap</DialogTitle>
+            <DialogContent className="swap-request-dialog-content sm:max-w-xl">
+                <DialogHeader className="swap-request-dialog-header">
+                    <DialogTitle className="swap-request-dialog-title">Request a swap</DialogTitle>
                     <DialogDescription>
                         Propose a {SWAP_DAYS}-day home exchange with {targetHome.title}.
                     </DialogDescription>
@@ -179,7 +180,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                                             type="button"
                                             onClick={() => setMyHomeId(h.id)}
                                             className={cn(
-                                                "rounded-xl border p-3 text-left text-sm transition-colors",
+                                                "swap-request-choice rounded-xl border p-3 text-left text-sm transition-colors",
                                                 h.id === myHomeId ? "border-primary bg-primary/5" : "hover:bg-muted",
                                             )}
                                         >
@@ -195,7 +196,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                             <div className="space-y-2">
                                 <p className="text-sm font-medium">Choose the first day</p>
                                 {firstValidStart ? (
-                                    <div className="flex justify-center rounded-xl border">
+                                    <div className="swap-request-calendar flex justify-center rounded-xl border">
                                         <Calendar
                                             key={firstValidStart.getTime()}
                                             defaultMonth={firstValidStart}
@@ -216,12 +217,12 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                             </div>
                         )}
 
-                        <div className="flex items-stretch gap-2">
+                            <div className="swap-request-summaries flex items-stretch gap-2">
                             <HomeSummary label="You offer" home={myHome} />
                             <ArrowLeftRight className="size-4 self-center shrink-0 text-muted-foreground" />
                             <HomeSummary label="You stay at" home={targetHome} />
                         </div>
-                        <p className="text-sm text-center">
+                        <p className="swap-request-selected-period text-sm text-center">
                             {startDate && endDate
                                 ? `${format(startDate, "EEE, MMM d")} – ${format(endDate, "EEE, MMM d, yyyy")}`
                                 : "No period selected"}
@@ -240,7 +241,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                 )}
 
                 {!sent && !loading && myHomes.length > 0 && (
-                    <DialogFooter>
+                    <DialogFooter className="swap-request-dialog-footer">
                         <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
                             Cancel
                         </Button>

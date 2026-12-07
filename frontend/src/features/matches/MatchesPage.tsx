@@ -19,6 +19,7 @@ import type { DashboardView } from "@/components/layout/DashboardSidebar";
 import { useCounties, getCountyName } from "@/features/counties/counties";
 import { clearStoredAuth } from "@/lib/auth";
 import { getMatches, MatchesApiError, type HomeMatch } from "./matchesApi";
+import "./MatchesPage.css";
 
 interface MatchesPageProps {
     onNavigate: (view: DashboardView) => void;
@@ -41,7 +42,7 @@ function MatchCard({
     const countyName = getCountyName(match.county);
 
     return (
-        <Card className="overflow-hidden">
+        <Card className="matches-match-card overflow-hidden">
             <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                 <div className="min-w-0 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -139,8 +140,8 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
     }, [onLogout, reloadKey]);
 
     return (
-        <main className="mx-auto w-full max-w-6xl space-y-8 px-6 py-12 md:p-8">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <main className="matches-page mx-auto w-full max-w-6xl space-y-8 px-6 py-12 md:p-8">
+            <div className="matches-header flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                     <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight">
                         <HeartHandshake className="size-8 text-primary" />
@@ -182,12 +183,12 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
             )}
 
             {loading ? (
-                <div className="flex min-h-56 flex-col items-center justify-center gap-3 text-muted-foreground">
+                <div className="matches-loading flex min-h-56 flex-col items-center justify-center gap-3 text-muted-foreground">
                     <Loader2 className="size-8 animate-spin text-primary" />
                     <p className="text-sm">Finding homes that match your exchange preferences...</p>
                 </div>
             ) : !error && matches.length === 0 ? (
-                <Card>
+                <Card className="matches-empty-card">
                     <CardContent className="flex flex-col items-center px-6 py-12 text-center">
                         <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
                             <HeartHandshake className="size-8" />
@@ -211,7 +212,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                     </CardContent>
                 </Card>
             ) : !error ? (
-                <section aria-label="Compatible homes" className="space-y-4">
+                <section aria-label="Compatible homes" className="matches-results space-y-4">
                     <p className="text-sm text-muted-foreground">
                         {matches.length} compatible {matches.length === 1 ? "home" : "homes"}
                     </p>

@@ -15,11 +15,12 @@ import {
     X,
     CalendarCheck,
     ImagePlus,
+    Compass,
+    ShieldCheck,
 } from "lucide-react";
 import type { DashboardView } from "@/components/layout/DashboardSidebar";
 import RomaniaCountyMap from "@/features/counties/RomaniaCountyMap";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -56,6 +57,8 @@ import {
     getCountyName,
     isValidCountyId,
 } from "@/features/counties/counties";
+import "./ProfilePage.css";
+import "./EditProfileModal.css";
 
 const API_URL = import.meta.env.API_URL || import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -611,18 +614,19 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     };
 
     return (
-        <main className="min-h-screen bg-background text-foreground pb-20">
-            <header className="border-b border-border bg-background">
+        <main className="profile-page min-h-screen bg-background text-foreground pb-20">
+            <header className="profile-page-header border-b border-border bg-background">
                 <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-5">
-                    <h1 className="text-2xl font-bold tracking-tight">
-                        My Profile
-                    </h1>
+                    <div>
+                        <h1 className="text-2xl font-bold tracking-tight">My Profile</h1>
+                        <p>Manage your profile, preferences, and host activities.</p>
+                    </div>
 
 
                 </div>
             </header>
 
-            <div className="mx-auto w-full max-w-5xl px-6 pt-8 space-y-8">
+            <div className="profile-page-shell mx-auto w-full max-w-5xl px-6 pt-8 space-y-8">
 
                 {statusMessage && (
                     <Alert
@@ -640,7 +644,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                 )}
 
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                    <TabsList className="mb-6">
+                    <TabsList className="profile-tab-list mb-6">
                         <TabsTrigger value="overview">
                             Overview
                         </TabsTrigger>
@@ -653,8 +657,8 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             Host Activities
                         </TabsTrigger>
                     </TabsList>
-                    <TabsContent value="overview" className="space-y-6">
-                        <Card className={`border-2 transition-all ${isReadyForMatching ? "border-green-500/40 bg-green-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
+                    <TabsContent value="overview" className="profile-tab-panel space-y-6">
+                        <Card className={`profile-section-card border-2 transition-all ${isReadyForMatching ? "border-green-500/40 bg-green-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
                             <CardContent className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5">
                                 <div className="flex items-center gap-3">
                                     <div className={`p-3 rounded-2xl ${isReadyForMatching ? "bg-green-500/20 text-green-600" : "bg-amber-500/20 text-amber-600"}`}>
@@ -760,7 +764,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             </div>
                         )}
 
-                        <Card className="overflow-hidden">
+                        <Card className="profile-section-card overflow-hidden">
                             <div className="h-28 bg-gradient-to-r from-primary/30 via-primary/10 to-accent" />
                             <CardContent className="relative px-6 pb-6 pt-0">
                                 <div className="flex flex-col sm:flex-row sm:items-end justify-between -mt-12 sm:-mt-14 mb-4 gap-4">
@@ -830,8 +834,8 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
 
                     </TabsContent>
 
-                    <TabsContent value="preferences" className="space-y-6">
-                        <Card>
+                    <TabsContent value="preferences" className="profile-tab-panel space-y-6">
+                        <Card className="profile-section-card">
                             <CardHeader className="pb-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                     <div>
@@ -922,7 +926,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             </CardContent>
                         </Card>
 
-                        <Card>
+                        <Card className="profile-section-card">
                             <CardHeader className="pb-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
@@ -1014,8 +1018,8 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
 
                     </TabsContent>
 
-                    <TabsContent value="activities" className="space-y-6">
-                        <Card>
+                    <TabsContent value="activities" className="profile-tab-panel space-y-6">
+                        <Card className="profile-section-card">
                             <CardHeader className="pb-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
@@ -1136,157 +1140,77 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
             <Dialog open={isEditProfileOpen} onOpenChange={(open) => {
                 if (!open && !isUpdatingInfo) closeEditModal();
             }}>
-                <DialogContent className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto p-5 sm:max-w-xl sm:p-6"
-                    showCloseButton={!isUpdatingInfo}>
-                    <DialogHeader>
-                        <DialogTitle className="pr-8 text-xl font-semibold">Edit Profile Information</DialogTitle>
-                        <DialogDescription>
-                            Update the details and photo shown to potential swap partners.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={handleSaveEditModal} noValidate className="space-y-5">
-                        <div className="flex items-center gap-4 rounded-xl border bg-muted/35 p-4">
-                            <div className="relative shrink-0">
-                                <Avatar className="size-16 ring-2 ring-background sm:size-20">
-                                    {photoPreview ? (
-                                        <img src={photoPreview} alt="Profile photo preview" className="size-full rounded-full object-cover" />
-                                    ) : (
-                                        <AvatarFallback>
-                                            <User aria-hidden="true" className="size-7" />
-                                        </AvatarFallback>
-                                    )}
-                                </Avatar>
-                                {photoPreview && (
-                                    <Button
-                                        type="button"
-                                        variant="destructive"
-                                        size="icon"
-                                        className="absolute -right-1 -bottom-1 rounded-full bg-background shadow-sm ring-1 ring-border hover:bg-destructive/15"
-                                        aria-label="Remove profile photo"
-                                        disabled={isUpdatingInfo}
-                                        onClick={() => {
-                                            setEditError("");
-                                            setPhotoDraft(profile.avatarUrl ? null : undefined);
-                                        }}
-                                    >
-                                        <Trash2 aria-hidden="true" />
-                                    </Button>
-                                )}
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-2">
-                                <p className="font-semibold">Profile photo</p>
-                                <p className="text-muted-foreground">
-                                    {photoDraft === null ? "Will be removed when you save." : photoDraft?.file.name || "JPEG, PNG or WebP up to 5 MB."}
-                                </p>
-                                <Input
-                                    ref={photoInput}
-                                    type="file"
-                                    aria-label="Choose profile photo"
-                                    accept="image/jpeg,image/png,image/webp"
-                                    className="hidden"
-                                    disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId}
-                                    onChange={(event) => {
-                                        const file = event.currentTarget.files?.[0];
-                                        event.currentTarget.value = "";
-                                        if (file) selectProfilePhoto(file);
-                                    }}
-                                />
-                                <Button type="button" variant="outline" size="lg" onClick={() => photoInput.current?.click()}
-                                    disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId}>
-                                    <ImagePlus aria-hidden="true" />
-                                    {photoPreview ? "Change photo" : "Choose photo"}
-                                </Button>
-                            </div>
+                <DialogContent className="edit-profile-dialog-content" showCloseButton={false}>
+                    <aside className="edit-profile-sidebar">
+                        <div className="edit-profile-brand">
+                            <span className="edit-profile-brand-mark"><House className="size-5" aria-hidden="true" /></span>
+                            <span>LifeSwap</span>
                         </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="firstName">First Name</Label>
-                                <Input
-                                    id="firstName"
-                                    value={editForm.firstName}
-                                    onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="lastName">Last Name</Label>
-                                <Input
-                                    id="lastName"
-                                    value={editForm.lastName}
-                                    onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
-                                    required
-                                />
-                            </div>
+                        <div className="edit-profile-sidebar-avatar" aria-label="Profile photo preview">
+                            {photoPreview ? <img src={photoPreview} alt="Profile photo preview" /> : <User aria-hidden="true" />}
                         </div>
+                        <h2 className="edit-profile-sidebar-title">Edit Your Profile</h2>
+                        <p className="edit-profile-sidebar-copy">Keep your details current so other members can get to know you and plan a better home exchange.</p>
+                        <div className="edit-profile-benefits">
+                            <div className="edit-profile-benefit"><span className="edit-profile-benefit-icon"><CheckCircle2 aria-hidden="true" /></span><div><strong>Build trust</strong><p>A complete profile helps create better matches.</p></div></div>
+                            <div className="edit-profile-benefit"><span className="edit-profile-benefit-icon"><Compass aria-hidden="true" /></span><div><strong>Find great swaps</strong><p>Share your lifestyle and preferences.</p></div></div>
+                            <div className="edit-profile-benefit"><span className="edit-profile-benefit-icon"><ShieldCheck aria-hidden="true" /></span><div><strong>Stay safe</strong><p>An updated profile helps build a safer community.</p></div></div>
+                        </div>
+                        <div className="edit-profile-sidebar-art" aria-hidden="true" />
+                    </aside>
 
-                        <div className="space-y-2">
-                            <Label>Gender</Label>
-                            <RadioGroup
-                                value={editForm.gender ?? ""}
-                                onValueChange={(value) => setEditForm({
-                                    ...editForm,
-                                    gender: value as "Male" | "Female",
-                                })}
-                                className="flex gap-6"
-                            >
-                                <div className="flex items-center gap-2">
-                                    <RadioGroupItem value="Male" id="gender-male" />
-                                    <Label htmlFor="gender-male">Male</Label>
+                    <section className="edit-profile-form-panel">
+                        <DialogHeader className="edit-profile-form-header">
+                            <span className="edit-profile-heading-icon"><ImagePlus aria-hidden="true" /></span>
+                            <div>
+                                <DialogTitle className="edit-profile-form-title">Edit Profile Information</DialogTitle>
+                                <DialogDescription className="edit-profile-form-description">Update your personal details and location visible to prospective swap partners.</DialogDescription>
+                            </div>
+                            <Button type="button" variant="ghost" size="icon" className="edit-profile-close" aria-label="Close edit profile" onClick={closeEditModal} disabled={isUpdatingInfo}><X className="size-4" /></Button>
+                        </DialogHeader>
+
+                        <form onSubmit={handleSaveEditModal} noValidate className="edit-profile-form">
+                            <div className="edit-profile-form-fields">
+                                <div className="edit-profile-field-grid">
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="firstName"><User aria-hidden="true" />First Name</Label><Input className="edit-profile-control" id="firstName" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} required /></div>
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="lastName"><User aria-hidden="true" />Last Name</Label><Input className="edit-profile-control" id="lastName" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} required /></div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <RadioGroupItem value="Female" id="gender-female" />
-                                    <Label htmlFor="gender-female">Female</Label>
+                                <div className="edit-profile-gender-field">
+                                    <Label className="edit-profile-field-label"><User aria-hidden="true" />Gender</Label>
+                                    <RadioGroup value={editForm.gender ?? ""} onValueChange={(value) => setEditForm({ ...editForm, gender: value as "Male" | "Female" })} className="edit-profile-gender-options">
+                                        <Label htmlFor="gender-male" className="edit-profile-gender-card"><RadioGroupItem value="Male" id="gender-male" /><span>Male</span></Label>
+                                        <Label htmlFor="gender-female" className="edit-profile-gender-card"><RadioGroupItem value="Female" id="gender-female" /><span>Female</span></Label>
+                                    </RadioGroup>
                                 </div>
-                            </RadioGroup>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="bio">About Me & Daily Routine</Label>
-                            <Textarea
-                                id="bio"
-                                rows={3}
-                                placeholder="Describe your lifestyle, routine, hobbies, and what you love about your daily life..."
-                                value={editForm.bio}
-                                onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="occupation">Occupation / Profession</Label>
-                                <Input
-                                    id="occupation"
-                                    placeholder="e.g. Software Engineer, Designer, Teacher"
-                                    value={editForm.occupation}
-                                    onChange={(e) => setEditForm({ ...editForm, occupation: e.target.value })}
-                                />
+                                <div className="edit-profile-field-grid">
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="occupation"><Briefcase aria-hidden="true" />Occupation / Profession</Label><Input className="edit-profile-control" id="occupation" placeholder="e.g. Software Engineer, Designer, Teacher" value={editForm.occupation} onChange={(e) => setEditForm({ ...editForm, occupation: e.target.value })} /></div>
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="location"><MapPin aria-hidden="true" />City & Country <span className="text-destructive">*</span></Label><Input className="edit-profile-control" id="location" placeholder="e.g. Cluj-Napoca, Romania" value={editForm.location} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })} required /></div>
+                                </div>
+                                <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="bio"><Sparkles aria-hidden="true" />About Me & Daily Routine</Label><Textarea className="edit-profile-control" id="bio" rows={3} placeholder="Describe your lifestyle, routine, hobbies, and what you love about your daily life..." value={editForm.bio} onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })} /></div>
+                                <div className="edit-profile-field">
+                                    <Label className="edit-profile-field-label" htmlFor="profilePhoto"><ImagePlus aria-hidden="true" />Profile Photo</Label>
+                                    <div className="edit-profile-photo-box">
+                                        <div className="edit-profile-photo-preview" aria-label="Selected profile photo preview">{photoPreview ? <img src={photoPreview} alt="Profile photo preview" /> : <User aria-hidden="true" />}</div>
+                                        <div className="edit-profile-photo-content">
+                                            <span className="edit-profile-photo-title">{photoDraft?.file.name || (photoDraft === null ? "Photo will be removed when saved" : "Choose a photo that feels like you")}</span>
+                                            <span className="edit-profile-photo-help">JPEG, PNG or WebP · Up to 5 MB</span>
+                                            {photoDraft?.file && <span className="edit-profile-photo-selected" role="status">Photo selected. Click Update Info to save it.</span>}
+                                            <div className="edit-profile-photo-actions">
+                                                <Input ref={photoInput} type="file" aria-label="Choose profile photo" accept="image/jpeg,image/png,image/webp" className="edit-profile-file-input" disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) selectProfilePhoto(file); }} />
+                                                <Button type="button" className="edit-profile-upload-button" onClick={() => photoInput.current?.click()} disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId}><ImagePlus className="size-4" aria-hidden="true" />{photoDraft?.file ? "Change photo" : "Upload photo"}</Button>
+                                                {(photoDraft !== undefined || profile.avatarUrl) && <Button type="button" variant="outline" className="edit-profile-remove-photo-button" onClick={() => { setEditError(""); setPhotoDraft(photoDraft !== undefined ? undefined : null); }} disabled={isUpdatingInfo}>{photoDraft === null ? "Undo removal" : photoDraft ? "Cancel photo change" : "Remove photo"}</Button>}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {editError && <p role="alert" className="edit-profile-save-error">{editError}</p>}
                             </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="location">City & Country <span className="text-destructive">*</span></Label>
-                                <Input
-                                    id="location"
-                                    placeholder="e.g. Cluj-Napoca, Romania"
-                                    value={editForm.location}
-                                    onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
-
-                        <DialogFooter className="border-t pt-4">
-                            <Button type="button" variant="outline" size="lg" onClick={closeEditModal} disabled={isUpdatingInfo}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" size="lg" className="gap-2"
-                                disabled={isLoading || isSaving || isUpdatingInfo || (!hasEditedDetails && photoDraft === undefined)}>
-                                {isUpdatingInfo && <Loader2 className="size-4 animate-spin" />}
-                                Update Info
-                            </Button>
-                        </DialogFooter>
-                    </form>
+                            <DialogFooter className="edit-profile-footer">
+                                <Button type="button" variant="outline" className="edit-profile-cancel" onClick={closeEditModal} disabled={isUpdatingInfo}>Cancel</Button>
+                                <Button type="submit" className="edit-profile-submit" disabled={isLoading || isSaving || isUpdatingInfo || (!hasEditedDetails && photoDraft === undefined)}>{isUpdatingInfo ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{isUpdatingInfo ? "Updating..." : "Update Info"}</Button>
+                            </DialogFooter>
+                        </form>
+                    </section>
                 </DialogContent>
             </Dialog>
 

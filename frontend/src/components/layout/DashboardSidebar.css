@@ -1,0 +1,43 @@
+.lifeswap-sidebar,
+.lifeswap-mobile-sidebar {
+  border-color: #e4ebe5;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 6px 0 30px rgb(27 55 38 / 3%);
+  backdrop-filter: blur(18px);
+}
+
+.lifeswap-sidebar { z-index: 20; transition: width 280ms cubic-bezier(.2, .7, .2, 1), box-shadow 220ms ease; }
+.lifeswap-sidebar-brand-row { min-height: 5rem; border-color: #edf1ed; }
+.lifeswap-sidebar.w-16 .lifeswap-sidebar-brand-row { height: auto; min-height: 5rem; flex-direction: column; gap: .3rem; padding-top: .45rem; padding-bottom: .45rem; }
+.lifeswap-sidebar-brand { display: flex; min-width: 0; align-items: center; gap: .7rem; }
+.lifeswap-sidebar-brand-mark { display: grid; width: 2.35rem; height: 2.35rem; flex: 0 0 auto; place-items: center; border: 1px solid #d6e8da; border-radius: .8rem; background: linear-gradient(145deg, #f1f8f2, #e4f0e7); color: #167451; box-shadow: 0 4px 11px rgb(25 102 59 / 8%); }
+.lifeswap-sidebar-brand h2 { margin: 0; color: #1e3b2b; font-size: 1.15rem; font-weight: 760; letter-spacing: -.035em; }
+.lifeswap-sidebar-nav { display: flex; flex-direction: column; gap: .35rem; }
+.lifeswap-nav-item { position: relative; min-height: 2.8rem; overflow: hidden; border: 1px solid transparent; border-radius: .82rem; color: #617168; font-size: .82rem; font-weight: 550; text-align: left; transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease, transform 200ms ease, box-shadow 200ms ease; }
+.lifeswap-nav-item svg { color: #84938a; transition: color 200ms ease, transform 200ms ease; }
+.lifeswap-nav-item:hover { transform: translateX(2px); border-color: #e5eee7; background: #f5f9f5; color: #305741; }
+.lifeswap-nav-item:hover svg { transform: scale(1.06); color: #27815b; }
+.lifeswap-nav-item.is-active { border-color: #dcece0; background: linear-gradient(110deg, #edf7f0, #f5faf6); color: #176745; box-shadow: inset 0 0 0 1px rgb(22 116 81 / 3%); }
+.lifeswap-nav-item.is-active::before { position: absolute; inset: .55rem auto .55rem 0; width: 3px; border-radius: 0 999px 999px 0; background: #21865d; content: ""; }
+.lifeswap-nav-item.is-active svg { color: #1d805a; }
+.lifeswap-nav-item:focus-visible { outline: 3px solid rgb(22 116 81 / 20%); outline-offset: 2px; }
+.lifeswap-sidebar-logout { border-color: #edf1ed; }
+.lifeswap-sidebar-logout button { border-radius: .8rem; color: #64736a; transition: color 200ms ease, background-color 200ms ease; }
+.lifeswap-sidebar-logout button:hover { background: #fff4f2; color: #a64b44; }
+.lifeswap-mobile-nav { background: rgb(15 29 20 / 44%); backdrop-filter: blur(4px); }
+.lifeswap-mobile-sidebar { border-right: 1px solid #e2ebe4; box-shadow: 18px 0 55px rgb(12 32 19 / 18%); animation: lifeswap-sidebar-enter 220ms ease both; }
+.lifeswap-mobile-sidebar nav { display: flex; flex-direction: column; gap: .35rem; }
+.lifeswap-mobile-sidebar .lifeswap-sidebar-brand-mark { width: 2.1rem; height: 2.1rem; }
+
+@keyframes lifeswap-sidebar-enter { from { opacity: .7; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
+
+@media (max-width: 767px) {
+  .lifeswap-app-shell { display: block; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lifeswap-sidebar,
+  .lifeswap-sidebar *,
+  .lifeswap-mobile-sidebar,
+  .lifeswap-mobile-sidebar * { transition-duration: .01ms; animation-duration: .01ms; animation-iteration-count: 1; }
+}
