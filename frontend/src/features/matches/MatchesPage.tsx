@@ -18,7 +18,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { DashboardView } from "@/components/layout/DashboardSidebar";
 import { useCounties, getCountyName } from "@/features/counties/counties";
 import { clearStoredAuth } from "@/lib/auth";
-import { getMatches, MatchesApiError, type HomeMatch } from "./matchesApi";
+import { homeImageUrl, type LikedHome } from "@/features/home/homeLikesApi";
+import { getMatches, getMutualMatches, MatchesApiError, type HomeMatch } from "./matchesApi";
 import "./MatchesPage.css";
 
 interface MatchesPageProps {
@@ -102,37 +103,41 @@ function MatchCard({
 export default function MatchesPage({ onNavigate, onViewHome, onLogout }: MatchesPageProps) {
     useCounties();
     const [matches, setMatches] = useState<HomeMatch[]>([]);
+    const [mutualMatches, setMutualMatches] = useState<LikedHome[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [mutualError, setMutualError] = useState<string | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
 
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
         setError(null);
+        setMutualError(null);
         setMatches([]);
+        setMutualMatches([]);
 
         const loadMatches = async () => {
-            try {
-                const results = await getMatches(controller.signal);
-                if (!controller.signal.aborted) {
-                    setMatches(results);
-                }
-            } catch (err) {
-                if (controller.signal.aborted) return;
+            const [compatible, mutual] = await Promise.allSettled([
+                getMatches(controller.signal),
+                getMutualMatches(controller.signal),
+            ]);
+            if (controller.signal.aborted) return;
+            setLoading(false);
 
-                if (err instanceof MatchesApiError && err.status === 401) {
-                    clearStoredAuth();
-                    onLogout?.();
-                    return;
-                }
-
-                setError(err instanceof Error ? err.message : "Could not load compatible homes.");
-            } finally {
-                if (!controller.signal.aborted) {
-                    setLoading(false);
-                }
+            if ([compatible, mutual].some((result) =>
+                result.status === "rejected" && result.reason instanceof MatchesApiError && result.reason.status === 401
+            )) {
+                clearStoredAuth();
+                onLogout?.();
+                return;
             }
+
+            if (compatible.status === "fulfilled") setMatches(compatible.value);
+            else setError(compatible.reason instanceof Error ? compatible.reason.message : "Could not load compatible homes.");
+
+            if (mutual.status === "fulfilled") setMutualMatches(mutual.value);
+            else setMutualError(mutual.reason instanceof Error ? mutual.reason.message : "Could not load mutual matches.");
         };
 
         void loadMatches();
@@ -148,7 +153,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                         My Matches
                     </h1>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Homes with reciprocal preferences and overlapping availability.
+                        Mutual likes and homes with compatible exchange dates.
                     </p>
                 </div>
                 <Button
@@ -164,6 +169,39 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                     Refresh matches
                 </Button>
             </div>
+
+            {!loading && (
+                <section aria-labelledby="mutual-matches-heading" className="space-y-3">
+                    <h2 id="mutual-matches-heading" className="text-xl font-semibold">Mutual likes</h2>
+                    {mutualError ? (
+                        <Alert variant="destructive" role="alert">
+                            <AlertCircle className="size-4" />
+                            <AlertTitle>Could not load mutual likes</AlertTitle>
+                            <AlertDescription>{mutualError}</AlertDescription>
+                        </Alert>
+                    ) : mutualMatches.length === 0 ? (
+                        <p className="text-sm text-muted-foreground">No mutual likes yet.</p>
+                    ) : (
+                        mutualMatches.map((home) => {
+                            const image = homeImageUrl(home.primaryPhotoUrl);
+                            return (
+                                <Card key={home.id} className="matches-match-card">
+                                    <CardContent className="flex flex-wrap items-center gap-4 p-5">
+                                        {image && <img src={image} alt="" className="size-16 rounded-lg object-cover" />}
+                                        <div className="min-w-0 flex-1">
+                                            <h3 className="break-words font-semibold">{home.title}</h3>
+                                            <p className="text-sm text-muted-foreground">{home.city}</p>
+                                        </div>
+                                        <Button variant="outline" onClick={() => onViewHome(home.id)}>
+                                            View home <ArrowUpRight className="size-4" />
+                                        </Button>
+                                    </CardContent>
+                                </Card>
+                            );
+                        })
+                    )}
+                </section>
+            )}
 
             {error && (
                 <Alert variant="destructive" role="alert">
