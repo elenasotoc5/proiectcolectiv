@@ -17,6 +17,7 @@ import {
     CircleHelp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import "./DashboardSidebar.css";
 
 export type DashboardView =
     | "dashboard"
@@ -63,22 +64,23 @@ export default function DashboardSidebar({
     const renderSidebarContent = (collapsed: boolean) => (
         <>
             <div
-                className={`flex h-20 items-center border-b ${
+                className={`lifeswap-sidebar-brand-row flex h-20 items-center border-b ${
                     collapsed
                         ? "justify-center px-2"
                         : "justify-between px-5"
                 }`}
             >
                 {!collapsed && (
-                    <div className="flex items-center gap-2.5">
+                    <div className="lifeswap-sidebar-brand flex items-center gap-2.5">
                         <img
                             src="/life-swap.png"
                             alt="LifeSwap logo"
-                            className="size-8 shrink-0 rounded-full object-cover"
+                            className="lifeswap-sidebar-brand-mark size-9 shrink-0"
                         />
                         <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
                     </div>
                 )}
+                {collapsed && <img src="/life-swap.png" alt="LifeSwap" className="lifeswap-sidebar-brand-mark size-9" />}
 
                 <Button
                     variant="ghost"
@@ -102,7 +104,7 @@ export default function DashboardSidebar({
 
             <nav
                 aria-label="Dashboard navigation"
-                className={`flex-1 space-y-1 overflow-y-auto ${
+                className={`lifeswap-sidebar-nav flex-1 space-y-1 overflow-y-auto ${
                     collapsed ? "p-2" : "p-4"
                 }`}
             >
@@ -120,13 +122,13 @@ export default function DashboardSidebar({
                             }
                             aria-label={item.label}
                             title={collapsed ? item.label : undefined}
-                            className={`w-full gap-3 ${
+                            className={`lifeswap-nav-item w-full gap-3 ${
                                 collapsed
                                     ? "justify-center px-0"
                                     : "justify-start"
                             } ${
                                 isActive
-                                    ? "font-semibold text-primary"
+                                    ? "is-active font-semibold text-primary"
                                     : ""
                             }`}
                         >
@@ -137,7 +139,7 @@ export default function DashboardSidebar({
                 })}
             </nav>
 
-            <div className={`border-t ${collapsed ? "p-2" : "p-4"}`}>
+            <div className={`lifeswap-sidebar-logout border-t ${collapsed ? "p-2" : "p-4"}`}>
                 <Button
                     variant="ghost"
                     onClick={onLogout}
@@ -160,7 +162,7 @@ export default function DashboardSidebar({
         <>
             {/* Desktop sidebar */}
             <aside
-                className={`hidden md:flex shrink-0 flex-col border-r bg-card sticky top-0 h-screen transition-[width] duration-300 ease-in-out ${
+                className={`lifeswap-sidebar hidden md:flex shrink-0 flex-col border-r bg-card sticky top-0 h-screen transition-[width] duration-300 ease-in-out ${
                     isCollapsed ? "w-16" : "w-64"
                 }`}
             >
@@ -180,7 +182,7 @@ export default function DashboardSidebar({
 
             {/* Mobile sidebar */}
             {isMobileOpen && (
-                <div className="fixed inset-0 z-50 md:hidden">
+                <div className="lifeswap-mobile-nav fixed inset-0 z-50 md:hidden">
                     <button
                         type="button"
                         aria-label="Close navigation menu"
@@ -188,13 +190,13 @@ export default function DashboardSidebar({
                         onClick={() => setIsMobileOpen(false)}
                     />
 
-                    <aside className="relative flex h-full w-64 max-w-[85vw] flex-col bg-card shadow-xl">
+                    <aside className="lifeswap-mobile-sidebar relative flex h-full w-64 max-w-[85vw] flex-col bg-card shadow-xl">
                         <div className="flex h-20 items-center justify-between border-b px-5">
-                            <div className="flex items-center gap-2.5">
+                            <div className="lifeswap-sidebar-brand flex items-center gap-2.5">
                                 <img
                                     src="/life-swap.png"
                                     alt="LifeSwap logo"
-                                    className="size-8 shrink-0 rounded-full object-cover"
+                                    className="lifeswap-sidebar-brand-mark size-9 shrink-0"
                                 />
                                 <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
                             </div>
@@ -226,7 +228,7 @@ export default function DashboardSidebar({
                                         aria-current={
                                             isActive ? "page" : undefined
                                         }
-                                        className="w-full justify-start gap-3"
+                                        className={`lifeswap-nav-item w-full justify-start gap-3 ${isActive ? "is-active" : ""}`}
                                     >
                                         <Icon className="size-4" />
                                         {item.label}

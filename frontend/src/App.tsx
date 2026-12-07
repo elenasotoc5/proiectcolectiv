@@ -18,6 +18,7 @@ import DashboardSidebar, {
     type DashboardView,
 } from "@/components/layout/DashboardSidebar";
 import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
+import "./App.css";
 
 type AppView = "home" | "login" | "register" | "email-verification" | Exclude<DashboardView, "help">;
 
@@ -186,14 +187,14 @@ function App() {
     };
 
     return (
-        <div className="flex min-h-screen bg-background">
+        <div className="lifeswap-app-shell flex min-h-screen bg-background">
             <DashboardSidebar
                 currentView={showDashboardHelp ? "help" : currentView}
                 onNavigate={navigateToProtectedPage}
                 onLogout={handleLogout}
             />
 
-            <div className="min-w-0 flex-1">
+            <div className="lifeswap-app-content min-w-0 flex-1">
                 {showDashboardHelp ? (
                     <div className="pt-8 md:pt-0">
                         <HelpFaqPage backLabel="Back" onNavigateBack={() => setShowDashboardHelp(false)} />

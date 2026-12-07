@@ -22,6 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { getAuthHeaders, getStoredUserId } from "@/lib/auth";
 import { openConversation } from "@/features/chat/chatApi";
 import { HomePhotoGallery } from "@/features/home/HomePhotos";
+import "@/features/home/HomeDetailsPage.css";
 import HomeAvailabilityCalendar from "@/features/home/HomeAvailabilityCalendar";
 import { useCounties, getCountyName } from "@/features/counties/counties";
 import RequestSwapDialog from "@/features/swap-requests/RequestSwapDialog";
@@ -181,8 +182,8 @@ export default function HomeDetailsPage({
     }
 
     return (
-        <main className="mx-auto w-full max-w-6xl px-6 py-8 space-y-6">
-            <div className="flex items-center justify-between">
+            <main className="home-details-page mx-auto w-full max-w-6xl px-6 py-8 space-y-6">
+            <div className="home-details-actions flex items-center justify-between">
                 <Button variant="outline" onClick={onBack} className="rounded-full shadow-xs">
                     <ArrowLeft className="mr-2 size-4" />
                     {backLabel}
@@ -206,7 +207,7 @@ export default function HomeDetailsPage({
                 )}
             </div>
 
-            <div className="space-y-2">
+            <div className="home-details-heading space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">
                         {home.housingType}
@@ -234,13 +235,15 @@ export default function HomeDetailsPage({
                 </div>
             </div>
 
-            <div className="rounded-2xl overflow-hidden">
+            <div className="home-details-gallery rounded-2xl overflow-hidden">
                 <HomePhotoGallery homeId={homeId} />
             </div>
 
-            <HomeAvailabilityCalendar homeId={homeId} readOnly={!isOwner} />
+            <div className="home-details-availability">
+                <HomeAvailabilityCalendar homeId={homeId} readOnly={!isOwner} />
+            </div>
 
-            <div className="grid gap-8 lg:grid-cols-3 pt-4">
+            <div className="home-details-content-grid grid gap-8 lg:grid-cols-3 pt-4">
                 <div className="space-y-8 lg:col-span-2">
                     <div className="grid sm:grid-cols-2 gap-4 pb-6 border-b">
                         <div className="flex items-start gap-3">
