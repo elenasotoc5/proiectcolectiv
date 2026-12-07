@@ -376,7 +376,6 @@ export default function ExploreHomesPage() {
 
             setHomes(filtered);
             setCurrentIndex(0);
-            setPassedIds([]);
         } catch (err) {
             setError(err instanceof Error ? err.message : "An unknown error occurred.");
         } finally {
@@ -405,7 +404,6 @@ export default function ExploreHomesPage() {
     const resetDeckForFilterChange = () => {
         deckRevisionRef.current += 1;
         setCurrentIndex(0);
-        setPassedIds([]);
     };
 
     const handleCountyChange = (countyId: string) => {
@@ -426,7 +424,6 @@ export default function ExploreHomesPage() {
 
         if (direction === "left") {
             setPassedIds((prev) => prev.includes(home.id) ? prev : [...prev, home.id]);
-            setCurrentIndex((prev) => prev + 1);
             return;
         }
 
@@ -510,8 +507,9 @@ export default function ExploreHomesPage() {
         )
         : homes;
 
-    const activeHome = filteredHomes[currentIndex] || null;
-    const nextHome = filteredHomes[currentIndex + 1] || null;
+    const remainingHomes = filteredHomes.filter((home) => !passedIds.includes(home.id));
+    const activeHome = remainingHomes[currentIndex] || null;
+    const nextHome = remainingHomes[currentIndex + 1] || null;
 
     return (
         <main className="explore-page mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
@@ -653,14 +651,14 @@ export default function ExploreHomesPage() {
                 </CardContent>
             </Card>
 
-            {filteredHomes.length > 0 && activeHome && (
+            {remainingHomes.length > 0 && activeHome && (
                 <div className="explore-section-heading flex items-center justify-between px-1">
                     <div>
                         <h2 className="text-lg font-semibold tracking-tight">Homes you might love</h2>
                         <p className="text-xs text-muted-foreground">Swipe or use the buttons to decide.</p>
                     </div>
                     <span className="rounded-full bg-muted px-3 py-1.5 text-xs font-semibold tabular-nums text-muted-foreground">
-                        {currentIndex + 1} of {filteredHomes.length}
+                        {currentIndex + 1} of {remainingHomes.length}
                     </span>
                 </div>
             )}

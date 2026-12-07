@@ -187,7 +187,12 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
     const [editForm, setEditForm] = useState(() => getEditableDetails(EMPTY_PROFILE));
     const [photoDraft, setPhotoDraft] = useState<{ file: File; preview: string } | null>();
-    const [editError, setEditError] = useState("");
+    const [editError, setEditErrorState] = useState("");
+    const [editErrorRevision, setEditErrorRevision] = useState(0);
+    const setEditError = (message: string) => {
+        setEditErrorState(message);
+        if (message) setEditErrorRevision((revision) => revision + 1);
+    };
     const photoInput = useRef<HTMLInputElement>(null);
     const editErrorRef = useRef<HTMLParagraphElement>(null);
     const pendingPreview = photoDraft?.preview;
@@ -204,7 +209,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
         if (!editError || !isEditProfileOpen) return;
         editErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
         editErrorRef.current?.focus({ preventScroll: true });
-    }, [editError, isEditProfileOpen]);
+    }, [editError, editErrorRevision, isEditProfileOpen]);
 
     const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
     const [activityForm, setActivityForm] = useState<{
