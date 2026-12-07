@@ -5,30 +5,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.time.OffsetDateTime;
 import java.util.List;
-import java.util.Properties;
-import java.util.UUID;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.testcontainers.containers.PostgreSQLContainer;
 
-@EnabledIfEnvironmentVariable(named = "SWAP_TEST_DB_URL", matches = "jdbc:postgresql:.+")
 class ConversationMigrationIntegrationTest {
 
   @Test
   void mergesReversedPairsAndPreservesAllMessageFieldsAndChronologicalOrder() {
-    String schema = "conversation_test_" + UUID.randomUUID().toString().replace("-", "");
-    DriverManagerDataSource dataSource = new DriverManagerDataSource(
-        System.getenv("SWAP_TEST_DB_URL"),
-        System.getenv("SWAP_TEST_DB_USER"),
-        System.getenv("SWAP_TEST_DB_PASS"));
-    try {
-      Flyway.configure().dataSource(dataSource).schemas(schema).target("23").load().migrate();
-      Properties connectionProperties = new Properties();
-      connectionProperties.setProperty("currentSchema", schema);
-      dataSource.setConnectionProperties(connectionProperties);
+    try (PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:18-alpine")) {
+      postgres.start();
+      DriverManagerDataSource dataSource = new DriverManagerDataSource(
+          postgres.getJdbcUrl(), postgres.getUsername(), postgres.getPassword());
+      Flyway.configure().dataSource(dataSource).target("23").load().migrate();
       JdbcTemplate jdbc = new JdbcTemplate(dataSource);
       long ana = insertUser(jdbc, "ana@example.test");
       long mihai = insertUser(jdbc, "mihai@example.test");
@@ -50,7 +42,7 @@ class ConversationMigrationIntegrationTest {
       List<StoredMessage> history = messages(jdbc, first, duplicate);
       List<StoredMessage> unrelatedHistory = messages(jdbc, unrelated, unrelated);
 
-      Flyway.configure().dataSource(dataSource).schemas(schema).load().migrate();
+      Flyway.configure().dataSource(dataSource).target("24").load().migrate();
 
       assertEquals(List.of(first), jdbc.queryForList(
           "SELECT id FROM conversations WHERE first_user_id = ? AND second_user_id = ?",
@@ -66,8 +58,6 @@ class ConversationMigrationIntegrationTest {
 
       jdbc.update("DELETE FROM swap_requests WHERE id IN (?, ?)", firstSwap, secondSwap);
       assertEquals(history, messages(jdbc, first, first));
-    } finally {
-      new JdbcTemplate(dataSource).execute("DROP SCHEMA IF EXISTS " + schema + " CASCADE");
     }
   }
 
