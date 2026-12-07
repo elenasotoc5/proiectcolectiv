@@ -168,10 +168,11 @@ function App() {
                         onLogout={handleLogout}
                     />
                 ) : currentView === "explore" ? (
-                    <ExploreHomesPage />
+                    <ExploreHomesPage onLogout={handleLogout} />
                 ) : currentView === "swap-requests" ? (
                     <SwapRequestsPage
                         onExplore={() => navigateToProtectedPage("explore")}
+                        onLogout={handleLogout}
                     />
                 ) : currentView === "liked-homes" ? (
                     selectedLikedHomeId !== null ? (
@@ -179,6 +180,7 @@ function App() {
                             homeId={selectedLikedHomeId}
                             isOwner={false}
                             onBack={() => setSelectedLikedHomeId(null)}
+                            onLogout={handleLogout}
                         />
                     ) : (
                         <LikedHomesPage

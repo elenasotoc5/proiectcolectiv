@@ -11,6 +11,7 @@ import {
     MapPin,
     Send,
     Users,
+    UserRound,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import ChatPanel from "@/features/chat/ChatPanel";
 import { homeImageUrl } from "@/features/home/homeLikesApi";
+import PublicProfilePage from "@/features/profile/PublicProfilePage";
 import { cn } from "@/lib/utils";
 import {
     acceptSwapRequest,
@@ -36,6 +38,7 @@ type Direction = "sent" | "received";
 
 interface SwapRequestsPageProps {
     onExplore?: () => void;
+    onLogout?: () => void;
 }
 
 const STATUS_STYLES: Record<SwapRequestStatus, { label: string; className: string }> = {
@@ -217,7 +220,15 @@ function RequestList({
     );
 }
 
-function HomeDetailCard({ label, home }: { label: string; home?: SwapHome }) {
+function HomeDetailCard({
+    label,
+    home,
+    onViewProfile,
+}: {
+    label: string;
+    home?: SwapHome;
+    onViewProfile?: (userId: number) => void;
+}) {
     return (
         <Card className="flex-1 rounded-2xl">
             <CardContent className="space-y-3 p-4">
@@ -238,6 +249,18 @@ function HomeDetailCard({ label, home }: { label: string; home?: SwapHome }) {
                         </p>
                     )}
                 </div>
+                {home && onViewProfile && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => onViewProfile(home.ownerId)}
+                    >
+                        <UserRound className="mr-2 size-4" />
+                        View profile
+                    </Button>
+                )}
             </CardContent>
         </Card>
     );
@@ -248,11 +271,13 @@ function RequestDetails({
                             direction,
                             onBack,
                             onAnswered,
+                            onViewProfile,
                         }: {
     requestId: number;
     direction: Direction;
     onBack: () => void;
     onAnswered: () => void;
+    onViewProfile: (userId: number) => void;
 }) {
     const [request, setRequest] = useState<SwapRequest | null>(null);
     const [error, setError] = useState("");
@@ -331,7 +356,11 @@ function RequestDetails({
                     <div className="flex flex-col items-stretch gap-4 sm:flex-row">
                         <HomeDetailCard label="Your home" home={homes.mine} />
                         <ArrowLeftRight className="size-5 shrink-0 self-center text-muted-foreground" />
-                        <HomeDetailCard label="Their home" home={homes.theirs} />
+                        <HomeDetailCard
+                            label="Their home"
+                            home={homes.theirs}
+                            onViewProfile={onViewProfile}
+                        />
                     </div>
 
                     {request.status === "PENDING" && (
@@ -374,7 +403,7 @@ function RequestDetails({
     );
 }
 
-export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
+export default function SwapRequestsPage({ onExplore, onLogout }: SwapRequestsPageProps) {
     const [sent, setSent] = useState<SwapRequest[]>([]);
     const [received, setReceived] = useState<SwapRequest[]>([]);
     const [loading, setLoading] = useState(true);
@@ -382,6 +411,7 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     const [reloadKey, setReloadKey] = useState(0);
     const [tab, setTab] = useState<Direction>("sent");
     const [openRequestId, setOpenRequestId] = useState<number | null>(null);
+    const [publicProfileUserId, setPublicProfileUserId] = useState<number | null>(null);
 
     const cancelSentRequest = async (id: number) => {
         const updated = await cancelSwapRequest(id);
@@ -406,6 +436,16 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
         return () => controller.abort();
     }, [reloadKey]);
 
+    if (publicProfileUserId !== null) {
+        return (
+            <PublicProfilePage
+                userId={publicProfileUserId}
+                onBack={() => setPublicProfileUserId(null)}
+                onLogout={onLogout}
+            />
+        );
+    }
+
     if (openRequestId != null) {
         return (
             <RequestDetails
@@ -413,6 +453,7 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
                 direction={tab}
                 onBack={() => setOpenRequestId(null)}
                 onAnswered={() => setReloadKey((value) => value + 1)}
+                onViewProfile={setPublicProfileUserId}
             />
         );
     }

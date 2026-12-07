@@ -13,6 +13,7 @@ import {
     ShieldCheck,
     ArrowLeftRight,
     Clock,
+    UserRound,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import HomeAvailabilityCalendar from "@/features/home/HomeAvailabilityCalendar";
 import { useCounties, getCountyName } from "@/features/counties/counties";
 import RequestSwapDialog from "@/features/swap-requests/RequestSwapDialog";
 import { getSentSwapRequests, type SwapRequest } from "@/features/swap-requests/swapRequestsApi";
+import PublicProfilePage from "@/features/profile/PublicProfilePage";
 import { format, parseISO } from "date-fns";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
@@ -47,6 +49,7 @@ interface HomeDetailsPageProps {
     onBack: () => void;
     onEdit?: () => void;
     onDelete?: () => void;
+    onLogout?: () => void;
 }
 
 export default function HomeDetailsPage({
@@ -55,9 +58,11 @@ export default function HomeDetailsPage({
                                             onBack,
                                             onEdit,
                                             onDelete,
+                                            onLogout,
                                         }: HomeDetailsPageProps) {
     useCounties();
     const [home, setHome] = useState<Home | null>(null);
+    const [publicProfileUserId, setPublicProfileUserId] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [swapDialogOpen, setSwapDialogOpen] = useState(false);
@@ -113,6 +118,16 @@ export default function HomeDetailsPage({
 
         return () => controller.abort();
     }, [homeId]);
+
+    if (publicProfileUserId !== null) {
+        return (
+            <PublicProfilePage
+                userId={publicProfileUserId}
+                onBack={() => setPublicProfileUserId(null)}
+                onLogout={onLogout}
+            />
+        );
+    }
 
     if (loading) {
         return (
@@ -299,6 +314,15 @@ export default function HomeDetailsPage({
 
                             {!isOwner && (
                                 <div className="pt-2 space-y-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="w-full rounded-xl"
+                                        onClick={() => setPublicProfileUserId(home.ownerId)}
+                                    >
+                                        <UserRound className="mr-2 size-4" />
+                                        View profile
+                                    </Button>
                                     <Button
                                         className="w-full rounded-xl h-11 font-semibold text-sm"
                                         onClick={() => setSwapDialogOpen(true)}

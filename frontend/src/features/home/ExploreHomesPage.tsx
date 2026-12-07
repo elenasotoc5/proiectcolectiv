@@ -332,7 +332,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
     );
 }
 
-export default function ExploreHomesPage() {
+export default function ExploreHomesPage({ onLogout }: { onLogout?: () => void }) {
     const counties = useCounties();
     const [homes, setHomes] = useState<HomeResponse[]>([]);
     const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -447,6 +447,7 @@ export default function ExploreHomesPage() {
             <HomeDetailsPage
                 homeId={selectedHomeId}
                 isOwner={false}
+                onLogout={onLogout}
                 onBack={() => {
                     setSelectedHomeId(null);
                     window.scrollTo({ top: 0, behavior: "smooth" });
