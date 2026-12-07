@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import HomePage from "@/features/homepage/HomePage";
 import HelpFaqPage from "@/features/help/HelpFaqPage";
 import RegisterPage from "@/features/auth/RegisterPage";
@@ -21,6 +22,7 @@ import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
 type AppView = "home" | "login" | "register" | "email-verification" | Exclude<DashboardView, "help">;
 
 function App() {
+    const { t } = useTranslation();
     const location = useLocation();
     const navigate = useNavigate();
     const searchParams = new URLSearchParams(location.search);
@@ -166,12 +168,12 @@ function App() {
     }
 
     const pageTitles: Record<Exclude<DashboardView, "profile" | "help">, string> = {
-        dashboard: "Dashboard",
-        explore: "Explore Homes",
-        matches: "My Matches",
-        "swap-requests": "My Swap Requests",
-        "my-home": "My Home",
-        "liked-homes": "Liked Homes",
+        dashboard: t("nav.dashboard"),
+        explore: t("nav.explore"),
+        matches: t("nav.matches"),
+        "swap-requests": t("nav.swapRequests"),
+        "my-home": t("nav.myHome"),
+        "liked-homes": t("nav.likedHomes"),
     };
 
     return (
@@ -185,7 +187,7 @@ function App() {
             <div className="min-w-0 flex-1">
                 {showDashboardHelp ? (
                     <div className="pt-8 md:pt-0">
-                        <HelpFaqPage backLabel="Back" onNavigateBack={() => setShowDashboardHelp(false)} />
+                        <HelpFaqPage backLabel={t("common.back")} onNavigateBack={() => setShowDashboardHelp(false)} />
                     </div>
                 ) : currentView === "profile" ? (
                     <ProfilePage
@@ -199,7 +201,7 @@ function App() {
                         <HomeDetailsPage
                             homeId={selectedMatchHomeId}
                             isOwner={false}
-                            backLabel="Back to My Matches"
+                            backLabel={t("nav.backToMatches")}
                             onBack={() => setSelectedMatchHomeId(null)}
                         />
                     ) : (
@@ -239,7 +241,7 @@ function App() {
                             {pageTitles[currentView]}
                         </h1>
                         <p className="mt-3 text-muted-foreground">
-                            This section is coming soon.
+                            {t("common.comingSoon")}
                         </p>
                     </main>
                 )}

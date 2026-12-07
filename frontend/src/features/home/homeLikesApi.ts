@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { getAuthHeaders } from "@/lib/auth";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
@@ -29,9 +30,9 @@ export async function getLikedHomes(signal?: AbortSignal): Promise<LikedHome[]> 
         headers: getAuthHeaders(),
         signal,
     });
-    await checkResponse(response, "Could not load liked homes");
+    await checkResponse(response, i18n.t("homes.likes.loadFailed"));
     const data: unknown = await response.json();
-    if (!Array.isArray(data)) throw new Error("Invalid liked homes response");
+    if (!Array.isArray(data)) throw new Error(i18n.t("homes.likes.invalidResponse"));
     return data as LikedHome[];
 }
 
@@ -40,7 +41,7 @@ export async function likeHome(homeId: number): Promise<void> {
         method: "POST",
         headers: getAuthHeaders(),
     });
-    await checkResponse(response, "Could not like home");
+    await checkResponse(response, i18n.t("homes.likes.likeFailed"));
 }
 
 export async function unlikeHome(homeId: number): Promise<void> {
@@ -48,7 +49,7 @@ export async function unlikeHome(homeId: number): Promise<void> {
         method: "DELETE",
         headers: getAuthHeaders(),
     });
-    await checkResponse(response, "Could not remove liked home");
+    await checkResponse(response, i18n.t("homes.likes.unlikeFailed"));
 }
 
 export function homeImageUrl(path?: string | null): string | undefined {

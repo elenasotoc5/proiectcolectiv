@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
     House,
     ArrowLeft,
@@ -13,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import terraceImage from "../../assets/terasa.jpg";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
@@ -30,6 +32,7 @@ export default function RegisterPage({
                                          onNavigateToProfile,
                                          onRegisterSuccess,
                                      }: RegisterPageProps) {
+    const { t } = useTranslation();
     const [formData, setFormData] = useState({
         firstName: "",
         lastName: "",
@@ -60,18 +63,18 @@ export default function RegisterPage({
             !formData.password ||
             !formData.confirmPassword
         ) {
-            setErrorMessage("All fields are required.");
+            setErrorMessage(t("auth.errors.allFieldsRequired"));
             return false;
         }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(formData.email.trim())) {
-            setErrorMessage("Please enter a valid email address.");
+            setErrorMessage(t("auth.errors.invalidEmail"));
             return false;
         }
 
         if (formData.password !== formData.confirmPassword) {
-            setErrorMessage("Passwords do not match.");
+            setErrorMessage(t("auth.errors.passwordsDoNotMatch"));
             return false;
         }
 
@@ -107,7 +110,7 @@ export default function RegisterPage({
                 const apiError =
                     data?.message ||
                     data?.error ||
-                    "Registration failed. Please check your details.";
+                    t("auth.errors.registrationFailed");
                 setErrorMessage(apiError);
                 return;
             }
@@ -116,7 +119,7 @@ export default function RegisterPage({
                 onRegisterSuccess?.();
             }
 
-            setSuccessMessage("Account created successfully! You can now log in.");
+            setSuccessMessage(t("auth.register.success"));
             setFormData({
                 firstName: "",
                 lastName: "",
@@ -126,7 +129,7 @@ export default function RegisterPage({
             });
         } catch (err) {
             console.error("Registration request error:", err);
-            setErrorMessage("Something went wrong. Please try again later.");
+            setErrorMessage(t("common.genericError"));
         } finally {
             setIsLoading(false);
         }
@@ -137,7 +140,7 @@ export default function RegisterPage({
             <section className="relative min-h-[300px] overflow-hidden bg-emerald-950 sm:min-h-[340px] lg:min-h-screen">
                 <img
                     src={terraceImage}
-                    alt="A welcoming place to stay surrounded by nature"
+                    alt={t("auth.heroImageAlt")}
                     className="absolute inset-0 h-full w-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-br from-emerald-950/80 via-emerald-950/35 to-slate-950/55" />
@@ -146,7 +149,7 @@ export default function RegisterPage({
                         type="button"
                         onClick={onNavigateBack}
                         className="flex w-fit items-center gap-3 text-white"
-                        aria-label="Back to LifeSwap home"
+                        aria-label={t("auth.backToLifeSwapHome")}
                     >
                         <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
                             <House className="size-6" />
@@ -157,26 +160,26 @@ export default function RegisterPage({
                     <div className="max-w-xl py-6 text-white sm:py-8 lg:pb-8">
                         <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-medium backdrop-blur">
                             <ShieldCheck className="size-4" />
-                            Join a community that feels like home
+                            {t("auth.register.badge")}
                         </span>
                         <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl xl:text-6xl">
-                            Your next journey
-                            <span className="block text-emerald-200">starts with a welcome.</span>
+                            {t("auth.register.titleLine1")}
+                            <span className="block text-emerald-200">{t("auth.register.titleLine2")}</span>
                         </h1>
                         <p className="mt-3 max-w-lg text-sm leading-6 text-white/80 sm:mt-4 sm:text-base sm:leading-7 xl:mt-6 xl:text-lg">
-                            Create your account, meet thoughtful hosts and discover a
-                            different way to experience the world.
+                            {t("auth.register.description")}
                         </p>
                     </div>
 
                     <p className="text-xs text-white/65 sm:text-sm">
-                        Make room for new places, people and experiences.
+                        {t("auth.register.tagline")}
                     </p>
                 </div>
             </section>
 
             <section className="flex min-h-[60vh] flex-col lg:min-h-screen">
-                <header className="flex items-center justify-between px-6 py-4 sm:px-10 sm:py-5 lg:justify-end lg:px-12">
+                <header className="flex items-center justify-between gap-3 px-6 py-4 sm:px-10 sm:py-5 lg:justify-end lg:px-12">
+                    <LanguageSwitcher />
                     <button
                         type="button"
                         onClick={onNavigateBack}
@@ -187,7 +190,7 @@ export default function RegisterPage({
                     </button>
                     <Button variant="ghost" size="sm" onClick={onNavigateBack} className="gap-2 text-slate-600 hover:text-emerald-800">
                         <ArrowLeft className="size-4" />
-                        Back to home
+                        {t("auth.backToHome")}
                     </Button>
                 </header>
 
@@ -195,13 +198,13 @@ export default function RegisterPage({
                     <div className="w-full max-w-lg">
                         <div className="mb-7">
                             <span className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">
-                                Become a member
+                                {t("auth.register.eyebrow")}
                             </span>
                             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-                                Create your account
+                                {t("auth.register.title")}
                             </h2>
                             <p className="mt-3 leading-6 text-slate-500">
-                                Join LifeSwap and start discovering places that feel like home.
+                                {t("auth.register.subtitle")}
                             </p>
                         </div>
 
@@ -224,7 +227,7 @@ export default function RegisterPage({
                                             className="h-11 w-full rounded-xl bg-emerald-800 font-semibold hover:bg-emerald-900"
                                             onClick={onNavigateToProfile}
                                         >
-                                            Set Up Your Profile
+                                            {t("auth.register.setUpProfile")}
                                             <ArrowRight className="ml-2 size-4" />
                                         </Button>
                                     )}
@@ -233,12 +236,12 @@ export default function RegisterPage({
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
-                                    <Label htmlFor="firstName" className="text-sm font-semibold text-slate-700">First name</Label>
+                                    <Label htmlFor="firstName" className="text-sm font-semibold text-slate-700">{t("auth.register.firstName")}</Label>
                                     <Input
                                         id="firstName"
                                         name="firstName"
                                         type="text"
-                                        placeholder="Jane"
+                                        placeholder={t("auth.register.firstNamePlaceholder")}
                                         value={formData.firstName}
                                         onChange={handleChange}
                                         disabled={isLoading}
@@ -248,12 +251,12 @@ export default function RegisterPage({
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="lastName" className="text-sm font-semibold text-slate-700">Last name</Label>
+                                    <Label htmlFor="lastName" className="text-sm font-semibold text-slate-700">{t("auth.register.lastName")}</Label>
                                     <Input
                                         id="lastName"
                                         name="lastName"
                                         type="text"
-                                        placeholder="Doe"
+                                        placeholder={t("auth.register.lastNamePlaceholder")}
                                         value={formData.lastName}
                                         onChange={handleChange}
                                         disabled={isLoading}
@@ -265,12 +268,12 @@ export default function RegisterPage({
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="email" className="text-sm font-semibold text-slate-700">Email address</Label>
+                                <Label htmlFor="email" className="text-sm font-semibold text-slate-700">{t("auth.emailLabel")}</Label>
                                 <Input
                                     id="email"
                                     name="email"
                                     type="email"
-                                    placeholder="you@example.com"
+                                    placeholder={t("auth.emailPlaceholder")}
                                     value={formData.email}
                                     onChange={handleChange}
                                     disabled={isLoading}
@@ -282,13 +285,13 @@ export default function RegisterPage({
 
                             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <div className="space-y-2">
-                                    <Label htmlFor="password" className="text-sm font-semibold text-slate-700">Password</Label>
+                                    <Label htmlFor="password" className="text-sm font-semibold text-slate-700">{t("auth.passwordLabel")}</Label>
                                     <div className="relative">
                                         <Input
                                             id="password"
                                             name="password"
                                             type={showPassword ? "text" : "password"}
-                                            placeholder="Create password"
+                                            placeholder={t("auth.register.passwordPlaceholder")}
                                             value={formData.password}
                                             onChange={handleChange}
                                             disabled={isLoading}
@@ -300,20 +303,20 @@ export default function RegisterPage({
                                             type="button"
                                             onClick={() => setShowPassword((value) => !value)}
                                             className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 transition hover:text-emerald-800"
-                                            aria-label={showPassword ? "Hide password" : "Show password"}
+                                            aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                                         >
                                             {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                         </button>
                                     </div>
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="confirmPassword" className="text-sm font-semibold text-slate-700">Confirm password</Label>
+                                    <Label htmlFor="confirmPassword" className="text-sm font-semibold text-slate-700">{t("auth.register.confirmPassword")}</Label>
                                     <div className="relative">
                                         <Input
                                             id="confirmPassword"
                                             name="confirmPassword"
                                             type={showConfirmPassword ? "text" : "password"}
-                                            placeholder="Repeat password"
+                                            placeholder={t("auth.register.confirmPasswordPlaceholder")}
                                             value={formData.confirmPassword}
                                             onChange={handleChange}
                                             disabled={isLoading}
@@ -325,7 +328,7 @@ export default function RegisterPage({
                                             type="button"
                                             onClick={() => setShowConfirmPassword((value) => !value)}
                                             className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 transition hover:text-emerald-800"
-                                            aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                                            aria-label={showConfirmPassword ? t("auth.register.hideConfirmPassword") : t("auth.register.showConfirmPassword")}
                                         >
                                             {showConfirmPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                         </button>
@@ -337,11 +340,11 @@ export default function RegisterPage({
                                 {isLoading ? (
                                     <>
                                         <Loader2 className="mr-2 size-4 animate-spin" />
-                                        Creating account...
+                                        {t("auth.register.submitting")}
                                     </>
                                 ) : (
                                     <>
-                                        Create Account
+                                        {t("auth.register.submit")}
                                         <ArrowRight className="ml-2 size-4" />
                                     </>
                                 )}
@@ -349,17 +352,17 @@ export default function RegisterPage({
                         </form>
 
                         <div className="mt-7 border-t border-slate-200 pt-6 text-center text-sm text-slate-500">
-                            Already have an account?{" "}
+                            {t("auth.register.haveAccount")}{" "}
                             <button
                                 type="button"
                                 onClick={onNavigateToLogin}
                                 className="font-semibold text-emerald-800 hover:underline"
                             >
-                                Sign in
+                                {t("auth.register.signIn")}
                             </button>
                         </div>
                         <p className="mt-6 text-center text-xs leading-5 text-slate-400">
-                            By creating an account, you agree to be part of a respectful home-exchange community.
+                            {t("auth.register.disclaimer")}
                         </p>
                     </div>
                 </div>

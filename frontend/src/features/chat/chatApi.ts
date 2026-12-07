@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { getAuthHeaders } from "@/lib/auth";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
@@ -52,7 +53,7 @@ export async function getConversation(swapRequestId: number, signal?: AbortSigna
         headers: getAuthHeaders(),
         signal,
     });
-    await checkResponse(response, "Could not load the conversation");
+    await checkResponse(response, i18n.t("chat.loadConversationFailed"));
     return (await response.json()) as Conversation;
 }
 
@@ -62,7 +63,7 @@ export async function getMessages(swapRequestId: number, afterId?: number, signa
         headers: getAuthHeaders(),
         signal,
     });
-    await checkResponse(response, "Could not load messages");
+    await checkResponse(response, i18n.t("chat.loadMessagesFailed"));
     const data: unknown = await response.json();
     return Array.isArray(data) ? (data as ChatMessage[]) : [];
 }
@@ -73,6 +74,6 @@ export async function sendMessage(swapRequestId: number, content: string): Promi
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ content }),
     });
-    await checkResponse(response, "Could not send the message");
+    await checkResponse(response, i18n.t("chat.sendFailed"));
     return (await response.json()) as ChatMessage;
 }

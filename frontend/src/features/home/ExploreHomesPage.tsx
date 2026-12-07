@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef } from "react";
+import { Trans, useTranslation } from "react-i18next";
+import { useHomeLabels } from "@/features/home/homeLabels";
 import {
     Compass,
     Loader2,
@@ -57,6 +59,8 @@ interface TinderSwipeCardProps {
 }
 
 function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSwipeCardProps) {
+    const { t } = useTranslation();
+    const { housingTypeLabel } = useHomeLabels();
     const [currentPhotoIdx, setCurrentPhotoIdx] = useState(0);
     const [photoList, setPhotoList] = useState<string[]>(() => {
         if (home.photos && home.photos.length > 0) {
@@ -219,7 +223,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                             style={{ opacity: likeOpacity }}
                             className="pointer-events-none absolute top-5 left-5 z-20 rounded-xl border-4 border-emerald-500 bg-emerald-500/15 px-3.5 py-1 text-xl font-black tracking-wider text-emerald-400 -rotate-12 backdrop-blur-[2px]"
                         >
-                            LIKE
+                            {t("explore.like")}
                         </div>
                     )}
 
@@ -229,7 +233,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                             style={{ opacity: nopeOpacity }}
                             className="pointer-events-none absolute top-5 right-5 z-20 rounded-xl border-4 border-rose-500 bg-rose-500/15 px-3.5 py-1 text-xl font-black tracking-wider text-rose-400 rotate-12 backdrop-blur-[2px]"
                         >
-                            NOPE
+                            {t("explore.nope")}
                         </div>
                     )}
 
@@ -239,7 +243,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                                 type="button"
                                 data-no-drag="true"
                                 onClick={handlePrevPhoto}
-                                aria-label="Previous photo"
+                                aria-label={t("explore.previousPhoto")}
                                 className="absolute left-3 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md hover:bg-white hover:scale-105 transition-all"
                             >
                                 <ChevronLeft className="size-4" />
@@ -249,7 +253,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                                 type="button"
                                 data-no-drag="true"
                                 onClick={handleNextPhoto}
-                                aria-label="Next photo"
+                                aria-label={t("explore.nextPhoto")}
                                 className="absolute right-3 top-1/2 -translate-y-1/2 z-10 flex size-9 items-center justify-center rounded-full bg-white/90 text-slate-800 shadow-md hover:bg-white hover:scale-105 transition-all"
                             >
                                 <ChevronRight className="size-4" />
@@ -265,7 +269,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                                             e.stopPropagation();
                                             setCurrentPhotoIdx(idx);
                                         }}
-                                        aria-label={`Photo ${idx + 1}`}
+                                        aria-label={t("explore.photoN", { n: idx + 1 })}
                                         className={`h-1.5 rounded-full transition-all ${
                                             idx === currentPhotoIdx
                                                 ? "w-4 bg-white"
@@ -278,7 +282,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                     )}
 
                     <span className="absolute top-3.5 left-3.5 rounded-full bg-background/90 backdrop-blur-sm px-3 py-1 text-xs font-semibold shadow-sm">
-                        {home.housingType}
+                        {housingTypeLabel(home.housingType)}
                     </span>
 
                     {photoList.length > 1 && (
@@ -314,7 +318,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                     <div className="flex items-center justify-between border-t pt-3 text-xs">
                         <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
                             <Users className="size-3.5" />
-                            {home.guestCapacity} {home.guestCapacity === 1 ? "guest" : "guests"}
+                            {t("homes.guests", { count: home.guestCapacity })}
                         </span>
 
                         <button
@@ -323,7 +327,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                             onClick={handleOpenDetails}
                             className="font-semibold text-primary hover:underline cursor-pointer"
                         >
-                            View Details &rarr;
+                            {t("explore.viewDetails")}
                         </button>
                     </div>
                 </CardContent>
@@ -333,6 +337,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
 }
 
 export default function ExploreHomesPage() {
+    const { t } = useTranslation();
     const counties = useCounties();
     const [homes, setHomes] = useState<HomeResponse[]>([]);
     const [currentIndex, setCurrentIndex] = useState<number>(0);
@@ -361,7 +366,7 @@ export default function ExploreHomesPage() {
             });
 
             if (!response.ok) {
-                throw new Error(`Failed to load homes (${response.status}).`);
+                throw new Error(t("explore.loadFailedWithStatus", { status: response.status }));
             }
 
             const data: HomeResponse[] = await response.json();
@@ -373,7 +378,7 @@ export default function ExploreHomesPage() {
             setCurrentIndex(0);
             setPassedIds([]);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "An unknown error occurred.");
+            setError(err instanceof Error ? err.message : t("explore.unknownError"));
         } finally {
             setLoading(false);
         }
@@ -388,7 +393,7 @@ export default function ExploreHomesPage() {
             })
             .catch((err: unknown) => {
                 if (!controller.signal.aborted) {
-                    setError(err instanceof Error ? err.message : "Could not load your liked homes.");
+                    setError(err instanceof Error ? err.message : t("explore.likesLoadFailed"));
                 }
             })
             .finally(() => {
@@ -429,7 +434,7 @@ export default function ExploreHomesPage() {
             setLikedIds((prev) => prev.includes(home.id) ? prev : [...prev, home.id]);
             setCurrentIndex((prev) => prev + 1);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not save this like.");
+            setError(err instanceof Error ? err.message : t("explore.likeSaveFailed"));
             setSwipeResetToken((prev) => prev + 1);
         } finally {
             savingLikeRef.current = false;
@@ -459,7 +464,7 @@ export default function ExploreHomesPage() {
         return (
             <main className="flex items-center justify-center min-h-[50vh] gap-3">
                 <Loader2 className="size-6 animate-spin text-primary" />
-                <p className="text-sm text-muted-foreground">Loading homes...</p>
+                <p className="text-sm text-muted-foreground">{t("explore.loading")}</p>
             </main>
         );
     }
@@ -473,12 +478,12 @@ export default function ExploreHomesPage() {
                 >
                     <AlertCircle className="size-5 shrink-0" />
                     <div>
-                        <h2 className="font-semibold">Error loading homes</h2>
+                        <h2 className="font-semibold">{t("explore.errorTitle")}</h2>
                         <p className="text-sm mt-0.5">{error}</p>
                     </div>
                 </div>
                 <Button className="mt-4" variant="outline" onClick={() => fetchHomes(selectedCounty)}>
-                    Try Again
+                    {t("explore.tryAgain")}
                 </Button>
             </main>
         );
@@ -498,20 +503,20 @@ export default function ExploreHomesPage() {
                 <div>
                     <h1 className="text-3xl font-bold tracking-tight flex items-center gap-2.5">
                         <Compass className="size-8 text-primary" />
-                        Explore Homes
+                        {t("nav.explore")}
                     </h1>
                     <p className="text-muted-foreground text-sm mt-1">
-                        Swipe right if you like a home or left to pass — inspect photos and details anytime.
+                        {t("explore.subtitle")}
                     </p>
                 </div>
 
                 {homes.length > 0 && (
                     <div className="flex items-center gap-3 text-xs font-medium">
                         <span className="rounded-full bg-rose-500/10 text-rose-600 px-3 py-1">
-                            Passed: {passedIds.length}
+                            {t("explore.passedCount", { count: passedIds.length })}
                         </span>
                         <span className="rounded-full bg-emerald-500/10 text-emerald-600 px-3 py-1">
-                            Saved likes: {likedIds.length}
+                            {t("explore.likedCount", { count: likedIds.length })}
                         </span>
                     </div>
                 )}
@@ -522,14 +527,14 @@ export default function ExploreHomesPage() {
                     <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full sm:w-auto">
                         <span className="text-sm font-medium flex items-center gap-2">
                             <Search className="size-4 text-muted-foreground" />
-                            Filter by County:
+                            {t("explore.filterByCounty")}
                         </span>
                         <NativeSelect
                             value={selectedCounty}
                             onChange={(e) => handleCountyChange(e.target.value)}
                             className="w-full sm:w-64"
                         >
-                            <NativeSelectOption value="">All Counties (Default)</NativeSelectOption>
+                            <NativeSelectOption value="">{t("explore.allCounties")}</NativeSelectOption>
                             {counties.map((c) => (
                                 <NativeSelectOption key={c.id} value={c.id}>
                                     {c.name} ({c.id})
@@ -545,7 +550,7 @@ export default function ExploreHomesPage() {
                             onClick={handleClearFilters}
                             className="self-start sm:self-auto"
                         >
-                            Clear Filters
+                            {t("explore.clearFilters")}
                         </Button>
                     )}
                 </CardContent>
@@ -558,16 +563,16 @@ export default function ExploreHomesPage() {
                             <Compass className="size-8 opacity-50" />
                         </div>
                         <div className="space-y-1">
-                            <h3 className="font-semibold text-lg">No homes found</h3>
+                            <h3 className="font-semibold text-lg">{t("explore.noHomesTitle")}</h3>
                             <p className="text-sm text-muted-foreground max-w-sm mx-auto">
                                 {selectedCounty
-                                    ? `No published homes are currently available in ${getCountyName(selectedCounty)}. Try clearing your filter to view all homes.`
-                                    : "There are no published homes on the platform at the moment."}
+                                    ? t("explore.noHomesInCounty", { county: getCountyName(selectedCounty) })
+                                    : t("explore.noHomes")}
                             </p>
                         </div>
                         {selectedCounty && (
                             <Button size="sm" onClick={handleClearFilters}>
-                                Clear Filters
+                                {t("explore.clearFilters")}
                             </Button>
                         )}
                     </CardContent>
@@ -579,22 +584,28 @@ export default function ExploreHomesPage() {
                             <Sparkles className="size-8" />
                         </div>
                         <div className="space-y-1.5">
-                            <h3 className="text-xl font-bold">You&apos;ve seen all homes in this list!</h3>
+                            <h3 className="text-xl font-bold">{t("explore.allSeenTitle")}</h3>
                             <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                                You have saved <span className="font-semibold text-emerald-600">{likedIds.length}</span>{" "}
-                                {likedIds.length === 1 ? "home" : "homes"} and passed on{" "}
-                                <span className="font-semibold text-rose-600">{passedIds.length}</span>.
+                                <Trans
+                                    i18nKey="explore.allSeenSummary"
+                                    count={likedIds.length}
+                                    values={{ passed: passedIds.length }}
+                                    components={{
+                                        liked: <span className="font-semibold text-emerald-600" />,
+                                        passed: <span className="font-semibold text-rose-600" />,
+                                    }}
+                                />
                             </p>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                             <Button onClick={handleRestartDeck} className="gap-2 rounded-xl">
                                 <RotateCcw className="size-4" />
-                                Swipe Again
+                                {t("explore.swipeAgain")}
                             </Button>
                             {selectedCounty && (
                                 <Button variant="outline" onClick={handleClearFilters} className="rounded-xl">
-                                    View All Counties
+                                    {t("explore.viewAllCounties")}
                                 </Button>
                             )}
                         </div>
@@ -603,7 +614,7 @@ export default function ExploreHomesPage() {
             ) : (
                 <div className="flex flex-col items-center space-y-6 py-2">
                     <div className="text-xs font-medium text-muted-foreground">
-                        Home {currentIndex + 1} of {homes.length}
+                        {t("explore.position", { current: currentIndex + 1, total: homes.length })}
                     </div>
 
                     {}
@@ -646,8 +657,8 @@ export default function ExploreHomesPage() {
                             type="button"
                             onClick={() => { void handleSwipe("left", activeHome); }}
                             disabled={likesLoading || savingLike}
-                            aria-label="Pass home"
-                            title="Pass (Swipe Left)"
+                            aria-label={t("explore.passLabel")}
+                            title={t("explore.passTitle")}
                             className="flex size-14 items-center justify-center rounded-full border-2 border-rose-500/40 bg-background text-rose-500 shadow-lg hover:bg-rose-500 hover:text-white hover:scale-105 active:scale-95 transition-all cursor-pointer"
                         >
                             <X className="size-7" />
@@ -657,8 +668,8 @@ export default function ExploreHomesPage() {
                             type="button"
                             onClick={() => { void handleSwipe("right", activeHome); }}
                             disabled={likesLoading || savingLike}
-                            aria-label="Like home"
-                            title="Like (Swipe Right)"
+                            aria-label={t("explore.likeLabel")}
+                            title={t("explore.likeTitle")}
                             className="flex size-14 items-center justify-center rounded-full border-2 border-emerald-500/40 bg-background text-emerald-500 shadow-lg hover:bg-emerald-500 hover:text-white hover:scale-105 active:scale-95 transition-all cursor-pointer"
                         >
                             <Heart className="size-7" />

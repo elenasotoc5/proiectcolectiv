@@ -1,0 +1,40 @@
+import type en from "../en/explore";
+import type { Messages } from "../types";
+
+const explore: Messages<typeof en> = {
+    like: "DA",
+    nope: "NU",
+    previousPhoto: "Fotografia anterioară",
+    nextPhoto: "Fotografia următoare",
+    photoN: "Fotografia {{n}}",
+    viewDetails: "Vezi detalii →",
+    loadFailedWithStatus: "Nu am putut încărca locuințele ({{status}}).",
+    unknownError: "A apărut o eroare necunoscută.",
+    likesLoadFailed: "Nu am putut încărca locuințele tale apreciate.",
+    likeSaveFailed: "Nu am putut salva aprecierea.",
+    loading: "Se încarcă locuințele...",
+    errorTitle: "Eroare la încărcarea locuințelor",
+    tryAgain: "Încearcă din nou",
+    subtitle: "Glisează la dreapta dacă îți place o locuință sau la stânga pentru a trece mai departe — poți vedea oricând fotografiile și detaliile.",
+    passedCount: "Sărite: {{count}}",
+    likedCount: "Apreciate: {{count}}",
+    filterByCounty: "Filtrează după județ:",
+    allCounties: "Toate județele (implicit)",
+    clearFilters: "Șterge filtrele",
+    noHomesTitle: "Nu am găsit locuințe",
+    noHomesInCounty: "Momentan nu există locuințe publicate în {{county}}. Încearcă să ștergi filtrul pentru a vedea toate locuințele.",
+    noHomes: "Momentan nu există locuințe publicate pe platformă.",
+    allSeenTitle: "Ai văzut toate locuințele din această listă!",
+    allSeenSummary_one: "Ai salvat <liked>{{count}}</liked> locuință și ai sărit peste <passed>{{passed}}</passed>.",
+    allSeenSummary_few: "Ai salvat <liked>{{count}}</liked> locuințe și ai sărit peste <passed>{{passed}}</passed>.",
+    allSeenSummary_other: "Ai salvat <liked>{{count}}</liked> de locuințe și ai sărit peste <passed>{{passed}}</passed>.",
+    swipeAgain: "Glisează din nou",
+    viewAllCounties: "Vezi toate județele",
+    position: "Locuința {{current}} din {{total}}",
+    passLabel: "Treci peste locuință",
+    passTitle: "Treci peste (glisează la stânga)",
+    likeLabel: "Apreciază locuința",
+    likeTitle: "Apreciază (glisează la dreapta)",
+};
+
+export default explore;

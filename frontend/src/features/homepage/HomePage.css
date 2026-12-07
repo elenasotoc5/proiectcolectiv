@@ -92,7 +92,7 @@
     gap: 10px;
 }
 
-.landing-auth-actions button,
+.landing-auth-actions > button,
 .landing-about-copy button {
     border-radius: 999px;
     font-weight: 700;
@@ -472,7 +472,7 @@
         gap: 6px;
     }
 
-    .landing-auth-actions button {
+    .landing-auth-actions > button {
         min-height: 34px;
         padding: 0 11px;
         font-size: 12px;

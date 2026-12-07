@@ -1,3 +1,4 @@
+import i18n from "i18next";
 import { getAuthHeaders } from "@/lib/auth";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
@@ -59,7 +60,7 @@ async function checkResponse(response: Response): Promise<void> {
     const body: unknown = await response.json().catch(() => null);
     const message = isRecord(body) && typeof body.message === "string"
         ? body.message
-        : "Could not load compatible homes";
+        : i18n.t("matches.loadFailed");
     throw new MatchesApiError(`${message} (${response.status})`, response.status);
 }
 
@@ -72,7 +73,7 @@ export async function getMatches(signal?: AbortSignal): Promise<HomeMatch[]> {
 
     const data: unknown = await response.json();
     if (!Array.isArray(data) || !data.every(isHomeMatch)) {
-        throw new Error("Invalid matches response");
+        throw new Error(i18n.t("matches.invalidResponse"));
     }
 
     return data;

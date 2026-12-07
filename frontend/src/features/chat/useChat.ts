@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import i18n from "i18next";
 import { getStoredAccessToken } from "@/lib/auth";
 import {
     CHAT_SOCKET_URL,
@@ -67,7 +68,7 @@ export function useChat(swapRequestId: number) {
                 client.activate();
             } catch (err) {
                 if (controller.signal.aborted) return;
-                setLoadError(err instanceof Error ? err.message : "Could not load the conversation");
+                setLoadError(err instanceof Error ? err.message : i18n.t("chat.loadConversationFailed"));
                 setLoading(false);
             }
         })();

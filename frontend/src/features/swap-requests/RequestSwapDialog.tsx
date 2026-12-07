@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { addDays, format, startOfDay } from "date-fns";
+import { useTranslation } from "react-i18next";
 import { AlertCircle, ArrowLeftRight, CheckCircle2, Home as HomeIcon, Loader2, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,7 @@ import {
     DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useDateLocale } from "@/i18n/useDateLocale";
 import {
     SWAP_DAYS,
     coversSwap,
@@ -33,10 +35,11 @@ interface RequestSwapDialogProps {
 }
 
 function HomeSummary({ label, home }: { label: string; home?: SwapHome }) {
+    const { t } = useTranslation();
     return (
         <div className="flex-1 min-w-0 rounded-xl border bg-card p-3 text-sm">
             <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</span>
-            <p className="font-semibold truncate">{home?.title ?? "Choose a home"}</p>
+            <p className="font-semibold truncate">{home?.title ?? t("swaps.dialog.chooseHome")}</p>
             {home && (
                 <p className="flex items-center gap-1 text-xs text-muted-foreground">
                     <MapPin className="size-3" />
@@ -49,6 +52,8 @@ function HomeSummary({ label, home }: { label: string; home?: SwapHome }) {
 }
 
 export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSent }: RequestSwapDialogProps) {
+    const { t } = useTranslation();
+    const dateLocale = useDateLocale();
     const [myHomes, setMyHomes] = useState<SwapHome[]>([]);
     const [myHomeId, setMyHomeId] = useState<number | null>(null);
     const [targetAvailability, setTargetAvailability] = useState<AvailabilityPeriod[]>([]);
@@ -76,14 +81,14 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                 setTargetAvailability(availability);
             })
             .catch((err) => {
-                if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Could not load data");
+                if (!controller.signal.aborted) setError(err instanceof Error ? err.message : t("swaps.dialog.loadDataFailed"));
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoading(false);
             });
 
         return () => controller.abort();
-    }, [open, targetHome.id]);
+    }, [open, targetHome.id, t]);
 
     useEffect(() => {
         setStartDate(undefined);
@@ -95,10 +100,10 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
         getHomeAvailability(myHomeId, controller.signal)
             .then(setMyAvailability)
             .catch((err) => {
-                if (!controller.signal.aborted) setError(err instanceof Error ? err.message : "Could not load availability");
+                if (!controller.signal.aborted) setError(err instanceof Error ? err.message : t("swaps.api.loadAvailabilityFailed"));
             });
         return () => controller.abort();
-    }, [myHomeId]);
+    }, [myHomeId, t]);
 
     const today = useMemo(() => startOfDay(new Date()), []);
     const myHome = myHomes.find((h) => h.id === myHomeId);
@@ -128,7 +133,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
             setSent(true);
             onSent?.(created);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not send swap request");
+            setError(err instanceof Error ? err.message : t("swaps.api.sendFailed"));
         } finally {
             setSubmitting(false);
         }
@@ -138,40 +143,40 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent className="sm:max-w-xl">
                 <DialogHeader>
-                    <DialogTitle>Request a swap</DialogTitle>
+                    <DialogTitle>{t("swaps.dialog.title")}</DialogTitle>
                     <DialogDescription>
-                        Propose a {SWAP_DAYS}-day home exchange with {targetHome.title}.
+                        {t("swaps.dialog.description", { days: SWAP_DAYS, title: targetHome.title })}
                     </DialogDescription>
                 </DialogHeader>
 
                 {sent ? (
                     <div className="flex flex-col items-center gap-3 py-6 text-center">
                         <CheckCircle2 className="size-10 text-primary" />
-                        <p className="font-semibold">Swap request sent</p>
+                        <p className="font-semibold">{t("swaps.dialog.sentTitle")}</p>
                         <p className="text-sm text-muted-foreground">
                             {myHome?.title} ⇄ {targetHome.title}
-                            {startDate && endDate && `, ${format(startDate, "MMM d")} – ${format(endDate, "MMM d, yyyy")}`}.
-                            The owner can now accept or reject it.
+                            {startDate && endDate && `, ${format(startDate, t("common.dateFormats.monthDay"), { locale: dateLocale })} – ${format(endDate, "PP", { locale: dateLocale })}`}.{" "}
+                            {t("swaps.dialog.sentDescription")}
                         </p>
                         <Button className="mt-2 rounded-full" onClick={() => onOpenChange(false)}>
-                            Done
+                            {t("swaps.dialog.done")}
                         </Button>
                     </div>
                 ) : loading ? (
                     <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
                         <Loader2 className="size-4 animate-spin" />
-                        Loading your homes and availability...
+                        {t("swaps.dialog.loading")}
                     </div>
                 ) : myHomes.length === 0 ? (
                     <div className="flex items-center gap-3 rounded-xl border p-4 text-sm text-muted-foreground">
                         <HomeIcon className="size-5 shrink-0" />
-                        You need to add a home of your own before you can request a swap.
+                        {t("swaps.dialog.needHome")}
                     </div>
                 ) : (
                     <div className="space-y-4">
                         {myHomes.length > 1 && (
                             <div className="space-y-2">
-                                <p className="text-sm font-medium">Which home do you offer?</p>
+                                <p className="text-sm font-medium">{t("swaps.dialog.whichHome")}</p>
                                 <div className="grid gap-2 sm:grid-cols-2">
                                     {myHomes.map((h) => (
                                         <button
@@ -193,13 +198,14 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
 
                         {myHome && (
                             <div className="space-y-2">
-                                <p className="text-sm font-medium">Choose the first day</p>
+                                <p className="text-sm font-medium">{t("swaps.dialog.chooseFirstDay")}</p>
                                 {firstValidStart ? (
                                     <div className="flex justify-center rounded-xl border">
                                         <Calendar
                                             key={firstValidStart.getTime()}
                                             defaultMonth={firstValidStart}
                                             mode="single"
+                                            locale={dateLocale}
                                             selected={startDate}
                                             onSelect={setStartDate}
                                             disabled={(date) => !isValidStart(date)}
@@ -209,22 +215,21 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                                     </div>
                                 ) : (
                                     <p className="rounded-xl border p-4 text-sm text-muted-foreground">
-                                        There is no {SWAP_DAYS}-day period when both homes are available. Add
-                                        availability to your home or try another listing.
+                                        {t("swaps.dialog.noPeriod", { days: SWAP_DAYS })}
                                     </p>
                                 )}
                             </div>
                         )}
 
                         <div className="flex items-stretch gap-2">
-                            <HomeSummary label="You offer" home={myHome} />
+                            <HomeSummary label={t("swaps.dialog.youOffer")} home={myHome} />
                             <ArrowLeftRight className="size-4 self-center shrink-0 text-muted-foreground" />
-                            <HomeSummary label="You stay at" home={targetHome} />
+                            <HomeSummary label={t("swaps.dialog.youStayAt")} home={targetHome} />
                         </div>
                         <p className="text-sm text-center">
                             {startDate && endDate
-                                ? `${format(startDate, "EEE, MMM d")} – ${format(endDate, "EEE, MMM d, yyyy")}`
-                                : "No period selected"}
+                                ? `${format(startDate, t("common.dateFormats.weekdayMonthDay"), { locale: dateLocale })} – ${format(endDate, t("common.dateFormats.weekdayMonthDayYear"), { locale: dateLocale })}`
+                                : t("swaps.dialog.noPeriodSelected")}
                         </p>
                     </div>
                 )}
@@ -242,11 +247,11 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                 {!sent && !loading && myHomes.length > 0 && (
                     <DialogFooter>
                         <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>
-                            Cancel
+                            {t("common.cancel")}
                         </Button>
                         <Button onClick={handleSubmit} disabled={!canSubmit}>
                             {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
-                            Send request
+                            {t("swaps.dialog.send")}
                         </Button>
                     </DialogFooter>
                 )}

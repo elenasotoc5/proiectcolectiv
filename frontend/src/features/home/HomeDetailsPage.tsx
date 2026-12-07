@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
     ArrowLeft,
     MapPin,
@@ -25,6 +26,8 @@ import { useCounties, getCountyName } from "@/features/counties/counties";
 import RequestSwapDialog from "@/features/swap-requests/RequestSwapDialog";
 import { getSentSwapRequests, type SwapRequest } from "@/features/swap-requests/swapRequestsApi";
 import { format, parseISO } from "date-fns";
+import { useHomeLabels } from "@/features/home/homeLabels";
+import { useDateLocale } from "@/i18n/useDateLocale";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -54,10 +57,14 @@ export default function HomeDetailsPage({
                                             homeId,
                                             isOwner,
                                             onBack,
-                                            backLabel = "Back to Explore",
+                                            backLabel,
                                             onEdit,
                                             onDelete,
                                         }: HomeDetailsPageProps) {
+    const { t } = useTranslation();
+    const { housingTypeLabel, amenityLabel } = useHomeLabels();
+    const dateLocale = useDateLocale();
+    const resolvedBackLabel = backLabel ?? t("homeDetails.backToExplore");
     useCounties();
     const [home, setHome] = useState<Home | null>(null);
     const [loading, setLoading] = useState(true);
@@ -92,18 +99,18 @@ export default function HomeDetailsPage({
                 });
 
                 if (response.status === 404) {
-                    throw new Error("Home not found.");
+                    throw new Error(t("homeDetails.notFound"));
                 }
 
                 if (!response.ok) {
-                    throw new Error(`Failed to load home (${response.status}).`);
+                    throw new Error(t("homeDetails.loadFailedWithStatus", { status: response.status }));
                 }
 
                 const data: Home = await response.json();
                 setHome(data);
             } catch (err) {
                 if (controller.signal.aborted) return;
-                setError(err instanceof Error ? err.message : "Could not load home.");
+                setError(err instanceof Error ? err.message : t("homeDetails.loadFailed"));
             } finally {
                 if (!controller.signal.aborted) {
                     setLoading(false);
@@ -114,13 +121,13 @@ export default function HomeDetailsPage({
         void loadHome();
 
         return () => controller.abort();
-    }, [homeId]);
+    }, [homeId, t]);
 
     if (loading) {
         return (
             <main className="flex items-center justify-center min-h-[50vh] gap-3 p-8">
                 <Loader2 className="size-6 animate-spin text-primary" />
-                <span className="text-sm text-muted-foreground">Loading home details...</span>
+                <span className="text-sm text-muted-foreground">{t("homeDetails.loading")}</span>
             </main>
         );
     }
@@ -130,7 +137,7 @@ export default function HomeDetailsPage({
             <main className="mx-auto max-w-5xl p-8">
                 <Button variant="outline" onClick={onBack} className="rounded-full">
                     <ArrowLeft className="mr-2 size-4" />
-                    {backLabel}
+                    {resolvedBackLabel}
                 </Button>
 
                 <div
@@ -138,7 +145,7 @@ export default function HomeDetailsPage({
                     className="mt-6 flex items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/10 p-5 text-destructive"
                 >
                     <AlertCircle className="size-5" />
-                    {error || "Home not found."}
+                    {error || t("homeDetails.notFound")}
                 </div>
             </main>
         );
@@ -149,7 +156,7 @@ export default function HomeDetailsPage({
             <div className="flex items-center justify-between">
                 <Button variant="outline" onClick={onBack} className="rounded-full shadow-xs">
                     <ArrowLeft className="mr-2 size-4" />
-                    {backLabel}
+                    {resolvedBackLabel}
                 </Button>
 
                 {isOwner && (
@@ -157,13 +164,13 @@ export default function HomeDetailsPage({
                         {onEdit && (
                             <Button variant="outline" onClick={onEdit} className="rounded-full">
                                 <Pencil className="mr-2 size-4" />
-                                Edit Home
+                                {t("homeDetails.editHome")}
                             </Button>
                         )}
                         {onDelete && (
                             <Button variant="destructive" onClick={onDelete} className="rounded-full">
                                 <Trash2 className="mr-2 size-4" />
-                                Delete
+                                {t("homeDetails.delete")}
                             </Button>
                         )}
                     </div>
@@ -173,10 +180,10 @@ export default function HomeDetailsPage({
             <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs font-semibold">
-                        {home.housingType}
+                        {housingTypeLabel(home.housingType)}
                     </Badge>
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
-                        <ShieldCheck className="size-3.5 text-primary" /> Verified Listing
+                        <ShieldCheck className="size-3.5 text-primary" /> {t("homeDetails.verifiedListing")}
                     </span>
                 </div>
 
@@ -193,7 +200,7 @@ export default function HomeDetailsPage({
                     <span>&bull;</span>
                     <span className="flex items-center gap-1.5">
                         <Users className="size-4" />
-                        Up to {home.guestCapacity} {home.guestCapacity === 1 ? "guest" : "guests"}
+                        {t("homes.upToGuests", { count: home.guestCapacity })}
                     </span>
                 </div>
             </div>
@@ -212,9 +219,9 @@ export default function HomeDetailsPage({
                                 <HomeIcon className="size-5" />
                             </div>
                             <div>
-                                <h3 className="font-semibold text-sm">{home.housingType}</h3>
+                                <h3 className="font-semibold text-sm">{housingTypeLabel(home.housingType)}</h3>
                                 <p className="text-xs text-muted-foreground mt-0.5">
-                                    Entire space tailored for a comfortable stay.
+                                    {t("homeDetails.entireSpace")}
                                 </p>
                             </div>
                         </div>
@@ -225,24 +232,24 @@ export default function HomeDetailsPage({
                             </div>
                             <div>
                                 <h3 className="font-semibold text-sm">
-                                    Capacity for {home.guestCapacity} guests
+                                    {t("homeDetails.capacityFor", { count: home.guestCapacity })}
                                 </h3>
                                 <p className="text-xs text-muted-foreground mt-0.5">
-                                    Spacious layout ideal for solo travelers or groups.
+                                    {t("homeDetails.spacious")}
                                 </p>
                             </div>
                         </div>
                     </div>
 
                     <div className="space-y-3 pb-6 border-b">
-                        <h2 className="text-xl font-bold tracking-tight">About this place</h2>
+                        <h2 className="text-xl font-bold tracking-tight">{t("homeDetails.about")}</h2>
                         <p className="whitespace-pre-line leading-relaxed text-muted-foreground text-sm sm:text-base">
                             {home.description}
                         </p>
                     </div>
 
                     <div className="space-y-4">
-                        <h2 className="text-xl font-bold tracking-tight">What this place offers</h2>
+                        <h2 className="text-xl font-bold tracking-tight">{t("homeDetails.offers")}</h2>
                         {home.amenities?.length ? (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 {home.amenities.map((amenity) => (
@@ -251,13 +258,13 @@ export default function HomeDetailsPage({
                                         className="flex items-center gap-3 rounded-xl border bg-card p-3.5 text-sm font-medium shadow-2xs"
                                     >
                                         <CheckCircle2 className="size-4 text-primary shrink-0" />
-                                        <span>{amenity}</span>
+                                        <span>{amenityLabel(amenity)}</span>
                                     </div>
                                 ))}
                             </div>
                         ) : (
                             <p className="text-sm text-muted-foreground">
-                                No specific amenities listed for this home.
+                                {t("homeDetails.noAmenities")}
                             </p>
                         )}
                     </div>
@@ -266,23 +273,23 @@ export default function HomeDetailsPage({
                 <div>
                     <Card className="sticky top-6 rounded-2xl border shadow-lg">
                         <CardHeader className="pb-4 border-b">
-                            <CardTitle className="text-lg font-bold">Property Summary</CardTitle>
+                            <CardTitle className="text-lg font-bold">{t("homeDetails.summary")}</CardTitle>
                         </CardHeader>
 
                         <CardContent className="p-6 space-y-5">
                             <div className="space-y-3 text-sm">
                                 <div className="flex items-center justify-between py-1.5 border-b border-dashed">
-                                    <span className="text-muted-foreground">Property Type</span>
-                                    <span className="font-semibold">{home.housingType}</span>
+                                    <span className="text-muted-foreground">{t("homeDetails.propertyType")}</span>
+                                    <span className="font-semibold">{housingTypeLabel(home.housingType)}</span>
                                 </div>
 
                                 <div className="flex items-center justify-between py-1.5 border-b border-dashed">
-                                    <span className="text-muted-foreground">Max Guests</span>
-                                    <span className="font-semibold">{home.guestCapacity} guests</span>
+                                    <span className="text-muted-foreground">{t("homeDetails.maxGuests")}</span>
+                                    <span className="font-semibold">{t("homes.guests", { count: home.guestCapacity })}</span>
                                 </div>
 
                                 <div className="flex items-center justify-between py-1.5 border-b border-dashed">
-                                    <span className="text-muted-foreground">Location</span>
+                                    <span className="text-muted-foreground">{t("homes.location")}</span>
                                     <span className="font-semibold text-right">
                                         {home.city}
                                         {home.county ? `, ${home.county}` : ""}
@@ -292,7 +299,7 @@ export default function HomeDetailsPage({
                                 {isOwner && home.address && (
                                     <div className="pt-1">
                                         <span className="text-xs text-muted-foreground block">
-                                            Full Address (Owner only)
+                                            {t("homeDetails.fullAddress")}
                                         </span>
                                         <span className="font-medium text-sm">{home.address}</span>
                                     </div>
@@ -309,12 +316,12 @@ export default function HomeDetailsPage({
                                         {pendingRequests.length > 0 ? (
                                             <>
                                                 <Clock className="mr-2 size-4" />
-                                                Request Pending
+                                                {t("homeDetails.requestPending")}
                                             </>
                                         ) : (
                                             <>
                                                 <ArrowLeftRight className="mr-2 size-4" />
-                                                Request Swap
+                                                {t("homeDetails.requestSwap")}
                                             </>
                                         )}
                                     </Button>
@@ -322,25 +329,22 @@ export default function HomeDetailsPage({
                                         <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm space-y-1">
                                             <p className="flex items-center gap-1.5 font-semibold text-primary">
                                                 <Clock className="size-4" />
-                                                {pendingRequests.length === 1
-                                                    ? "Swap request pending"
-                                                    : `${pendingRequests.length} swap requests pending`}
+                                                {t("homeDetails.pendingCount", { count: pendingRequests.length })}
                                             </p>
                                             {pendingRequests.map((r) => (
                                                 <p key={r.id} className="text-xs text-muted-foreground">
-                                                    {format(parseISO(r.startDate), "MMM d")} –{" "}
-                                                    {format(parseISO(r.endDate), "MMM d, yyyy")}
-                                                    {r.requesterHome ? ` · offering ${r.requesterHome.title}` : ""}
+                                                    {format(parseISO(r.startDate), t("common.dateFormats.monthDay"), { locale: dateLocale })} –{" "}
+                                                    {format(parseISO(r.endDate), "PP", { locale: dateLocale })}
+                                                    {r.requesterHome ? t("homeDetails.offering", { title: r.requesterHome.title }) : ""}
                                                 </p>
                                             ))}
                                             <p className="text-[11px] text-muted-foreground">
-                                                Waiting for the owner to accept or reject. You can send
-                                                a new request for this home once this one is answered.
+                                                {t("homeDetails.waiting")}
                                             </p>
                                         </div>
                                     ) : (
                                         <p className="text-[11px] text-center text-muted-foreground">
-                                            Propose a 7-day exchange with your home
+                                            {t("homeDetails.propose")}
                                         </p>
                                     )}
                                     <RequestSwapDialog

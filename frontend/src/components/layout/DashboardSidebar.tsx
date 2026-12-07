@@ -15,7 +15,9 @@ import {
     ArrowLeftRight,
     CircleHelp,
 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 
 export type DashboardView =
     | "dashboard"
@@ -34,14 +36,14 @@ interface DashboardSidebarProps {
 }
 
 const menuItems = [
-    { label: "Dashboard", view: "dashboard", icon: LayoutDashboard },
-    { label: "Explore Homes", view: "explore", icon: Compass },
-    { label: "Liked Homes", view: "liked-homes", icon: Heart },
-    { label: "My Matches", view: "matches", icon: HeartHandshake },
-    { label: "My Swap Requests", view: "swap-requests", icon: ArrowLeftRight },
-    { label: "My Home", view: "my-home", icon: House },
-    { label: "My Profile", view: "profile", icon: UserRound },
-    { label: "Help & FAQ", view: "help", icon: CircleHelp },
+    { labelKey: "nav.dashboard", view: "dashboard", icon: LayoutDashboard },
+    { labelKey: "nav.explore", view: "explore", icon: Compass },
+    { labelKey: "nav.likedHomes", view: "liked-homes", icon: Heart },
+    { labelKey: "nav.matches", view: "matches", icon: HeartHandshake },
+    { labelKey: "nav.swapRequests", view: "swap-requests", icon: ArrowLeftRight },
+    { labelKey: "nav.myHome", view: "my-home", icon: House },
+    { labelKey: "nav.profile", view: "profile", icon: UserRound },
+    { labelKey: "nav.help", view: "help", icon: CircleHelp },
 ] as const;
 
 export default function DashboardSidebar({
@@ -49,6 +51,7 @@ export default function DashboardSidebar({
                                              onNavigate,
                                              onLogout,
                                          }: DashboardSidebarProps) {
+    const { t } = useTranslation();
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -70,7 +73,7 @@ export default function DashboardSidebar({
                     <div className="flex items-center gap-2.5">
                         <img
                             src="/life-swap.png"
-                            alt="LifeSwap logo"
+                            alt={t("common.logoAlt")}
                             className="size-8 shrink-0 rounded-full object-cover"
                         />
                         <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
@@ -82,10 +85,10 @@ export default function DashboardSidebar({
                     size="icon"
                     onClick={() => setIsCollapsed(!isCollapsed)}
                     aria-label={
-                        collapsed ? "Expand sidebar" : "Collapse sidebar"
+                        collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")
                     }
                     title={
-                        collapsed ? "Expand sidebar" : "Collapse sidebar"
+                        collapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")
                     }
                     className="shrink-0"
                 >
@@ -98,7 +101,7 @@ export default function DashboardSidebar({
             </div>
 
             <nav
-                aria-label="Dashboard navigation"
+                aria-label={t("nav.dashboardNavigation")}
                 className={`flex-1 space-y-1 overflow-y-auto ${
                     collapsed ? "p-2" : "p-4"
                 }`}
@@ -106,6 +109,7 @@ export default function DashboardSidebar({
                 {menuItems.map((item) => {
                     const Icon = item.icon;
                     const isActive = currentView === item.view;
+                    const label = t(item.labelKey);
 
                     return (
                         <Button
@@ -115,8 +119,8 @@ export default function DashboardSidebar({
                             aria-current={
                                 isActive ? "page" : undefined
                             }
-                            aria-label={item.label}
-                            title={collapsed ? item.label : undefined}
+                            aria-label={label}
+                            title={collapsed ? label : undefined}
                             className={`w-full gap-3 ${
                                 collapsed
                                     ? "justify-center px-0"
@@ -128,18 +132,19 @@ export default function DashboardSidebar({
                             }`}
                         >
                             <Icon className="size-4 shrink-0" />
-                            {!collapsed && item.label}
+                            {!collapsed && label}
                         </Button>
                     );
                 })}
             </nav>
 
-            <div className={`border-t ${collapsed ? "p-2" : "p-4"}`}>
+            <div className={`space-y-2 border-t ${collapsed ? "p-2" : "p-4"}`}>
+                {!collapsed && <LanguageSwitcher className="w-full justify-center" />}
                 <Button
                     variant="ghost"
                     onClick={onLogout}
-                    aria-label="Log Out"
-                    title={collapsed ? "Log Out" : undefined}
+                    aria-label={t("common.logout")}
+                    title={collapsed ? t("common.logout") : undefined}
                     className={`w-full gap-3 ${
                         collapsed
                             ? "justify-center px-0"
@@ -147,7 +152,7 @@ export default function DashboardSidebar({
                     }`}
                 >
                     <LogOut className="size-4 shrink-0" />
-                    {!collapsed && "Log Out"}
+                    {!collapsed && t("common.logout")}
                 </Button>
             </div>
         </>
@@ -170,7 +175,7 @@ export default function DashboardSidebar({
                 size="icon"
                 className="fixed left-4 top-4 z-40 md:hidden"
                 onClick={() => setIsMobileOpen(true)}
-                aria-label="Open navigation menu"
+                aria-label={t("nav.openMenu")}
             >
                 <Menu className="size-5" />
             </Button>
@@ -180,7 +185,7 @@ export default function DashboardSidebar({
                 <div className="fixed inset-0 z-50 md:hidden">
                     <button
                         type="button"
-                        aria-label="Close navigation menu"
+                        aria-label={t("nav.closeMenu")}
                         className="absolute inset-0 bg-black/50"
                         onClick={() => setIsMobileOpen(false)}
                     />
@@ -190,7 +195,7 @@ export default function DashboardSidebar({
                             <div className="flex items-center gap-2.5">
                                 <img
                                     src="/life-swap.png"
-                                    alt="LifeSwap logo"
+                                    alt={t("common.logoAlt")}
                                     className="size-8 shrink-0 rounded-full object-cover"
                                 />
                                 <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
@@ -199,19 +204,20 @@ export default function DashboardSidebar({
                                 variant="ghost"
                                 size="icon"
                                 onClick={() => setIsMobileOpen(false)}
-                                aria-label="Close navigation menu"
+                                aria-label={t("nav.closeMenu")}
                             >
                                 <X className="size-5" />
                             </Button>
                         </div>
 
                         <nav
-                            aria-label="Mobile dashboard navigation"
+                            aria-label={t("nav.mobileDashboardNavigation")}
                             className="flex-1 space-y-1 overflow-y-auto p-4"
                         >
                             {menuItems.map((item) => {
                                 const Icon = item.icon;
                                 const isActive = currentView === item.view;
+                                const label = t(item.labelKey);
 
                                 return (
                                     <Button
@@ -226,20 +232,21 @@ export default function DashboardSidebar({
                                         className="w-full justify-start gap-3"
                                     >
                                         <Icon className="size-4" />
-                                        {item.label}
+                                        {label}
                                     </Button>
                                 );
                             })}
                         </nav>
 
-                        <div className="border-t p-4">
+                        <div className="space-y-2 border-t p-4">
+                            <LanguageSwitcher className="w-full justify-center" />
                             <Button
                                 variant="ghost"
                                 onClick={onLogout}
                                 className="w-full justify-start gap-3"
                             >
                                 <LogOut className="size-4" />
-                                Log Out
+                                {t("common.logout")}
                             </Button>
                         </div>
                     </aside>
