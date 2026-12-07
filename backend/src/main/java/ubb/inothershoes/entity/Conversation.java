@@ -11,9 +11,13 @@ public class Conversation {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   private Long id;
 
-  @OneToOne(fetch = FetchType.LAZY, optional = false)
-  @JoinColumn(name = "swap_request_id", nullable = false, unique = true)
-  private SwapRequest swapRequest;
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "first_user_id", nullable = false)
+  private User firstUser;
+
+  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  @JoinColumn(name = "second_user_id", nullable = false)
+  private User secondUser;
 
   @Column(name = "created_at", nullable = false, updatable = false)
   private OffsetDateTime createdAt = OffsetDateTime.now();
@@ -26,12 +30,28 @@ public class Conversation {
     this.id = id;
   }
 
-  public SwapRequest getSwapRequest() {
-    return swapRequest;
+  public User getFirstUser() {
+    return firstUser;
   }
 
-  public void setSwapRequest(SwapRequest swapRequest) {
-    this.swapRequest = swapRequest;
+  public void setFirstUser(User firstUser) {
+    this.firstUser = firstUser;
+  }
+
+  public User getSecondUser() {
+    return secondUser;
+  }
+
+  public void setSecondUser(User secondUser) {
+    this.secondUser = secondUser;
+  }
+
+  public boolean hasParticipant(Long userId) {
+    return firstUser.getId().equals(userId) || secondUser.getId().equals(userId);
+  }
+
+  public User otherParticipant(Long userId) {
+    return firstUser.getId().equals(userId) ? secondUser : firstUser;
   }
 
   public OffsetDateTime getCreatedAt() {

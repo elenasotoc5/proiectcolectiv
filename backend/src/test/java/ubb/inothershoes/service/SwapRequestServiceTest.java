@@ -20,7 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
-import ubb.inothershoes.entity.Conversation;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
@@ -92,8 +91,7 @@ class SwapRequestServiceTest {
 
         service.createSwapRequest(request(myHome, otherHome, start));
 
-        verify(conversationRepository)
-                .save(argThat((Conversation c) -> c.getSwapRequest().getTargetHome() == otherHome));
+        verify(conversationRepository).insertIfMissing(myHome.getOwner().getId(), otherHome.getOwner().getId());
     }
 
     @Test

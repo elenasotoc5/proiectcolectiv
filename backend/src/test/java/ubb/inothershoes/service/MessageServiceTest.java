@@ -63,7 +63,8 @@ class MessageServiceTest {
     swapRequest = swapRequest(home(100L, other), home(200L, me), SwapRequestStatus.PENDING);
     conversation = new Conversation();
     conversation.setId(CONVERSATION_ID);
-    conversation.setSwapRequest(swapRequest);
+    conversation.setFirstUser(me);
+    conversation.setSecondUser(other);
     authenticateAs(me);
   }
 
@@ -108,13 +109,13 @@ class MessageServiceTest {
   @Test
   void createsMissingConversationWithoutDuplicateInsert() {
     stubSwapRequest();
-    when(conversationRepository.findBySwapRequest_Id(REQUEST_ID))
+    when(conversationRepository.findByFirstUser_IdAndSecondUser_Id(1L, 2L))
         .thenReturn(Optional.empty())
         .thenReturn(Optional.of(conversation));
 
     assertEquals(CONVERSATION_ID, service.getConversation(REQUEST_ID).getId());
 
-    verify(conversationRepository).insertIfMissing(REQUEST_ID);
+    verify(conversationRepository).insertIfMissing(1L, 2L);
     verify(conversationRepository, never()).save(any());
   }
 
@@ -205,6 +206,44 @@ class MessageServiceTest {
   }
 
   @Test
+  void bothDirectionsOpenTheSameConversationWithoutASwap() {
+    when(userRepository.existsById(2L)).thenReturn(true);
+    when(userRepository.existsById(1L)).thenReturn(true);
+    stubConversation();
+
+    ConversationResponse fromMe = service.openConversation(2L);
+    authenticateAs(other);
+    ConversationResponse fromOther = service.openConversation(1L);
+
+    assertEquals(fromMe.getId(), fromOther.getId());
+    assertEquals(2L, fromMe.getOtherUserId());
+    assertEquals(1L, fromOther.getOtherUserId());
+    assertNull(fromMe.getSwapRequestId());
+    assertFalse(fromMe.getReadOnly());
+    verifyNoInteractions(swapRequestRepository);
+    verify(conversationRepository, never()).insertIfMissing(anyLong(), anyLong());
+  }
+
+  @Test
+  void cannotStartAConversationWithYourselfOrAnUnknownUser() {
+    assertStatus(HttpStatus.BAD_REQUEST, () -> service.openConversation(1L));
+    assertStatus(HttpStatus.NOT_FOUND, () -> service.openConversation(99L));
+    verifyNoInteractions(conversationRepository);
+  }
+
+  @Test
+  void directConversationRejectsAnOutsider() {
+    authenticateAs(user(3L, "Ion", "Rusu"));
+    when(conversationRepository.findById(CONVERSATION_ID)).thenReturn(Optional.of(conversation));
+    assertStatus(HttpStatus.NOT_FOUND, () -> service.getDirectConversation(CONVERSATION_ID));
+    assertStatus(HttpStatus.NOT_FOUND, () -> service.getDirectMessages(CONVERSATION_ID, null));
+    assertStatus(
+        HttpStatus.NOT_FOUND,
+        () -> service.sendDirectMessage(CONVERSATION_ID, new SendMessageRequest().content("Hello")));
+    verifyNoInteractions(messageRepository, eventPublisher);
+  }
+
+  @Test
   void acceptedRequestAllowsMessages() {
     swapRequest.setStatus(SwapRequestStatus.ACCEPTED);
     stubLockedSwapRequest();
@@ -290,7 +329,7 @@ class MessageServiceTest {
   }
 
   private void stubConversation() {
-    when(conversationRepository.findBySwapRequest_Id(REQUEST_ID))
+    when(conversationRepository.findByFirstUser_IdAndSecondUser_Id(1L, 2L))
         .thenReturn(Optional.of(conversation));
   }
 

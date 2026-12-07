@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     ArrowLeft,
     MapPin,
@@ -13,12 +13,14 @@ import {
     ShieldCheck,
     ArrowLeftRight,
     Clock,
+    MessageCircle,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { getAuthHeaders } from "@/lib/auth";
+import { getAuthHeaders, getStoredUserId } from "@/lib/auth";
+import { openConversation } from "@/features/chat/chatApi";
 import { HomePhotoGallery } from "@/features/home/HomePhotos";
 import HomeAvailabilityCalendar from "@/features/home/HomeAvailabilityCalendar";
 import { useCounties, getCountyName } from "@/features/counties/counties";
@@ -48,6 +50,7 @@ interface HomeDetailsPageProps {
     backLabel?: string;
     onEdit?: () => void;
     onDelete?: () => void;
+    onOpenConversation?: (conversationId: number) => void;
 }
 
 export default function HomeDetailsPage({
@@ -57,6 +60,7 @@ export default function HomeDetailsPage({
                                             backLabel = "Back to Explore",
                                             onEdit,
                                             onDelete,
+                                            onOpenConversation,
                                         }: HomeDetailsPageProps) {
     useCounties();
     const [home, setHome] = useState<Home | null>(null);
@@ -64,6 +68,36 @@ export default function HomeDetailsPage({
     const [error, setError] = useState("");
     const [swapDialogOpen, setSwapDialogOpen] = useState(false);
     const [pendingRequests, setPendingRequests] = useState<SwapRequest[]>([]);
+    const [openingConversation, setOpeningConversation] = useState(false);
+    const [conversationError, setConversationError] = useState("");
+    const conversationRequest = useRef<AbortController | null>(null);
+
+    useEffect(() => () => {
+        conversationRequest.current?.abort();
+        conversationRequest.current = null;
+    }, [homeId]);
+
+    const messageOwner = async (ownerId: number) => {
+        if (!onOpenConversation || conversationRequest.current) return;
+        const controller = new AbortController();
+        conversationRequest.current = controller;
+        setOpeningConversation(true);
+        setConversationError("");
+        try {
+            const conversation = await openConversation(ownerId, controller.signal);
+            if (!controller.signal.aborted) onOpenConversation(conversation.id);
+        } catch (err) {
+            if (!controller.signal.aborted) {
+                setConversationError(err instanceof Error ? err.message : "Could not open the conversation");
+            }
+        } finally {
+            if (!controller.signal.aborted) {
+                conversationRequest.current = null;
+                setOpeningConversation(false);
+            }
+        }
+    };
+
     useEffect(() => {
         if (isOwner) return;
         const controller = new AbortController();
@@ -84,6 +118,8 @@ export default function HomeDetailsPage({
             setLoading(true);
             setError("");
             setHome(null);
+            setOpeningConversation(false);
+            setConversationError("");
 
             try {
                 const response = await fetch(`${API_URL}/api/v1/homes/${homeId}`, {
@@ -301,6 +337,20 @@ export default function HomeDetailsPage({
 
                             {!isOwner && (
                                 <div className="pt-2 space-y-2">
+                                    {onOpenConversation && home.ownerId !== getStoredUserId() && (
+                                        <>
+                                            <Button
+                                                variant="outline"
+                                                className="h-11 w-full rounded-xl font-semibold"
+                                                onClick={() => void messageOwner(home.ownerId)}
+                                                disabled={openingConversation}
+                                            >
+                                                {openingConversation ? <Loader2 className="size-4 animate-spin" /> : <MessageCircle className="size-4" />}
+                                                Message Owner
+                                            </Button>
+                                            {conversationError && <p role="alert" className="text-sm text-destructive">{conversationError}</p>}
+                                        </>
+                                    )}
                                     <Button
                                         className="w-full rounded-xl h-11 font-semibold text-sm"
                                         onClick={() => setSwapDialogOpen(true)}

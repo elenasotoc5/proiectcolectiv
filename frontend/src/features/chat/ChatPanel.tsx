@@ -1,7 +1,8 @@
 import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { format, isToday, parseISO } from "date-fns";
-import { AlertCircle, Loader2, Lock, MessageCircle, SendHorizontal, WifiOff } from "lucide-react";
+import { AlertCircle, Loader2, Lock, MessageCircle, SendHorizontal, UserRound, WifiOff } from "lucide-react";
 
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
@@ -18,14 +19,15 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { getStoredUserId } from "@/lib/auth";
 import { cn } from "@/lib/utils";
-import { MAX_MESSAGE_LENGTH, type ChatMessage } from "./chatApi";
+import { MAX_MESSAGE_LENGTH, type ChatMessage, type ChatTarget } from "./chatApi";
+import PublicProfileDialog from "./PublicProfileDialog";
 import type { ConnectionState } from "./stompClient";
 import { useChat } from "./useChat";
 
-interface ChatPanelProps {
-    swapRequestId: number;
+type ChatPanelProps = ChatTarget & {
     closed?: boolean;
-}
+    onActivity?: () => void;
+};
 
 function formatTime(createdAt: string): string {
     const date = parseISO(createdAt);
@@ -62,11 +64,15 @@ function ChatBubble({ message, mine }: { message: ChatMessage; mine: boolean }) 
     );
 }
 
-export default function ChatPanel({ swapRequestId, closed = false }: ChatPanelProps) {
-    const { conversation, messages, loading, loadError, connection, connectionError, send } = useChat(swapRequestId);
+export default function ChatPanel(props: ChatPanelProps) {
+    const { closed = false, onActivity } = props;
+    const fromSwapRequest = "swapRequestId" in props;
+    const chatId = fromSwapRequest ? props.swapRequestId : props.conversationId;
+    const { conversation, messages, loading, loadError, connection, connectionError, send } = useChat(chatId, fromSwapRequest, onActivity);
     const [draft, setDraft] = useState("");
     const [sending, setSending] = useState(false);
     const [sendError, setSendError] = useState("");
+    const [profileOpen, setProfileOpen] = useState(false);
     const myId = getStoredUserId();
 
     const readOnly = closed || Boolean(conversation?.readOnly);
@@ -98,13 +104,33 @@ export default function ChatPanel({ swapRequestId, closed = false }: ChatPanelPr
 
     return (
         <Card className="overflow-hidden">
-            <CardHeader className="flex flex-row items-center justify-between gap-3 border-b">
-                <CardTitle className="flex items-center gap-2 text-lg">
-                    <MessageCircle className="size-5" />
-                    Messages
-                </CardTitle>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 border-b">
+                {conversation ? (
+                    <div className="flex min-w-0 items-center gap-3">
+                        <Avatar size="lg">
+                            <AvatarImage src={conversation.otherUserAvatarUrl ?? undefined} alt="" />
+                            <AvatarFallback><UserRound className="size-5" /></AvatarFallback>
+                        </Avatar>
+                        <div className="min-w-0">
+                            <CardTitle className="break-words text-lg">
+                                {conversation.otherUserName || "Other participant"}
+                            </CardTitle>
+                            <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setProfileOpen(true)}>
+                                View profile
+                            </Button>
+                        </div>
+                    </div>
+                ) : (
+                    <CardTitle className="flex items-center gap-2 text-lg">
+                        <MessageCircle className="size-5" />
+                        Messages
+                    </CardTitle>
+                )}
                 {!loading && !loadError && !readOnly && <ConnectionBadge state={connection} />}
             </CardHeader>
+            {profileOpen && conversation && (
+                <PublicProfileDialog conversation={conversation} onClose={() => setProfileOpen(false)} />
+            )}
 
             <CardContent className="p-0">
                 {loading ? (

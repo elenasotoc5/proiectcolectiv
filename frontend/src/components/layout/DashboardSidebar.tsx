@@ -13,6 +13,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     ArrowLeftRight,
+    MessageCircle,
     CircleHelp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,7 @@ export type DashboardView =
     | "liked-homes"
     | "matches"
     | "swap-requests"
+    | "messages"
     | "my-home"
     | "profile"
     | "help";
@@ -39,6 +41,7 @@ const menuItems = [
     { label: "Liked Homes", view: "liked-homes", icon: Heart },
     { label: "My Matches", view: "matches", icon: HeartHandshake },
     { label: "My Swap Requests", view: "swap-requests", icon: ArrowLeftRight },
+    { label: "Messages", view: "messages", icon: MessageCircle },
     { label: "My Home", view: "my-home", icon: House },
     { label: "My Profile", view: "profile", icon: UserRound },
     { label: "Help & FAQ", view: "help", icon: CircleHelp },
