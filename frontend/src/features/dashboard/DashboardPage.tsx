@@ -96,270 +96,187 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
         !hasEnoughActivities ? "host activities" : null,
     ].filter(Boolean) as string[];
 
-
     return (
-        <main className="mx-auto w-full max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
-            {/* Dashboard Header */}
-            <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-                <div className="space-y-2">
-                    <Badge variant="outline" className="border-primary/20 bg-primary/5 text-primary">
-                        LifeSwap Dashboard
-                    </Badge>
-                    <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                        Welcome back{userName ? `, ${userName}` : ""}!
-                    </h1>
-                    <p className="max-w-2xl text-sm text-muted-foreground sm:text-base">
-                        Your next home exchange starts here. Manage your listing and discover new opportunities.
-                    </p>
-                </div>
-
-                {!loading && (
-                    <Badge
-                        variant="outline"
-                        className={`w-fit px-3 py-1.5 text-sm ${
-                            isReadyForMatching
-                                ? "border-green-500/30 bg-green-500/10 text-green-700"
-                                : "border-amber-500/30 bg-amber-500/10 text-amber-700"
-                        }`}
-                    >
-                    <span className={`mr-2 size-2 rounded-full ${
-                        isReadyForMatching ? "bg-green-500" : "bg-amber-500"
-                    }`} />
-                        {isReadyForMatching ? "Ready to swap" : "Profile incomplete"}
-                    </Badge>
-                )}
-            </section>
+        <main className="px-6 py-12 md:p-8 max-w-5xl mx-auto space-y-8">
+            <div>
+                <h1 className="text-3xl font-bold tracking-tight">
+                    Welcome back{userName ? `, ${userName}` : ""}!
+                </h1>
+                <p className="text-muted-foreground text-sm mt-1">
+                    Manage your home, preferences, and discover swap partners in the LifeSwap community.
+                </p>
+            </div>
 
             {loading ? (
-                <div className="flex min-h-48 items-center justify-center gap-3 rounded-2xl border bg-card text-sm text-muted-foreground">
-                    <Loader2 className="size-5 animate-spin text-primary" />
-                    Loading your dashboard...
+                <div className="flex items-center gap-2 text-sm text-muted-foreground py-6">
+                    <Loader2 className="size-4 animate-spin text-primary" />
+                    <span>Loading dashboard...</span>
                 </div>
             ) : (
-                <>
-                    {/* Matching Status */}
-                    <Card className={`overflow-hidden rounded-2xl border shadow-sm ${
-                        isReadyForMatching
-                            ? "border-green-500/30 bg-gradient-to-br from-green-500/[0.07] to-background"
-                            : "border-amber-500/30 bg-gradient-to-br from-amber-500/[0.07] to-background"
-                    }`}>
-                        <CardHeader className="gap-3 pb-5">
-                            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                                <div className="flex items-start gap-3">
-                                    <div className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${
-                                        isReadyForMatching
-                                            ? "bg-green-500/10 text-green-600"
-                                            : "bg-amber-500/10 text-amber-600"
-                                    }`}>
-                                        <HeartHandshake className="size-6" />
-                                    </div>
-
-                                    <div className="space-y-1">
-                                        <CardTitle className="text-xl">
-                                            {isReadyForMatching
-                                                ? "Your home is ready to match!"
-                                                : "Complete your matching profile"}
-                                        </CardTitle>
-                                        <CardDescription className="max-w-2xl text-sm leading-relaxed">
-                                            {isReadyForMatching
-                                                ? "Your home, preferences, and host activities are ready. You can now discover potential exchange partners."
-                                                : "Complete the requirements below to become visible in the LifeSwap matching pool."}
-                                        </CardDescription>
-                                    </div>
-                                </div>
-
-                                <Badge className={`w-fit shrink-0 ${
-                                    isReadyForMatching
-                                        ? "bg-green-600 text-white hover:bg-green-600"
-                                        : "bg-amber-500 text-white hover:bg-amber-500"
-                                }`}>
-                                    {isReadyForMatching ? "Ready to Swap" : "Action Required"}
-                                </Badge>
+                /* Matching Readiness Widget */
+                <Card className={`border-2 transition-all ${
+                    isReadyForMatching ? "border-green-500/40 bg-green-500/5" : "border-amber-500/40 bg-amber-500/5"
+                }`}>
+                    <CardHeader className="pb-3">
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div className="flex items-center gap-2.5">
+                                <HeartHandshake className={`size-6 ${isReadyForMatching ? "text-green-600" : "text-amber-600"}`} />
+                                <CardTitle className="text-lg font-semibold">
+                                    {isReadyForMatching ? "Matching Ready & Active" : "Life Swap Matching Status"}
+                                </CardTitle>
                             </div>
-                        </CardHeader>
+                            <Badge variant={isReadyForMatching ? "default" : "secondary"} className={isReadyForMatching ? "bg-green-600 text-white self-start sm:self-auto" : "bg-amber-500/20 text-amber-800 dark:text-amber-300 self-start sm:self-auto"}>
+                                {isReadyForMatching ? "Ready to Swap" : "Requirements Incomplete"}
+                            </Badge>
+                        </div>
+                        <CardDescription>
+                            {isReadyForMatching
+                                ? "Your home, preferences, and activities are set. You are visible in our Life Swap matching pool!"
+                                : "You can't match because you didn't add your " + missingList.join(", ") + "."}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {!isReadyForMatching && (
+                            <Alert variant="destructive" className="border-destructive/30 bg-destructive/10 text-destructive dark:text-red-300 py-3">
+                                <AlertCircle className="size-4" />
+                                <AlertTitle className="text-sm font-semibold">Matching is currently locked</AlertTitle>
+                                <AlertDescription className="text-xs mt-0.5">
+                                    You can't match because you didn't add your {missingList.join(", ")}. Please complete these requirements to activate matching.
+                                </AlertDescription>
+                            </Alert>
+                        )}
 
-                        <CardContent className="space-y-5">
-                            {/* Progress */}
-                            <div className="space-y-2">
-                                <div className="flex items-center justify-between text-xs font-medium">
-                                    <span className="text-muted-foreground">Matching requirements</span>
-                                    <span>
-                                    {[hasHome, hasEnoughPreferences, hasEnoughActivities].filter(Boolean).length}/3 completed
-                                </span>
-                                </div>
-
-                                <div className="flex h-2 overflow-hidden rounded-full bg-muted">
-                                    <div
-                                        className={`rounded-full transition-all duration-500 ${
-                                            isReadyForMatching ? "bg-green-600" : "bg-primary"
-                                        }`}
-                                        style={{
-                                            width: `${
-                                                ([hasHome, hasEnoughPreferences, hasEnoughActivities].filter(Boolean).length / 3) * 100
-                                            }%`
-                                        }}
-                                    />
-                                </div>
-                            </div>
-
-                            {/* Requirements */}
-                            <div className="grid gap-3 md:grid-cols-3">
-                                <div className="flex items-center gap-3 rounded-xl border bg-background/80 p-4">
-                                    <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
-                                        hasHome ? "bg-green-500/10 text-green-600" : "bg-muted text-muted-foreground"
-                                    }`}>
-                                        <House className="size-5" />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-semibold">Home Listing</p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {hasHome ? "Home added and ready" : "Add your home"}
-                                        </p>
-                                    </div>
+                        <div className="grid gap-3 sm:grid-cols-3">
+                            <div className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${
+                                hasHome ? "bg-background/80 border-green-500/30" : "bg-background border-destructive/30"
+                            }`}>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs font-semibold flex items-center gap-1.5">
+                                        <House className={`size-4 ${hasHome ? "text-green-600" : "text-destructive"}`} />
+                                        Home Listing
+                                    </span>
                                     {hasHome ? (
-                                        <CheckCircle2 className="size-5 shrink-0 text-green-600" />
+                                        <CheckCircle2 className="size-4 text-green-600" />
                                     ) : (
-                                        <Button size="sm" variant="outline" onClick={() => onNavigate("my-home")}>
-                                            Add
-                                        </Button>
+                                        <span className="text-[11px] font-bold text-destructive">Missing</span>
                                     )}
                                 </div>
+                                <p className="text-[12px] text-muted-foreground">
+                                    {hasHome ? "Home added & ready" : "Add your home listing"}
+                                </p>
+                                {!hasHome && (
+                                    <Button size="sm" variant="default" className="w-full h-7 text-xs font-semibold" onClick={() => onNavigate("my-home")}>
+                                        Add Home
+                                    </Button>
+                                )}
+                            </div>
 
-                                <div className="flex items-center gap-3 rounded-xl border bg-background/80 p-4">
-                                    <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
-                                        hasEnoughPreferences ? "bg-green-500/10 text-green-600" : "bg-muted text-muted-foreground"
-                                    }`}>
-                                        <Sparkles className="size-5" />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-semibold">Preferences</p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {preferencesCount}/3 minimum selected
-                                        </p>
-                                    </div>
+                            <div className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${
+                                hasEnoughPreferences ? "bg-background/80 border-green-500/30" : "bg-background border-amber-500/30"
+                            }`}>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs font-semibold flex items-center gap-1.5">
+                                        <Sparkles className={`size-4 ${hasEnoughPreferences ? "text-green-600" : "text-amber-600"}`} />
+                                        Preferences
+                                    </span>
                                     {hasEnoughPreferences ? (
-                                        <CheckCircle2 className="size-5 shrink-0 text-green-600" />
+                                        <CheckCircle2 className="size-4 text-green-600" />
                                     ) : (
-                                        <Button size="sm" variant="outline" onClick={() => onNavigate("profile")}>
-                                            Set up
-                                        </Button>
+                                        <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">{preferencesCount}/3</span>
                                     )}
                                 </div>
+                                <p className="text-[12px] text-muted-foreground">
+                                    {hasEnoughPreferences ? `${preferencesCount} preferences selected` : "Need at least 3 preferences"}
+                                </p>
+                                {!hasEnoughPreferences && (
+                                    <Button size="sm" variant="outline" className="w-full h-7 text-xs font-semibold" onClick={() => onNavigate("profile")}>
+                                        Set Preferences
+                                    </Button>
+                                )}
+                            </div>
 
-                                <div className="flex items-center gap-3 rounded-xl border bg-background/80 p-4">
-                                    <div className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${
-                                        hasEnoughActivities ? "bg-green-500/10 text-green-600" : "bg-muted text-muted-foreground"
-                                    }`}>
-                                        <CalendarCheck className="size-5" />
-                                    </div>
-                                    <div className="min-w-0 flex-1">
-                                        <p className="text-sm font-semibold">Host Activities</p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {activitiesCount} {activitiesCount === 1 ? "activity" : "activities"} added
-                                        </p>
-                                    </div>
+                            <div className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${
+                                hasEnoughActivities ? "bg-background/80 border-green-500/30" : "bg-background border-amber-500/30"
+                            }`}>
+                                <div className="flex items-center justify-between">
+                                    <span className="text-xs font-semibold flex items-center gap-1.5">
+                                        <CalendarCheck className={`size-4 ${hasEnoughActivities ? "text-green-600" : "text-amber-600"}`} />
+                                        Host Activities
+                                    </span>
                                     {hasEnoughActivities ? (
-                                        <CheckCircle2 className="size-5 shrink-0 text-green-600" />
+                                        <CheckCircle2 className="size-4 text-green-600" />
                                     ) : (
-                                        <Button size="sm" variant="outline" onClick={() => onNavigate("profile")}>
-                                            Add
-                                        </Button>
+                                        <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">0/1</span>
                                     )}
                                 </div>
+                                <p className="text-[12px] text-muted-foreground">
+                                    {hasEnoughActivities ? `${activitiesCount} activity added` : "Need at least 1 activity"}
+                                </p>
+                                {!hasEnoughActivities && (
+                                    <Button size="sm" variant="outline" className="w-full h-7 text-xs font-semibold" onClick={() => onNavigate("profile")}>
+                                        Add Activity
+                                    </Button>
+                                )}
                             </div>
-
-                            {!isReadyForMatching && (
-                                <Alert className="border-amber-500/30 bg-amber-500/5">
-                                    <AlertCircle className="size-4 text-amber-600" />
-                                    <AlertTitle className="text-sm">Matching is not active yet</AlertTitle>
-                                    <AlertDescription className="text-xs text-muted-foreground">
-                                        Complete your {missingList.join(", ")} to activate matching.
-                                    </AlertDescription>
-                                </Alert>
-                            )}
-
-                            <div className="flex justify-end border-t pt-4">
-                                <Button
-                                    onClick={() => onNavigate("matches")}
-                                    className="gap-2"
-                                >
-                                    {isReadyForMatching ? "Explore My Matches" : "View Matching Status"}
-                                    <ArrowRight className="size-4" />
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
-
-                    {/* Quick Navigation */}
-                    <section className="space-y-4">
-                        <div>
-                            <h2 className="text-xl font-bold tracking-tight">Quick Access</h2>
-                            <p className="text-sm text-muted-foreground">
-                                Everything you need to manage your exchange experience.
-                            </p>
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                            {[
-                                {
-                                    title: "My Home",
-                                    description: "Manage your home details, amenities, and photo gallery.",
-                                    icon: House,
-                                    view: "my-home" as DashboardView,
-                                },
-                                {
-                                    title: "My Matches",
-                                    description: "Discover potential home exchange partners.",
-                                    icon: HeartHandshake,
-                                    view: "matches" as DashboardView,
-                                },
-                                {
-                                    title: "My Profile",
-                                    description: "Update your bio, preferences, and host activities.",
-                                    icon: UserRound,
-                                    view: "profile" as DashboardView,
-                                },
-                                {
-                                    title: "Explore Homes",
-                                    description: "Browse available home listings in other cities.",
-                                    icon: Compass,
-                                    view: "explore" as DashboardView,
-                                },
-                            ].map((item) => {
-                                const Icon = item.icon;
-
-                                return (
-                                    <button
-                                        key={item.title}
-                                        type="button"
-                                        onClick={() => onNavigate(item.view)}
-                                        className="group rounded-2xl text-left outline-none transition-all hover:-translate-y-1 focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                                    >
-                                        <Card className="h-full rounded-2xl border bg-card shadow-sm transition-all group-hover:border-primary/40 group-hover:shadow-md">
-                                            <CardHeader className="gap-3">
-                                                <div className="flex items-center justify-between">
-                                                    <div className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
-                                                        <Icon className="size-5" />
-                                                    </div>
-                                                    <ArrowRight className="size-4 text-muted-foreground transition-all group-hover:translate-x-1 group-hover:text-primary" />
-                                                </div>
-
-                                                <div className="space-y-1">
-                                                    <CardTitle className="text-base">{item.title}</CardTitle>
-                                                    <CardDescription className="text-sm leading-relaxed">
-                                                        {item.description}
-                                                    </CardDescription>
-                                                </div>
-                                            </CardHeader>
-                                        </Card>
-                                    </button>
-                                );
-                            })}
+                        <div className="pt-2 flex justify-end">
+                            <Button
+                                size="sm"
+                                variant={isReadyForMatching ? "default" : "outline"}
+                                onClick={() => onNavigate("matches")}
+                                className="gap-1.5 font-semibold text-xs"
+                            >
+                                {isReadyForMatching ? "Go to My Matches" : "Check Matching Checklist"}
+                                <ArrowRight className="size-3.5" />
+                            </Button>
                         </div>
-                    </section>
-                </>
+                    </CardContent>
+                </Card>
             )}
+
+            {/* Quick Navigation Cards */}
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Card className="hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("my-home")}>
+                    <CardHeader className="pb-2">
+                        <House className="size-6 text-primary mb-1" />
+                        <CardTitle className="text-base font-semibold">My Home</CardTitle>
+                        <CardDescription className="text-xs">
+                            Manage your home details, amenities, and photo gallery.
+                        </CardDescription>
+                    </CardHeader>
+                </Card>
+
+                <Card className="hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("matches")}>
+                    <CardHeader className="pb-2">
+                        <HeartHandshake className="size-6 text-primary mb-1" />
+                        <CardTitle className="text-base font-semibold">My Matches</CardTitle>
+                        <CardDescription className="text-xs">
+                            See homes, owners, and dates that match your exchange preferences.
+                        </CardDescription>
+                    </CardHeader>
+                </Card>
+
+                <Card className="hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("profile")}>
+                    <CardHeader className="pb-2">
+                        <UserRound className="size-6 text-primary mb-1" />
+                        <CardTitle className="text-base font-semibold">My Profile</CardTitle>
+                        <CardDescription className="text-xs">
+                            Update bio, preferences, and host experiences.
+                        </CardDescription>
+                    </CardHeader>
+                </Card>
+
+                <Card className="hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("explore")}>
+                    <CardHeader className="pb-2">
+                        <Compass className="size-6 text-primary mb-1" />
+                        <CardTitle className="text-base font-semibold">Explore Homes</CardTitle>
+                        <CardDescription className="text-xs">
+                            Browse available swap listings in other cities.
+                        </CardDescription>
+                    </CardHeader>
+                </Card>
+            </div>
         </main>
     );
-
 }

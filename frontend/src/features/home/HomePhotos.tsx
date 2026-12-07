@@ -2,6 +2,7 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import { ImagePlus, Loader2, Star, Trash2, House } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAuthHeaders } from "@/lib/auth";
+import { homeImageUrl } from "./homeLikesApi";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 const MAX_PHOTOS = 10;
@@ -19,7 +20,7 @@ export interface DisplayPhoto extends HomePhoto {
     imageUrl: string;
 }
 
-export async function uploadHomePhotos(homeId: number, files: File[]): Promise<void> {
+export async function uploadHomePhotos(homeId: number, files: File[], onUploaded?: (file: File) => void): Promise<void> {
     for (const file of files) {
         const body = new FormData();
         body.append("file", file);
@@ -32,6 +33,7 @@ export async function uploadHomePhotos(homeId: number, files: File[]): Promise<v
             const data = await response.json().catch(() => null);
             throw new Error(data?.message || data?.detail || `Photo upload failed (${response.status}).`);
         }
+        onUploaded?.(file);
     }
 }
 
@@ -57,7 +59,7 @@ export function useHomePhotos(homeId: number, version = 0) {
                     .sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id)
                     .map((photo) => ({
                         ...photo,
-                        imageUrl: `${API_URL}${photo.url}`,
+                        imageUrl: homeImageUrl(photo.url) ?? "",
                     }));
                 if (!controller.signal.aborted) {
                     setPhotos(ordered);
@@ -176,41 +178,24 @@ export function PhotoPicker({ files, onChange, existingCount = 0, disabled = fal
 
 interface PhotoManagerProps {
     homeId: number;
-    onChanged?: () => void;
+    files: File[];
+    onFilesChange: (files: File[]) => void;
+    uploadVersion: number;
+    disabled: boolean;
+    onWorkingChange: (working: boolean) => void;
 }
 
-export function PhotoManager({ homeId, onChanged }: PhotoManagerProps) {
+export function PhotoManager({ homeId, files, onFilesChange, uploadVersion, disabled, onWorkingChange }: PhotoManagerProps) {
     const [version, setVersion] = useState(0);
-    const [files, setFiles] = useState<File[]>([]);
     const [working, setWorking] = useState(false);
     const [error, setError] = useState("");
-    const [showAll, setShowAll] = useState(false);
-    const { photos, loading, error: loadError } = useHomePhotos(homeId, version);
-
-    const refresh = () => {
-        setVersion((value) => value + 1);
-        onChanged?.();
-    };
-
-    const add = async () => {
-        if (!files.length || working) return;
-        setWorking(true);
-        setError("");
-        try {
-            await uploadHomePhotos(homeId, files);
-            setFiles([]);
-            refresh();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not upload photos.");
-            setVersion((value) => value + 1);
-        } finally {
-            setWorking(false);
-        }
-    };
+    const [showAll, setShowAll] = useState(true);
+    const { photos, loading, error: loadError } = useHomePhotos(homeId, version + uploadVersion);
 
     const modify = async (photoId: number, action: "DELETE" | "PUT") => {
-        if (working) return;
+        if (disabled || working) return;
         setWorking(true);
+        onWorkingChange(true);
         setError("");
         const suffix = action === "PUT" ? "/primary" : "";
         try {
@@ -218,12 +203,16 @@ export function PhotoManager({ homeId, onChanged }: PhotoManagerProps) {
                 method: action,
                 headers: getAuthHeaders(),
             });
-            if (!response.ok) throw new Error(`Could not update photo (${response.status}).`);
-            refresh();
+            if (!response.ok) {
+                const data = await response.json().catch(() => null);
+                throw new Error(data?.message || data?.detail || `Could not update photo (${response.status}).`);
+            }
+            setVersion((value) => value + 1);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Could not update photo.");
         } finally {
             setWorking(false);
+            onWorkingChange(false);
         }
     };
 
@@ -248,21 +237,17 @@ export function PhotoManager({ homeId, onChanged }: PhotoManagerProps) {
                                     {index === 0 && <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2 py-1 text-xs font-medium">Cover</span>}
                                 </div>
                                 <div className="flex flex-wrap gap-1 p-2">
-                                    <Button type="button" size="sm" variant="outline" disabled={working || index === 0} onClick={() => void modify(photo.id, "PUT")}>
+                                    <Button type="button" size="sm" variant="outline" disabled={disabled || working || index === 0} onClick={() => void modify(photo.id, "PUT")}>
                                         <Star className="mr-1 size-3" /> Set as Cover
                                     </Button>
-                                    <Button type="button" size="sm" variant="destructive" disabled={working} onClick={() => void modify(photo.id, "DELETE")}>Remove</Button>
+                                    <Button type="button" size="sm" variant="destructive" disabled={disabled || working} onClick={() => void modify(photo.id, "DELETE")}>Remove</Button>
                                 </div>
                             </div>
                         );
                     })}
                 </div>
             )}
-            <PhotoPicker files={files} onChange={setFiles} existingCount={photos.length} disabled={working || loading} />
-            <Button type="button" onClick={() => void add()} disabled={working || files.length === 0 || loading}>
-                {working && <Loader2 className="mr-2 size-4 animate-spin" />}
-                Upload {files.length || ""} {files.length === 1 ? "Photo" : "Photos"}
-            </Button>
+            <PhotoPicker files={files} onChange={onFilesChange} existingCount={photos.length} disabled={disabled || working || loading} />
         </div>
     );
 }

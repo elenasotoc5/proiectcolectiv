@@ -45,6 +45,7 @@ interface HomeDetailsPageProps {
     homeId: number;
     isOwner: boolean;
     onBack: () => void;
+    backLabel?: string;
     onEdit?: () => void;
     onDelete?: () => void;
 }
@@ -53,6 +54,7 @@ export default function HomeDetailsPage({
                                             homeId,
                                             isOwner,
                                             onBack,
+                                            backLabel = "Back to Explore",
                                             onEdit,
                                             onDelete,
                                         }: HomeDetailsPageProps) {
@@ -128,7 +130,7 @@ export default function HomeDetailsPage({
             <main className="mx-auto max-w-5xl p-8">
                 <Button variant="outline" onClick={onBack} className="rounded-full">
                     <ArrowLeft className="mr-2 size-4" />
-                    Back to Explore
+                    {backLabel}
                 </Button>
 
                 <div
@@ -147,7 +149,7 @@ export default function HomeDetailsPage({
             <div className="flex items-center justify-between">
                 <Button variant="outline" onClick={onBack} className="rounded-full shadow-xs">
                     <ArrowLeft className="mr-2 size-4" />
-                    Back to Explore
+                    {backLabel}
                 </Button>
 
                 {isOwner && (

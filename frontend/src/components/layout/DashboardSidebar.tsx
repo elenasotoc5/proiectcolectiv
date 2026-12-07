@@ -13,6 +13,7 @@ import {
     PanelLeftClose,
     PanelLeftOpen,
     ArrowLeftRight,
+    CircleHelp,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
@@ -23,7 +24,8 @@ export type DashboardView =
     | "matches"
     | "swap-requests"
     | "my-home"
-    | "profile";
+    | "profile"
+    | "help";
 
 interface DashboardSidebarProps {
     currentView: DashboardView;
@@ -39,6 +41,7 @@ const menuItems = [
     { label: "My Swap Requests", view: "swap-requests", icon: ArrowLeftRight },
     { label: "My Home", view: "my-home", icon: House },
     { label: "My Profile", view: "profile", icon: UserRound },
+    { label: "Help & FAQ", view: "help", icon: CircleHelp },
 ] as const;
 
 export default function DashboardSidebar({
@@ -64,9 +67,14 @@ export default function DashboardSidebar({
                 }`}
             >
                 {!collapsed && (
-                    <h2 className="text-xl font-bold tracking-tight">
-                        LifeSwap
-                    </h2>
+                    <div className="flex items-center gap-2.5">
+                        <img
+                            src="/life-swap.png"
+                            alt="LifeSwap logo"
+                            className="size-8 shrink-0 rounded-full object-cover"
+                        />
+                        <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
+                    </div>
                 )}
 
                 <Button
@@ -91,7 +99,7 @@ export default function DashboardSidebar({
 
             <nav
                 aria-label="Dashboard navigation"
-                className={`flex-1 space-y-1 ${
+                className={`flex-1 space-y-1 overflow-y-auto ${
                     collapsed ? "p-2" : "p-4"
                 }`}
             >
@@ -153,7 +161,7 @@ export default function DashboardSidebar({
                     isCollapsed ? "w-16" : "w-64"
                 }`}
             >
-            {renderSidebarContent(isCollapsed)}
+                {renderSidebarContent(isCollapsed)}
             </aside>
 
             {/* Mobile menu button */}
@@ -179,9 +187,14 @@ export default function DashboardSidebar({
 
                     <aside className="relative flex h-full w-64 max-w-[85vw] flex-col bg-card shadow-xl">
                         <div className="flex h-20 items-center justify-between border-b px-5">
-                            <h2 className="text-xl font-bold tracking-tight">
-                                LifeSwap
-                            </h2>
+                            <div className="flex items-center gap-2.5">
+                                <img
+                                    src="/life-swap.png"
+                                    alt="LifeSwap logo"
+                                    className="size-8 shrink-0 rounded-full object-cover"
+                                />
+                                <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
+                            </div>
                             <Button
                                 variant="ghost"
                                 size="icon"
@@ -194,7 +207,7 @@ export default function DashboardSidebar({
 
                         <nav
                             aria-label="Mobile dashboard navigation"
-                            className="flex-1 space-y-1 p-4"
+                            className="flex-1 space-y-1 overflow-y-auto p-4"
                         >
                             {menuItems.map((item) => {
                                 const Icon = item.icon;

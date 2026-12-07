@@ -4,7 +4,7 @@ const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replac
 
 export const SWAP_DAYS = 7;
 
-export type SwapRequestStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED";
+export type SwapRequestStatus = "PENDING" | "ACCEPTED" | "REJECTED" | "CANCELLED" | "COMPLETED";
 
 export interface SwapHome {
     id: number;
@@ -26,6 +26,9 @@ export interface SwapRequest {
     startDate: string;
     endDate: string;
     status: SwapRequestStatus;
+    completionEligible: boolean;
+    requesterConfirmedCompletion: boolean;
+    targetConfirmedCompletion: boolean;
     createdAt?: string;
 }
 
@@ -134,5 +137,14 @@ export async function cancelSwapRequest(id: number): Promise<SwapRequest> {
         headers: getAuthHeaders(),
     });
     await checkResponse(response, "Could not cancel swap request");
+    return (await response.json()) as SwapRequest;
+}
+
+export async function confirmSwapCompletion(id: number): Promise<SwapRequest> {
+    const response = await fetch(`${API_URL}/api/v1/swap-requests/${id}/complete`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+    });
+    await checkResponse(response, "Could not confirm swap completion");
     return (await response.json()) as SwapRequest;
 }
