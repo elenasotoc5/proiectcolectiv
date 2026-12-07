@@ -966,6 +966,144 @@ paths:
               schema:
                 $ref: './models.yaml#/components/schemas/ErrorResponse'
 
+  /api/v1/conversations:
+    get:
+      tags:
+        - Messages
+      operationId: listConversations
+      summary: List the current user's conversations by most recent activity
+      security:
+        - bearerAuth: [ ]
+      responses:
+        '200':
+          description: Conversations with the other participant and the latest message
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './models.yaml#/components/schemas/ConversationResponse'
+        '401':
+          description: Unauthorized
+
+  /api/v1/conversations/with/{otherUserId}:
+    post:
+      tags:
+        - Messages
+      operationId: openConversation
+      summary: Open or create the conversation with another user
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: otherUserId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Conversation details
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ConversationResponse'
+        '400':
+          description: Users cannot message themselves
+        '401':
+          description: Unauthorized
+        '404':
+          description: User not found
+
+  /api/v1/conversations/{conversationId}:
+    get:
+      tags:
+        - Messages
+      operationId: getDirectConversation
+      summary: Get the conversation details as a participant
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Conversation details
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ConversationResponse'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Conversation not found or the user is not a participant
+
+  /api/v1/conversations/{conversationId}/messages:
+    parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags:
+        - Messages
+      operationId: getDirectMessages
+      summary: Get conversation history as a participant
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: afterId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Messages in chronological order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './models.yaml#/components/schemas/MessageResponse'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Conversation not found or the user is not a participant
+    post:
+      tags:
+        - Messages
+      operationId: sendDirectMessage
+      summary: Send a text message as a conversation participant
+      security:
+        - bearerAuth: [ ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './models.yaml#/components/schemas/SendMessageRequest'
+      responses:
+        '201':
+          description: Message saved
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/MessageResponse'
+        '400':
+          description: Message is empty or longer than 2000 characters
+        '401':
+          description: Unauthorized
+        '404':
+          description: Conversation not found or the user is not a participant
+
   /api/v1/swap-requests/{swapRequestId}/conversation:
     get:
       tags:

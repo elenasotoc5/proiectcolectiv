@@ -8,10 +8,16 @@ export const MAX_MESSAGE_LENGTH = 2000;
 
 export interface Conversation {
     id: number;
-    swapRequestId: number;
+    swapRequestId?: number;
     readOnly: boolean;
-    createdAt?: string;
+    createdAt: string;
+    otherUserId: number;
+    otherUserName: string;
+    otherUserAvatarUrl?: string | null;
+    latestMessage?: ChatMessage | null;
 }
+
+export type ChatTarget = { conversationId: number } | { swapRequestId: number };
 
 export interface ChatMessage {
     id: number;
@@ -47,8 +53,33 @@ async function checkResponse(response: Response, fallback: string): Promise<void
     throw new ChatApiError(errorText(body) ?? fallback, response.status);
 }
 
-export async function getConversation(swapRequestId: number, signal?: AbortSignal): Promise<Conversation> {
-    const response = await fetch(`${API_URL}/api/v1/swap-requests/${swapRequestId}/conversation`, {
+const CONVERSATIONS_URL = `${API_URL}/api/v1/conversations`;
+
+function chatUrl(target: ChatTarget): string {
+    return "swapRequestId" in target
+        ? `${API_URL}/api/v1/swap-requests/${target.swapRequestId}`
+        : `${CONVERSATIONS_URL}/${target.conversationId}`;
+}
+
+export async function listConversations(signal?: AbortSignal): Promise<Conversation[]> {
+    const response = await fetch(CONVERSATIONS_URL, { headers: getAuthHeaders(), signal });
+    await checkResponse(response, "Could not load conversations");
+    return (await response.json()) as Conversation[];
+}
+
+export async function openConversation(otherUserId: number, signal?: AbortSignal): Promise<Conversation> {
+    const response = await fetch(`${CONVERSATIONS_URL}/with/${otherUserId}`, {
+        method: "POST",
+        headers: getAuthHeaders(),
+        signal,
+    });
+    await checkResponse(response, "Could not open the conversation");
+    return (await response.json()) as Conversation;
+}
+
+export async function getConversation(target: ChatTarget, signal?: AbortSignal): Promise<Conversation> {
+    const url = chatUrl(target) + ("swapRequestId" in target ? "/conversation" : "");
+    const response = await fetch(url, {
         headers: getAuthHeaders(),
         signal,
     });
@@ -56,9 +87,9 @@ export async function getConversation(swapRequestId: number, signal?: AbortSigna
     return (await response.json()) as Conversation;
 }
 
-export async function getMessages(swapRequestId: number, afterId?: number, signal?: AbortSignal): Promise<ChatMessage[]> {
+export async function getMessages(target: ChatTarget, afterId?: number, signal?: AbortSignal): Promise<ChatMessage[]> {
     const query = afterId != null ? `?afterId=${afterId}` : "";
-    const response = await fetch(`${API_URL}/api/v1/swap-requests/${swapRequestId}/messages${query}`, {
+    const response = await fetch(`${chatUrl(target)}/messages${query}`, {
         headers: getAuthHeaders(),
         signal,
     });
@@ -67,8 +98,8 @@ export async function getMessages(swapRequestId: number, afterId?: number, signa
     return Array.isArray(data) ? (data as ChatMessage[]) : [];
 }
 
-export async function sendMessage(swapRequestId: number, content: string): Promise<ChatMessage> {
-    const response = await fetch(`${API_URL}/api/v1/swap-requests/${swapRequestId}/messages`, {
+export async function sendMessage(target: ChatTarget, content: string): Promise<ChatMessage> {
+    const response = await fetch(`${chatUrl(target)}/messages`, {
         method: "POST",
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify({ content }),

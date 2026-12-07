@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getStoredAccessToken } from "@/lib/auth";
 import {
@@ -8,13 +8,17 @@ import {
     getMessages,
     sendMessage,
     type ChatMessage,
+    type ChatTarget,
     type Conversation,
 } from "./chatApi";
 import { lastMessageId, mergeMessages } from "./messageList";
 import { StompClient, type ConnectionState } from "./stompClient";
 
-/** State starts fresh per mount: render the consumer with `key={swapRequestId}`. */
-export function useChat(swapRequestId: number) {
+export function useChat(chatId: number, fromSwapRequest: boolean, onActivity?: () => void) {
+    const target = useMemo<ChatTarget>(
+        () => fromSwapRequest ? { swapRequestId: chatId } : { conversationId: chatId },
+        [chatId, fromSwapRequest],
+    );
     const [conversation, setConversation] = useState<Conversation | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [loading, setLoading] = useState(true);
@@ -37,8 +41,8 @@ export function useChat(swapRequestId: number) {
 
         (async () => {
             try {
-                const loaded = await getConversation(swapRequestId, controller.signal);
-                const history = await getMessages(swapRequestId, undefined, controller.signal);
+                const loaded = await getConversation(target, controller.signal);
+                const history = await getMessages(target, undefined, controller.signal);
                 if (controller.signal.aborted) return;
                 setConversation(loaded);
                 addMessages(history);
@@ -52,14 +56,19 @@ export function useChat(swapRequestId: number) {
                     onConnected: () => {
                         setConnectionError("");
                         // Subscribed before fetching, so nothing falls in between.
-                        getMessages(swapRequestId, lastMessageId(messagesRef.current), controller.signal)
+                        const afterId = fromSwapRequest ? lastMessageId(messagesRef.current) : undefined;
+                        getMessages(target, afterId, controller.signal)
                             .then(addMessages)
                             .catch(() => {});
                     },
                 });
                 client.subscribe(`/topic/conversations/${loaded.id}`, (body) => {
                     try {
-                        addMessages([JSON.parse(body) as ChatMessage]);
+                        const message = JSON.parse(body) as ChatMessage;
+                        if (message.conversationId === loaded.id) {
+                            addMessages([message]);
+                            onActivity?.();
+                        }
                     } catch {
                         // Malformed frame.
                     }
@@ -76,12 +85,13 @@ export function useChat(swapRequestId: number) {
             controller.abort();
             client?.deactivate();
         };
-    }, [swapRequestId, addMessages]);
+    }, [target, fromSwapRequest, addMessages, onActivity]);
 
     const send = useCallback(
         async (content: string) => {
             try {
-                addMessages([await sendMessage(swapRequestId, content)]);
+                addMessages([await sendMessage(target, content)]);
+                onActivity?.();
             } catch (err) {
                 if (err instanceof ChatApiError && err.status === 409) {
                     setConversation((current) => (current ? { ...current, readOnly: true } : current));
@@ -89,7 +99,7 @@ export function useChat(swapRequestId: number) {
                 throw err;
             }
         },
-        [swapRequestId, addMessages],
+        [target, addMessages, onActivity],
     );
 
     return { conversation, messages, loading, loadError, connection, connectionError, send };

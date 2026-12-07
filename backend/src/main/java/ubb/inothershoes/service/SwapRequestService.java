@@ -9,7 +9,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import ubb.inothershoes.entity.Conversation;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
@@ -141,9 +140,7 @@ public class SwapRequestService {
 
         SwapRequest saved = swapRequestRepository.save(swapRequest);
 
-        Conversation conversation = new Conversation();
-        conversation.setSwapRequest(saved);
-        conversationRepository.save(conversation);
+        conversationRepository.insertIfMissing(userId, targetHome.getOwner().getId());
 
         return toResponse(saved);
     }
