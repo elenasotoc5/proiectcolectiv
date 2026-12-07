@@ -358,6 +358,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
         if (response.status === 401) {
             clearStoredAuth();
             onLogout?.();
+            return null;
         }
         if (!response.ok) {
             const error = await response.json().catch(() => null);
@@ -453,6 +454,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
 
             if (photoDraft !== undefined) {
                 const avatarUrl = await saveProfilePhoto(userId, photoDraft?.file ?? null);
+                if (avatarUrl === null) return;
                 setProfile((current) => ({ ...current, avatarUrl }));
             }
 

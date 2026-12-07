@@ -41,39 +41,44 @@ public class ProfilePhotoService {
 
   @Transactional
   public String upload(Long userId, MultipartFile file) {
-    User user = findOwnedUserForUpdate(userId);
+    requireOwner(userId);
     HomePhotoService.validateUploadSize(file);
     HomePhotoService.detectImageContentType(file);
 
-    String previousId = user.getAvatarPublicId();
     String publicId = "lifeswap/profiles/" + userId + "/" + UUID.randomUUID();
     String url = uploadToCloudinary(file, publicId);
     TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
       @Override
       public void afterCompletion(int status) {
-        deleteQuietly(status == STATUS_COMMITTED ? previousId : publicId);
+        if (status == STATUS_ROLLED_BACK) {
+          deleteQuietly(publicId);
+        }
       }
     });
 
+    User user = findUserForUpdate(userId);
+    String previousId = user.getAvatarPublicId();
     user.setAvatarPublicId(publicId);
     user.setAvatarUrl(url);
     user.setUpdatedAt(OffsetDateTime.now());
     userRepository.saveAndFlush(user);
+    deleteAfterCommit(previousId);
     return url;
   }
 
   @Transactional
   public void remove(Long userId) {
-    User user = findOwnedUserForUpdate(userId);
+    requireOwner(userId);
+    User user = findUserForUpdate(userId);
     String publicId = user.getAvatarPublicId();
     user.setAvatarPublicId(null);
     user.setAvatarUrl(null);
     user.setUpdatedAt(OffsetDateTime.now());
     userRepository.saveAndFlush(user);
-    deleteFromCloudinary(publicId);
+    deleteAfterCommit(publicId);
   }
 
-  private User findOwnedUserForUpdate(Long userId) {
+  private void requireOwner(Long userId) {
     var authentication = SecurityContextHolder.getContext().getAuthentication();
     if (authentication == null || !authentication.isAuthenticated()
         || !(authentication.getPrincipal() instanceof UserPrincipal principal)) {
@@ -82,8 +87,21 @@ public class ProfilePhotoService {
     if (!userId.equals(principal.getId())) {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "You can only change your own profile photo");
     }
+  }
+
+  private User findUserForUpdate(Long userId) {
     return userRepository.findByIdForUpdate(userId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+  }
+
+  private void deleteAfterCommit(String publicId) {
+    if (publicId == null) return;
+    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+      @Override
+      public void afterCommit() {
+        deleteQuietly(publicId);
+      }
+    });
   }
 
   private String uploadToCloudinary(MultipartFile file, String publicId) {

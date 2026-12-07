@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -80,10 +81,9 @@ class ProfilePhotoServiceTest {
 
   @Test
   void rejectsUnsupportedContentAndOversizedFiles() {
-    when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
     assertStatus(HttpStatus.BAD_REQUEST, () -> service.upload(1L, image(new byte[] {1, 2, 3})));
     assertStatus(HttpStatus.BAD_REQUEST, () -> service.upload(1L, image(new byte[5 * 1024 * 1024 + 1])));
-    verifyNoInteractions(cloudinary);
+    verifyNoInteractions(users, cloudinary);
   }
 
   @ParameterizedTest
@@ -95,7 +95,10 @@ class ProfilePhotoServiceTest {
 
     assertEquals(PHOTO_URL, user.getAvatarUrl());
     org.junit.jupiter.api.Assertions.assertTrue(user.getAvatarPublicId().startsWith("lifeswap/profiles/1/"));
-    verify(users).saveAndFlush(user);
+    var order = inOrder(uploader, users);
+    order.verify(uploader).upload(any(byte[].class), any());
+    order.verify(users).findByIdForUpdate(1L);
+    order.verify(users).saveAndFlush(user);
   }
 
   @Test
@@ -106,38 +109,80 @@ class ProfilePhotoServiceTest {
 
     service.upload(1L, image(jpeg()));
     verify(uploader, never()).destroy(eq(OLD_ID), any());
-    TransactionSynchronizationManager.getSynchronizations().getFirst()
-        .afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
+    TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
     verify(uploader).destroy(eq(OLD_ID), any());
 
     TransactionSynchronizationManager.clearSynchronization();
     TransactionSynchronizationManager.initSynchronization();
     service.upload(1L, image(jpeg()));
     String newId = user.getAvatarPublicId();
-    TransactionSynchronizationManager.getSynchronizations().getFirst()
-        .afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK);
+    TransactionSynchronizationManager.getSynchronizations().forEach(
+        synchronization -> synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
     verify(uploader).destroy(eq(newId), any());
   }
 
   @Test
-  void removalDeletesStoredAssetAndClearsProfilePhoto() throws IOException {
+  void cleansUpNewPhotoWhenUserCannotBeLocked() throws IOException {
+    prepareUpload();
+    when(users.findByIdForUpdate(1L)).thenReturn(Optional.empty());
+    when(uploader.destroy(anyString(), any())).thenReturn(Map.of("result", "ok"));
+
+    assertStatus(HttpStatus.NOT_FOUND, () -> service.upload(1L, image(jpeg())));
+    verify(users, never()).saveAndFlush(any());
+    verify(uploader, never()).destroy(anyString(), any());
+    TransactionSynchronizationManager.getSynchronizations().forEach(
+        synchronization -> synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+    verify(uploader).destroy(anyString(), any());
+  }
+
+  @Test
+  void removalClearsProfilePhotoAndDeletesStoredAssetAfterCommit() throws IOException {
     when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
     when(cloudinary.uploader()).thenReturn(uploader);
     when(uploader.destroy(eq(OLD_ID), any())).thenReturn(Map.of("result", "ok"));
     user.setAvatarPublicId(OLD_ID);
     user.setAvatarUrl(PHOTO_URL);
+    TransactionSynchronizationManager.initSynchronization();
 
     service.remove(1L);
 
     assertNull(user.getAvatarUrl());
     assertNull(user.getAvatarPublicId());
     verify(users).saveAndFlush(user);
+    verifyNoInteractions(cloudinary);
+    TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
     verify(uploader).destroy(eq(OLD_ID), any());
   }
 
   @Test
-  void reportsUploadAndDeletionErrors() throws IOException {
+  void removalKeepsStoredAssetOnRollback() {
     when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+    user.setAvatarPublicId(OLD_ID);
+    TransactionSynchronizationManager.initSynchronization();
+
+    service.remove(1L);
+    TransactionSynchronizationManager.getSynchronizations().forEach(
+        synchronization -> synchronization.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
+
+    verifyNoInteractions(cloudinary);
+  }
+
+  @Test
+  void cloudinaryDeletionFailureDoesNotFailCommittedRemoval() throws IOException {
+    when(users.findByIdForUpdate(1L)).thenReturn(Optional.of(user));
+    when(cloudinary.uploader()).thenReturn(uploader);
+    when(uploader.destroy(eq(OLD_ID), any())).thenReturn(Map.of("result", "error"));
+    user.setAvatarPublicId(OLD_ID);
+    TransactionSynchronizationManager.initSynchronization();
+
+    service.remove(1L);
+    TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+
+    verify(uploader).destroy(eq(OLD_ID), any());
+  }
+
+  @Test
+  void reportsUploadErrors() throws IOException {
     when(cloudinary.uploader()).thenReturn(uploader);
     when(uploader.upload(any(byte[].class), any())).thenThrow(new IOException());
     when(uploader.destroy(anyString(), any())).thenReturn(Map.of("result", "error"));
@@ -147,7 +192,6 @@ class ProfilePhotoServiceTest {
     assertStatus(HttpStatus.BAD_GATEWAY, () -> service.upload(1L, image(jpeg())));
     assertEquals(PHOTO_URL, user.getAvatarUrl());
     verify(users, never()).saveAndFlush(any());
-    assertStatus(HttpStatus.BAD_GATEWAY, () -> service.remove(1L));
   }
 
   private void prepareUpload() throws IOException {
