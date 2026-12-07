@@ -32,6 +32,12 @@ public class SwapRequest {
   @Column(nullable = false, length = 20)
   private SwapRequestStatus status = SwapRequestStatus.PENDING;
 
+  @Column(name = "requester_confirmed_completion", nullable = false)
+  private boolean requesterConfirmedCompletion;
+
+  @Column(name = "target_confirmed_completion", nullable = false)
+  private boolean targetConfirmedCompletion;
+
   @Column(name = "created_at", nullable = false, updatable = false)
   private OffsetDateTime createdAt = OffsetDateTime.now();
 
@@ -81,6 +87,22 @@ public class SwapRequest {
 
   public void setStatus(SwapRequestStatus status) {
     this.status = status;
+  }
+
+  public boolean isRequesterConfirmedCompletion() {
+    return requesterConfirmedCompletion;
+  }
+
+  public void setRequesterConfirmedCompletion(boolean requesterConfirmedCompletion) {
+    this.requesterConfirmedCompletion = requesterConfirmedCompletion;
+  }
+
+  public boolean isTargetConfirmedCompletion() {
+    return targetConfirmedCompletion;
+  }
+
+  public void setTargetConfirmedCompletion(boolean targetConfirmedCompletion) {
+    this.targetConfirmedCompletion = targetConfirmedCompletion;
   }
 
   public OffsetDateTime getCreatedAt() {

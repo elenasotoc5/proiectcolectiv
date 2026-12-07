@@ -2,6 +2,7 @@ package ubb.inothershoes.service;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.User;
+import ubb.inothershoes.event.UserRegisteredEvent;
 import ubb.inothershoes.model.LoginRequest;
 import ubb.inothershoes.model.RegisterRequest;
 import ubb.inothershoes.model.UserResponse;
@@ -25,12 +27,17 @@ public class AuthService {
   private final UserRepository userRepository;
   private final PasswordEncoder passwordEncoder;
   private final JwtService jwtService;
+  private final ApplicationEventPublisher eventPublisher;
 
   public AuthService(
-      UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
+      UserRepository userRepository,
+      PasswordEncoder passwordEncoder,
+      JwtService jwtService,
+      ApplicationEventPublisher eventPublisher) {
     this.userRepository = userRepository;
     this.passwordEncoder = passwordEncoder;
     this.jwtService = jwtService;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional
@@ -63,6 +70,7 @@ public class AuthService {
     }
 
     UserResponse response = createUserResponse(saved);
+    eventPublisher.publishEvent(new UserRegisteredEvent(saved.getId()));
     return response;
   }
 

@@ -80,7 +80,7 @@ public class HomeController implements HomesApi {
   @Override
   public ResponseEntity<HomeResponse> getHomeById(Long homeId) {
 
-    HomeResponse response = homeService.getHomeById(homeId);
+    HomeResponse response = homeService.getListedHomeById(homeId);
 
     return ResponseEntity.ok(response);
   }

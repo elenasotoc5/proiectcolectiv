@@ -95,6 +95,58 @@ paths:
               schema:
                 $ref: "./models.yaml#/components/schemas/ErrorResponse"
 
+  /api/v1/auth/verify-email:
+    post:
+      summary: Verify an email address using its single-use token
+      operationId: verifyEmail
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./models.yaml#/components/schemas/EmailVerificationRequest"
+      responses:
+        "200":
+          description: Email verified successfully
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/EmailVerificationResponse"
+        "400":
+          description: Missing, unknown, expired, or already-used token
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ErrorResponse"
+
+  /api/v1/auth/resend-verification:
+    post:
+      summary: Resend an email verification link
+      operationId: resendVerification
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "./models.yaml#/components/schemas/ResendVerificationRequest"
+      responses:
+        "200":
+          description: Generic response, including for unknown, verified, or rate-limited addresses
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/EmailVerificationResponse"
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ErrorResponse"
+
   /api/v1/users/{userId}/profile:
     get:
       summary: Get user profile, preferences, and host activities
@@ -284,7 +336,7 @@ paths:
       tags:
         - Homes
       operationId: deleteHome
-      summary: Delete an existing home
+      summary: Withdraw a home from active listings and preserve its swap and review history
       security:
         - bearerAuth: []
       parameters:
@@ -296,7 +348,7 @@ paths:
             format: int64
       responses:
         "204":
-          description: Home deleted successfully
+          description: Home withdrawn successfully
         "401":
           description: Authentication required
         "403":
@@ -1027,6 +1079,143 @@ paths:
           description: Swap request not found
         '409':
           description: Only pending swap requests can be rejected
+
+  /api/v1/users/{userId}/reviews:
+    get:
+      tags:
+        - Reviews
+      operationId: getUserReviews
+      summary: Get reviews and rating summary for a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: User reviews retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ReviewSummaryResponse'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ErrorResponse'
+
+  /api/v1/swap-requests/{swapRequestId}/reviews:
+    post:
+      tags:
+        - Reviews
+      operationId: createReview
+      summary: Create a review for a completed swap
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: swapRequestId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './models.yaml#/components/schemas/CreateReviewRequest'
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ReviewResponse'
+        '400':
+          description: Invalid rating or comment
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: User is not a participant in this swap
+        '404':
+          description: Swap request not found
+        '409':
+          description: Swap is not completed or review already exists
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ErrorResponse'
+
+  /api/v1/swap-requests/{swapRequestId}/cancel:
+    post:
+      tags:
+        - SwapRequests
+      operationId: cancelSwapRequest
+      summary: Cancel a pending swap request sent by the authenticated user
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: swapRequestId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Swap request cancelled
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/SwapRequestResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Only the requester may cancel a swap request
+        '404':
+          description: Swap request not found
+        '409':
+          description: Only pending swap requests can be cancelled
+
+  /api/v1/swap-requests/{swapRequestId}/complete:
+    post:
+      tags:
+        - SwapRequests
+      operationId: confirmSwapCompletion
+      summary: Confirm completion as a swap participant
+      description: An accepted swap becomes eligible on the day after its agreed end date. Each participant can confirm independently. The second confirmation completes the swap. Repeated confirmations return the current swap state.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: swapRequestId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Current swap status and confirmation progress
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/SwapRequestResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Only swap participants may confirm completion
+        '404':
+          description: Swap request not found
+        '409':
+          description: The swap is ineligible for completion
 
 components:
   securitySchemes:

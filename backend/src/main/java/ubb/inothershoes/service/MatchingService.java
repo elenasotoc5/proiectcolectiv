@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -66,7 +68,7 @@ public class MatchingService {
         }
 
         List<MatchResponse> matches = new ArrayList<>();
-        for (Home candidate : homeRepository.findAll()) {
+        for (Home candidate : homeRepository.findAllByArchivedFalse()) {
             if (candidate.getOwner().getId().equals(currentUser.getId())) {
                 continue;
             }
@@ -88,6 +90,7 @@ public class MatchingService {
             matches.add(new MatchResponse()
                     .homeId(candidate.getId())
                     .ownerId(candidate.getOwner().getId())
+                    .ownerName(ownerName(candidate.getOwner()))
                     .title(candidate.getTitle())
                     .city(candidate.getCity())
                     .county(candidate.getCounty())
@@ -96,6 +99,14 @@ public class MatchingService {
                     .possibleSwapPeriods(possiblePeriods));
         }
         return matches;
+    }
+
+    private static String ownerName(User owner) {
+        String name = Stream.of(owner.getFirstName(), owner.getLastName())
+                .filter(value -> value != null && !value.isBlank())
+                .map(String::trim)
+                .collect(Collectors.joining(" "));
+        return name.isEmpty() ? "Homeowner" : name;
     }
 
     private static boolean containsCounty(Set<String> counties, String county) {

@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import HomePage from "@/features/homepage/HomePage";
+import HelpFaqPage from "@/features/help/HelpFaqPage";
 import RegisterPage from "@/features/auth/RegisterPage";
 import LoginPage from "@/features/auth/LoginPage";
+import EmailVerificationPage from "@/features/auth/EmailVerificationPage";
 import ProfilePage from "@/features/profile/ProfilePage";
 import AddHomePage from "@/features/home/AddHomePage";
 import MatchesPage from "@/features/matches/MatchesPage";
@@ -14,16 +17,25 @@ import DashboardSidebar, {
     type DashboardView,
 } from "@/components/layout/DashboardSidebar";
 import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
-import { useLocation, useNavigate } from "react-router-dom";
 import TermsAndConditionsPage from "@/features/terms/TermsAndConditionsPage";
 
-type AppView = "home" | "login" | "register" | DashboardView;
+type AppView = "home" | "login" | "register" | "email-verification" | Exclude<DashboardView, "help">;
 
 function App() {
     const location = useLocation();
     const navigate = useNavigate();
+    const searchParams = new URLSearchParams(location.search);
+    const hasVerificationToken = searchParams.has("token");
+    const isPublicHelp = !hasVerificationToken && searchParams.get("view") === "help";
     const [selectedLikedHomeId, setSelectedLikedHomeId] = useState<number | null>(null);
+    const [selectedMatchHomeId, setSelectedMatchHomeId] = useState<number | null>(null);
+    const [verificationEmail, setVerificationEmail] = useState("");
+    const [showDashboardHelp, setShowDashboardHelp] = useState(false);
     const [currentView, setCurrentView] = useState<AppView>(() => {
+        if (hasVerificationToken) {
+            return "email-verification";
+        }
+
         if (!isUserAuthenticated()) {
             return "home";
         }
@@ -32,6 +44,7 @@ function App() {
 
         const validViews: AppView[] = [
             "home",
+            "email-verification",
             "dashboard",
             "explore",
             "liked-homes",
@@ -49,8 +62,10 @@ function App() {
     });
 
     useEffect(() => {
-        sessionStorage.setItem("currentView", currentView);
-    }, [currentView]);
+        if (!isPublicHelp) {
+            sessionStorage.setItem("currentView", currentView);
+        }
+    }, [currentView, isPublicHelp]);
 
     if (location.pathname === "/terms") {
         return <TermsAndConditionsPage onNavigateBack={() => navigate("/")} />;
@@ -59,6 +74,7 @@ function App() {
     const handleLogout = () => {
         clearStoredAuth();
         sessionStorage.removeItem("currentView");
+        setShowDashboardHelp(false);
         setCurrentView("home");
     };
 
@@ -68,9 +84,30 @@ function App() {
             return;
         }
 
+        if (view === "help") {
+            setShowDashboardHelp(true);
+            return;
+        }
+
+        setShowDashboardHelp(false);
         setSelectedLikedHomeId(null);
+        setSelectedMatchHomeId(null);
         setCurrentView(view);
     };
+
+    if (isPublicHelp) {
+        return (
+            <HelpFaqPage onNavigateBack={() => {
+                setCurrentView("home");
+                if (location.state?.fromHome === true) {
+                    navigate(-1);
+                } else {
+                    searchParams.delete("view");
+                    navigate({ pathname: location.pathname, search: searchParams.toString() }, { replace: true });
+                }
+            }} />
+        );
+    }
 
     if (currentView === "register") {
         return (
@@ -88,7 +125,21 @@ function App() {
             <LoginPage
                 onNavigateBack={() => setCurrentView("home")}
                 onNavigateToRegister={() => setCurrentView("register")}
+                onNavigateToEmailVerification={(email) => {
+                    setVerificationEmail(email);
+                    setCurrentView("email-verification");
+                }}
                 onLoginSuccess={() => navigateToProtectedPage("dashboard")}
+            />
+        );
+    }
+
+    if (currentView === "email-verification") {
+        return (
+            <EmailVerificationPage
+                onNavigateBack={() => setCurrentView("home")}
+                onNavigateToLogin={() => setCurrentView("login")}
+                initialEmail={verificationEmail}
             />
         );
     }
@@ -110,12 +161,16 @@ function App() {
             <LoginPage
                 onNavigateBack={() => setCurrentView("home")}
                 onNavigateToRegister={() => setCurrentView("register")}
+                onNavigateToEmailVerification={(email) => {
+                    setVerificationEmail(email);
+                    setCurrentView("email-verification");
+                }}
                 onLoginSuccess={() => navigateToProtectedPage("dashboard")}
             />
         );
     }
 
-    const pageTitles: Record<Exclude<DashboardView, "profile">, string> = {
+    const pageTitles: Record<Exclude<DashboardView, "profile" | "help">, string> = {
         dashboard: "Dashboard",
         explore: "Explore Homes",
         matches: "My Matches",
@@ -127,13 +182,17 @@ function App() {
     return (
         <div className="flex min-h-screen bg-background">
             <DashboardSidebar
-                currentView={currentView}
+                currentView={showDashboardHelp ? "help" : currentView}
                 onNavigate={navigateToProtectedPage}
                 onLogout={handleLogout}
             />
 
             <div className="min-w-0 flex-1">
-                {currentView === "profile" ? (
+                {showDashboardHelp ? (
+                    <div className="pt-8 md:pt-0">
+                        <HelpFaqPage backLabel="Back" onNavigateBack={() => setShowDashboardHelp(false)} />
+                    </div>
+                ) : currentView === "profile" ? (
                     <ProfilePage
                         onLogout={handleLogout}
                         onNavigate={navigateToProtectedPage}
@@ -141,10 +200,20 @@ function App() {
                 ) : currentView === "my-home" ? (
                     <AddHomePage />
                 ) : currentView === "matches" ? (
-                    <MatchesPage
-                        onNavigate={navigateToProtectedPage}
-                        onLogout={handleLogout}
-                    />
+                    selectedMatchHomeId !== null ? (
+                        <HomeDetailsPage
+                            homeId={selectedMatchHomeId}
+                            isOwner={false}
+                            backLabel="Back to My Matches"
+                            onBack={() => setSelectedMatchHomeId(null)}
+                        />
+                    ) : (
+                        <MatchesPage
+                            onNavigate={navigateToProtectedPage}
+                            onViewHome={setSelectedMatchHomeId}
+                            onLogout={handleLogout}
+                        />
+                    )
                 ) : currentView === "dashboard" ? (
                     <DashboardPage
                         onNavigate={navigateToProtectedPage}

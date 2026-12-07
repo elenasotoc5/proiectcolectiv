@@ -8,17 +8,18 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.OffsetDateTime;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.User;
+import ubb.inothershoes.event.UserRegisteredEvent;
 import ubb.inothershoes.model.RegisterRequest;
 import ubb.inothershoes.repository.UserRepository;
 import ubb.inothershoes.security.JwtService;
@@ -31,6 +32,8 @@ class AuthServiceTest {
   @Mock private PasswordEncoder passwordEncoder;
 
   @Mock private JwtService jwtService;
+
+  @Mock private ApplicationEventPublisher eventPublisher;
 
   @InjectMocks private AuthService authService;
 
@@ -45,10 +48,11 @@ class AuthServiceTest {
     assertTermsAcceptanceIsRejected(request);
 
     verify(userRepository, never()).saveAndFlush(any(User.class));
+    verify(eventPublisher, never()).publishEvent(any(Object.class));
   }
 
   @Test
-  void register_whenTermsAreAccepted_persistsAcceptanceTimestampAndVersion() {
+  void register_whenTermsAreAccepted_persistsAcceptanceAndPublishesRegistrationEvent() {
     RegisterRequest request = validRequest();
     request.setTermsAccepted(true);
     when(userRepository.existsByEmail("jane@example.com")).thenReturn(false);
@@ -57,7 +61,7 @@ class AuthServiceTest {
         .thenAnswer(
             invocation -> {
               User saved = invocation.getArgument(0);
-              saved.setId(1L);
+              saved.setId(42L);
               return saved;
             });
 
@@ -71,6 +75,7 @@ class AuthServiceTest {
     assertThat(savedUser.getTermsAcceptedAt())
         .isBetween(beforeRegistration, afterRegistration);
     assertThat(savedUser.getTermsVersion()).isEqualTo(AuthService.TERMS_VERSION);
+    verify(eventPublisher).publishEvent(new UserRegisteredEvent(42L));
   }
 
   private static RegisterRequest validRequest() {

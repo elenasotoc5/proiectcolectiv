@@ -121,7 +121,7 @@ class HomeAvailabilityServiceTest {
     void getHomeAvailability_shouldReturnAvailabilityPeriods() {
         HomeAvailability availability = createAvailability();
 
-        when(homeRepository.existsById(homeId)).thenReturn(true);
+        when(homeRepository.existsByIdAndArchivedFalse(homeId)).thenReturn(true);
 
         when(homeAvailabilityRepository
                 .findByHome_IdOrderByStartDateAsc(homeId))
@@ -142,7 +142,7 @@ class HomeAvailabilityServiceTest {
 
     @Test
     void getHomeAvailability_shouldReturnEmptyList_whenNoAvailabilityExists() {
-        when(homeRepository.existsById(homeId)).thenReturn(true);
+        when(homeRepository.existsByIdAndArchivedFalse(homeId)).thenReturn(true);
 
         when(homeAvailabilityRepository
                 .findByHome_IdOrderByStartDateAsc(homeId))
@@ -156,7 +156,7 @@ class HomeAvailabilityServiceTest {
 
     @Test
     void getHomeAvailability_shouldThrowNotFound_whenHomeDoesNotExist() {
-        when(homeRepository.existsById(homeId)).thenReturn(false);
+        when(homeRepository.existsByIdAndArchivedFalse(homeId)).thenReturn(false);
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
@@ -501,8 +501,8 @@ class HomeAvailabilityServiceTest {
     void createHomeAvailability_shouldRejectConfirmedReservationOverlap() {
         CreateHomeAvailabilityRequest request = createRequest(startDate, endDate);
         when(homeRepository.findByIdForUpdate(homeId)).thenReturn(Optional.of(home));
-        when(swapRequestRepository.existsConflictingAcceptedSwap(
-                List.of(homeId), startDate, endDate, ubb.inothershoes.entity.SwapRequestStatus.ACCEPTED))
+        when(swapRequestRepository.existsConflictingReservation(
+                List.of(homeId), startDate, endDate, ubb.inothershoes.entity.SwapRequestStatus.RESERVED_STATUSES))
                 .thenReturn(true);
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
@@ -518,9 +518,9 @@ class HomeAvailabilityServiceTest {
         HomeAvailability availability = createAvailability();
         when(homeRepository.findByIdForUpdate(homeId)).thenReturn(Optional.of(home));
         when(homeAvailabilityRepository.findById(availabilityId)).thenReturn(Optional.of(availability));
-        when(swapRequestRepository.existsConflictingAcceptedSwap(
+        when(swapRequestRepository.existsConflictingReservation(
                 List.of(homeId), request.getStartDate(), request.getEndDate(),
-                ubb.inothershoes.entity.SwapRequestStatus.ACCEPTED))
+                ubb.inothershoes.entity.SwapRequestStatus.RESERVED_STATUSES))
                 .thenReturn(true);
 
         ResponseStatusException error = assertThrows(ResponseStatusException.class,
@@ -535,7 +535,7 @@ class HomeAvailabilityServiceTest {
     void getHomeAvailability_shouldAllowVisitorsToSeeFreePeriods() {
         authenticateAs(999L);
         HomeAvailability availability = createAvailability();
-        when(homeRepository.existsById(homeId)).thenReturn(true);
+        when(homeRepository.existsByIdAndArchivedFalse(homeId)).thenReturn(true);
         when(homeAvailabilityRepository.findByHome_IdOrderByStartDateAsc(homeId))
                 .thenReturn(List.of(availability));
 

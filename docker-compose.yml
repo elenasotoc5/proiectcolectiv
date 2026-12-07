@@ -42,6 +42,13 @@ services:
       DB_USER: ${DB_USER}
       DB_PASS: ${DB_PASS}
       HOME_UPLOAD_DIR: /app/uploads
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      APP_FRONTEND_URL: ${APP_FRONTEND_URL:-http://localhost:5173}
+      APP_MAIL_LOG_VERIFICATION_LINKS: ${APP_MAIL_LOG_VERIFICATION_LINKS:-true}
     volumes:
       - home_photos:/app/uploads
     networks:
