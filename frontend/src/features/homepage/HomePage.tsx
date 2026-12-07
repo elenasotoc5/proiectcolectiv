@@ -8,6 +8,7 @@ import {
     ShieldCheck,
     UsersRound,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import "./HomePage.css";
 import terraceImage from '../../assets/terasa.jpg';
@@ -16,7 +17,6 @@ import aboutImage from '../../assets/cabana.jpg';
 interface HomePageProps {
     isLoggedIn?: boolean;
     onGetStartedClick?: () => void;
-    onLearnMoreClick?: () => void;
     onSignInClick?: () => void;
     onProfileClick?: () => void;
     onLogout?: () => void;
@@ -64,7 +64,6 @@ const steps = [
 export default function HomePage({
                                      isLoggedIn = false,
                                      onGetStartedClick,
-                                     onLearnMoreClick,
                                      onSignInClick,
                                      onProfileClick,
                                      onLogout,
@@ -179,8 +178,10 @@ export default function HomePage({
                     ))}
                 </div>
                 <div className="mt-8 text-center">
-                    <Button className="min-h-11 rounded-full px-5 text-sm" onClick={onLearnMoreClick}>
-                        Learn More <ArrowRight size={18} aria-hidden="true" />
+                    <Button asChild className="min-h-11 rounded-full px-5 text-sm">
+                        <Link to="?view=help" state={{ fromHome: true }}>
+                            Learn More <ArrowRight size={18} aria-hidden="true" />
+                        </Link>
                     </Button>
                 </div>
             </section>

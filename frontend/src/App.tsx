@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import HomePage from "@/features/homepage/HomePage";
 import HelpFaqPage from "@/features/help/HelpFaqPage";
 import RegisterPage from "@/features/auth/RegisterPage";
@@ -17,15 +18,20 @@ import DashboardSidebar, {
 } from "@/components/layout/DashboardSidebar";
 import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
 
-type AppView = "home" | "public-help" | "login" | "register" | "email-verification" | Exclude<DashboardView, "help">;
+type AppView = "home" | "login" | "register" | "email-verification" | Exclude<DashboardView, "help">;
 
 function App() {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const searchParams = new URLSearchParams(location.search);
+    const hasVerificationToken = searchParams.has("token");
+    const isPublicHelp = !hasVerificationToken && searchParams.get("view") === "help";
     const [selectedLikedHomeId, setSelectedLikedHomeId] = useState<number | null>(null);
     const [selectedMatchHomeId, setSelectedMatchHomeId] = useState<number | null>(null);
     const [verificationEmail, setVerificationEmail] = useState("");
     const [showDashboardHelp, setShowDashboardHelp] = useState(false);
     const [currentView, setCurrentView] = useState<AppView>(() => {
-        if (new URLSearchParams(window.location.search).has("token")) {
+        if (hasVerificationToken) {
             return "email-verification";
         }
 
@@ -55,10 +61,10 @@ function App() {
     });
 
     useEffect(() => {
-        if (currentView !== "public-help") {
+        if (!isPublicHelp) {
             sessionStorage.setItem("currentView", currentView);
         }
-    }, [currentView]);
+    }, [currentView, isPublicHelp]);
 
     const handleLogout = () => {
         clearStoredAuth();
@@ -83,6 +89,20 @@ function App() {
         setSelectedMatchHomeId(null);
         setCurrentView(view);
     };
+
+    if (isPublicHelp) {
+        return (
+            <HelpFaqPage onNavigateBack={() => {
+                setCurrentView("home");
+                if (location.state?.fromHome === true) {
+                    navigate(-1);
+                } else {
+                    searchParams.delete("view");
+                    navigate({ pathname: location.pathname, search: searchParams.toString() }, { replace: true });
+                }
+            }} />
+        );
+    }
 
     if (currentView === "register") {
         return (
@@ -119,16 +139,11 @@ function App() {
         );
     }
 
-    if (currentView === "public-help") {
-        return <HelpFaqPage onNavigateBack={() => setCurrentView("home")} />;
-    }
-
     if (currentView === "home") {
         return (
             <HomePage
                 isLoggedIn={isUserAuthenticated()}
                 onGetStartedClick={() => setCurrentView("register")}
-                onLearnMoreClick={() => setCurrentView("public-help")}
                 onSignInClick={() => setCurrentView("login")}
                 onProfileClick={() => navigateToProtectedPage("profile")}
                 onLogout={handleLogout}
