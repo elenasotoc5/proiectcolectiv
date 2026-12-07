@@ -15,6 +15,20 @@ export interface LikedHome {
     primaryPhotoUrl?: string | null;
 }
 
+export interface MutualHomeMatch {
+    yourHome: LikedHome;
+    matchedHome: LikedHome;
+}
+
+export function isLikedHome(value: unknown): value is LikedHome {
+    return typeof value === "object" && value !== null
+        && "id" in value && typeof value.id === "number"
+        && "ownerId" in value && typeof value.ownerId === "number"
+        && "title" in value && typeof value.title === "string"
+        && "city" in value && typeof value.city === "string"
+        && (!("primaryPhotoUrl" in value) || value.primaryPhotoUrl == null || typeof value.primaryPhotoUrl === "string");
+}
+
 async function checkResponse(response: Response, fallback: string): Promise<void> {
     if (response.ok) return;
     const body: unknown = await response.json().catch(() => null);
@@ -35,12 +49,25 @@ export async function getLikedHomes(signal?: AbortSignal): Promise<LikedHome[]> 
     return data as LikedHome[];
 }
 
-export async function likeHome(homeId: number): Promise<void> {
+export async function likeHome(homeId: number): Promise<MutualHomeMatch | null> {
     const response = await fetch(`${API_URL}/api/v1/homes/${homeId}/like`, {
         method: "POST",
         headers: getAuthHeaders(),
     });
     await checkResponse(response, "Could not like home");
+    if (response.status === 204) return null;
+
+    const result: unknown = await response.json();
+    if (typeof result === "object" && result !== null && "match" in result && result.match != null) {
+        const match = result.match;
+        if (typeof match === "object" && "yourHome" in match && "matchedHome" in match
+            && isLikedHome(match.yourHome) && isLikedHome(match.matchedHome)) {
+            return { yourHome: match.yourHome, matchedHome: match.matchedHome };
+        }
+        throw new Error("Invalid mutual match response");
+    }
+
+    return null;
 }
 
 export async function unlikeHome(homeId: number): Promise<void> {

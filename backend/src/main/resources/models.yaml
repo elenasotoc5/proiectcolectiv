@@ -394,6 +394,23 @@ components:
           format: date
           example: "2026-12-07"
 
+    MutualHomeMatch:
+      type: object
+      required:
+        - yourHome
+        - matchedHome
+      properties:
+        yourHome:
+          $ref: '#/components/schemas/HomeResponse'
+        matchedHome:
+          $ref: '#/components/schemas/HomeResponse'
+
+    HomeLikeResult:
+      type: object
+      properties:
+        match:
+          $ref: '#/components/schemas/MutualHomeMatch'
+
     MatchResponse:
       type: object
       required:

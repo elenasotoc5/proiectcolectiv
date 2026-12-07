@@ -298,7 +298,36 @@
     }
 }
 
+@media (prefers-reduced-motion: no-preference) {
+    .explore-match-heart {
+        animation: explore-match-heart 550ms ease-out both;
+    }
+
+    .explore-match-home {
+        animation: explore-match-home 400ms 80ms ease-out both;
+    }
+
+    .explore-match-home + .explore-match-home {
+        animation-delay: 150ms;
+    }
+}
+
+@keyframes explore-match-heart {
+    0% { opacity: 0; transform: scale(0.65); }
+    60% { opacity: 1; transform: scale(1.2); }
+    100% { transform: scale(1); }
+}
+
+@keyframes explore-match-home {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
+    .explore-match-dialog {
+        animation: none;
+    }
+
     .explore-search-input,
     .explore-county-select,
     .explore-county-select > svg:last-child,
