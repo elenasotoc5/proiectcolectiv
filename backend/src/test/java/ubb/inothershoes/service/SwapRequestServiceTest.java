@@ -510,6 +510,7 @@ class SwapRequestServiceTest {
         User user = new User();
         user.setId(id);
         user.setEmail("user" + id + "@example.com");
+        user.setEmailVerified(true);
         return user;
     }
 
@@ -616,5 +617,27 @@ class SwapRequestServiceTest {
         when(availabilityRepository.findOverlappingPeriods(home.getId(), start, start.plusDays(6)))
                 .thenReturn(List.of(availability));
     }
+
+    @Test
+    void rejectsSwapRequestWhenEmailIsNotVerified() {
+        User unverifiedUser = user(1L);
+        unverifiedUser.setEmailVerified(false);
+
+        UserPrincipal principal = UserPrincipal.create(unverifiedUser);
+
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(
+                    principal, null, principal.getAuthorities()));
+
+        assertStatus(
+            HttpStatus.FORBIDDEN,
+            request(myHome, otherHome, start));
+
+        verifyNoInteractions(
+            homeRepository,
+            availabilityRepository,
+            swapRequestRepository,
+            conversationRepository);
+}
 
 }

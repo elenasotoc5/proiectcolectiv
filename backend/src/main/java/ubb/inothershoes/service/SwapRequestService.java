@@ -78,6 +78,7 @@ public class SwapRequestService {
     @Transactional
     public SwapRequestResponse createSwapRequest(CreateSwapRequestRequest request) {
         Long userId = authenticatedUserId();
+        requireVerifiedEmail();
         LocalDate startDate = request.getStartDate();
         LocalDate endDate = startDate.plusDays(SwapRequest.SWAP_DAYS - 1L);
 
@@ -323,6 +324,24 @@ public class SwapRequestService {
         }
         return principal.getId();
     }
+    private void requireVerifiedEmail() {
+    Authentication auth =
+            SecurityContextHolder.getContext().getAuthentication();
+
+    if (auth == null
+            || !(auth.getPrincipal() instanceof UserPrincipal principal)
+            || principal.getId() == null) {
+        throw new ResponseStatusException(
+                HttpStatus.UNAUTHORIZED,
+                "Authentication required");
+    }
+
+    if (!principal.isEmailVerified()) {
+        throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "You must verify your email before creating swap requests");
+    }
+}
 
     private SwapRequestResponse toResponse(SwapRequest swapRequest) {
         return new SwapRequestResponse()
