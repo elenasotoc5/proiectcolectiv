@@ -28,6 +28,7 @@ const explore = {
     swipeAgain: "Swipe Again",
     viewAllCounties: "View All Counties",
     position: "Home {{current}} of {{total}}",
+    previousHome: "Previous home",
     passLabel: "Pass home",
     passTitle: "Pass (Swipe Left)",
     likeLabel: "Like home",
