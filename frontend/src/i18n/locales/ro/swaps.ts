@@ -87,6 +87,9 @@ const swaps: Messages<typeof en> = {
         sent: "Trimise",
         received: "Primite",
     },
+    sectionToggle_one: "{{title}}, {{count}} cerere",
+    sectionToggle_few: "{{title}}, {{count}} cereri",
+    sectionToggle_other: "{{title}}, {{count}} de cereri",
     sectionEmpty: {
         upcoming: "Niciun schimb viitor.",
         ongoing: "Niciun schimb în desfășurare.",

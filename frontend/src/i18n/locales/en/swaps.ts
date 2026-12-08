@@ -83,6 +83,8 @@ const swaps = {
         sent: "Sent",
         received: "Received",
     },
+    sectionToggle_one: "{{title}}, {{count}} request",
+    sectionToggle_other: "{{title}}, {{count}} requests",
     sectionEmpty: {
         upcoming: "No upcoming exchanges yet.",
         ongoing: "No ongoing exchanges yet.",

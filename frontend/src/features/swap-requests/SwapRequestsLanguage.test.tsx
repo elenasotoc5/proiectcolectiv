@@ -53,8 +53,9 @@ afterEach(async () => {
 it("keeps an unsent chat message when the language is switched", async () => {
     const fetchMock = mockApi();
     render(<SwapRequestsPage />);
-    const heading = await screen.findByRole("heading", { name: en.swaps.sections.sent });
-    fireEvent.click(within(heading.closest("section")!).getAllByRole("button")[0]);
+    const toggle = await screen.findByRole("button", { name: new RegExp(`^${en.swaps.sections.sent},`) });
+    fireEvent.click(toggle);
+    fireEvent.click(await within(toggle.closest("section")!).findByRole("button", { name: /^Your home/ }));
 
     const draft = await screen.findByRole("textbox", { name: en.chat.messageLabel });
     fireEvent.change(draft, { target: { value: "Salut! Mai este disponibilă?" } });
@@ -74,6 +75,7 @@ it("shows swap request API errors in the selected language and re-translates the
     await act(() => i18n.changeLanguage("ro"));
     render(<SwapRequestsPage />);
 
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${ro.swaps.sections.sent},`) }));
     fireEvent.click(await screen.findByRole("button", { name: ro.common.cancel }));
 
     expect((await screen.findByRole("alert")).textContent).toBe(ro.apiErrors.onlyPendingCancel);
