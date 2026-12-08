@@ -19,6 +19,7 @@ import DashboardSidebar, {
     type DashboardView,
 } from "@/components/layout/DashboardSidebar";
 import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
+import TermsAndConditionsPage from "@/features/terms/TermsAndConditionsPage";
 import "./App.css";
 
 type AppView = "home" | "login" | "register" | "email-verification" | Exclude<DashboardView, "help">;
@@ -82,6 +83,11 @@ function App() {
         setInitialConversationId(null);
         setCurrentView("home");
     }, []);
+
+    // Keep this route after all hooks so hook order stays consistent.
+    if (location.pathname === "/terms") {
+        return <TermsAndConditionsPage onNavigateBack={() => navigate("/")} />;
+    }
 
     const navigateToProtectedPage = (view: DashboardView) => {
         if (!isUserAuthenticated()) {

@@ -17,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Link } from "react-router-dom";
 import terraceImage from "../../assets/terasa.jpg";
 import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
@@ -42,6 +44,7 @@ export default function RegisterPage({
         email: "",
         password: "",
         confirmPassword: "",
+        termsAccepted: false,
     });
     const [errorMessage, setErrorMessage] = useLocalizedMessage();
     const [successMessage, setSuccessMessage] = useLocalizedMessage();
@@ -81,6 +84,11 @@ export default function RegisterPage({
             return false;
         }
 
+        if (!formData.termsAccepted) {
+            setErrorMessage(() => i18n.t("terms.mustAccept"));
+            return false;
+        }
+
         return true;
     };
 
@@ -104,6 +112,7 @@ export default function RegisterPage({
                     lastName: formData.lastName.trim(),
                     email: formData.email.trim(),
                     password: formData.password,
+                    termsAccepted: formData.termsAccepted,
                 }),
             });
 
@@ -125,6 +134,7 @@ export default function RegisterPage({
                 email: "",
                 password: "",
                 confirmPassword: "",
+                termsAccepted: false,
             });
         } catch (err) {
             console.error("Registration request error:", err);
@@ -335,7 +345,43 @@ export default function RegisterPage({
                                 </div>
                             </div>
 
-                            <Button type="submit" disabled={isLoading} className="mt-2 h-12 w-full rounded-xl bg-emerald-800 text-base font-semibold shadow-lg shadow-emerald-900/10 transition hover:bg-emerald-900">
+                            <div className="flex items-start gap-2">
+                                <Checkbox
+                                    id="termsAccepted"
+                                    checked={formData.termsAccepted}
+                                    onCheckedChange={(checked) => {
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            termsAccepted: checked === true,
+                                        }));
+                                        setErrorMessage(null);
+                                    }}
+                                    disabled={isLoading}
+                                    aria-describedby="terms-description"
+                                />
+                                <Label
+                                    htmlFor="termsAccepted"
+                                    id="terms-description"
+                                    className="text-sm leading-5 font-normal"
+                                >
+                                    {t("terms.acceptPrefix")}{" "}
+                                    <Link
+                                        to="/terms"
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-semibold text-primary underline-offset-4 hover:underline"
+                                    >
+                                        {t("terms.link")}
+                                    </Link>
+                                    {t("terms.acceptSuffix")}
+                                </Label>
+                            </div>
+
+                            <Button
+                                type="submit"
+                                disabled={isLoading}
+                                className="mt-2 h-12 w-full rounded-xl bg-emerald-800 text-base font-semibold shadow-lg shadow-emerald-900/10 transition hover:bg-emerald-900"
+                            >
                                 {isLoading ? (
                                     <>
                                         <Loader2 className="mr-2 size-4 animate-spin" />

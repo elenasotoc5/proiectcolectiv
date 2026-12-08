@@ -208,6 +208,9 @@ export default function HomePage({
                     <span>LifeSwap</span>
                 </a>
                 <p>{t("landing.footer")}</p>
+                <Link to="/terms" className="landing-footer-terms">
+                    {t("terms.link")}
+                </Link>
             </footer>
         </main>
     );

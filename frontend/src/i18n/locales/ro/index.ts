@@ -17,6 +17,7 @@ import nav from "./nav";
 import photos from "./photos";
 import profile from "./profile";
 import swaps from "./swaps";
+import terms from "./terms";
 
 import type en from "../en";
 import type { Messages } from "../types";
@@ -41,6 +42,7 @@ const ro: Messages<typeof en> = {
     photos,
     profile,
     swaps,
+    terms,
 };
 
 export default ro;

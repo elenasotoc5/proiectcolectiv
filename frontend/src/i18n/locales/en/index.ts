@@ -17,6 +17,7 @@ import nav from "./nav";
 import photos from "./photos";
 import profile from "./profile";
 import swaps from "./swaps";
+import terms from "./terms";
 
 const en = {
     apiErrors,
@@ -38,6 +39,7 @@ const en = {
     photos,
     profile,
     swaps,
+    terms,
 };
 
 export default en;
