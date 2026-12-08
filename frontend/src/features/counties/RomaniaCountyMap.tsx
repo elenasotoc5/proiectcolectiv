@@ -169,6 +169,8 @@ export default function RomaniaCountyMap({
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [hoveredId, setHoveredId] = useState<string | null>(null);
+    const [focusedId, setFocusedId] = useState<string | null>(null);
+    const [activatedId, setActivatedId] = useState<string | null>(null);
 
     useEffect(() => {
         let isMounted = true;
@@ -190,8 +192,10 @@ export default function RomaniaCountyMap({
     }, []);
 
     const selected = new Set(selectedCounties.map((county) => county.trim().toUpperCase()));
+    const activeCounty = countyById.get(hoveredId ?? focusedId ?? activatedId ?? "");
 
-    const toggle = (id: string) => {
+    const activate = (id: string) => {
+        setActivatedId(id);
         if (disabled) return;
         onToggle(id);
     };
@@ -210,6 +214,9 @@ export default function RomaniaCountyMap({
 
             {!loading && !error && (
                 <div className="overflow-hidden rounded-xl border bg-muted/20 p-2 sm:p-4">
+                    <p className="min-h-5 px-2 text-sm font-medium" aria-live="polite">
+                        {activeCounty ? `${activeCounty.id} — ${activeCounty.name}` : t("counties.hoverHint")}
+                    </p>
                     <svg
                         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
                         role="group"
@@ -218,12 +225,13 @@ export default function RomaniaCountyMap({
                     >
                         {projected.map((county) => {
                             const isSelected = selected.has(county.id);
-                            const isHovered = hoveredId === county.id;
+                            const isHighlighted = hoveredId === county.id || focusedId === county.id;
+                            const countyLabel = `${county.id} — ${county.name}`;
                             return (
                                 <path
                                     key={county.id}
                                     d={county.path}
-                                    fill={isSelected ? "#0d9488" : isHovered ? "#99f6e4" : "#cbd5e1"}
+                                    fill={isSelected ? "#0d9488" : isHighlighted ? "#99f6e4" : "#cbd5e1"}
                                     fillRule="evenodd"
                                     stroke="#ffffff"
                                     strokeWidth={isSelected ? 2 : 1.2}
@@ -231,22 +239,22 @@ export default function RomaniaCountyMap({
                                     className="cursor-pointer transition-colors focus:outline-none focus:stroke-slate-900"
                                     role="button"
                                     tabIndex={disabled ? -1 : 0}
-                                    aria-label={isSelected ? t("counties.countySelected", { name: county.name }) : t("counties.countyNotSelected", { name: county.name })}
+                                    aria-label={countyLabel}
                                     aria-pressed={isSelected}
                                     aria-disabled={disabled}
-                                    onClick={() => toggle(county.id)}
+                                    onClick={() => activate(county.id)}
                                     onKeyDown={(event) => {
                                         if (event.key === "Enter" || event.key === " ") {
                                             event.preventDefault();
-                                            toggle(county.id);
+                                            activate(county.id);
                                         }
                                     }}
                                     onMouseEnter={() => setHoveredId(county.id)}
                                     onMouseLeave={() => setHoveredId(null)}
-                                    onFocus={() => setHoveredId(county.id)}
-                                    onBlur={() => setHoveredId(null)}
+                                    onFocus={() => setFocusedId(county.id)}
+                                    onBlur={() => setFocusedId(null)}
                                 >
-                                    <title>{county.name}</title>
+                                    <title>{countyLabel}</title>
                                 </path>
                             );
                         })}

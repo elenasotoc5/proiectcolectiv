@@ -10,9 +10,8 @@ const counties: Messages<typeof en> = {
     selectedCount: "{{count}} selectate",
     loadingMap: "Se încarcă harta...",
     mapLabel: "Hartă interactivă a județelor din România",
-    countySelected: "{{name}}, selectat",
-    countyNotSelected: "{{name}}, neselectat",
-    clickHint: "Apasă pe un județ pentru a-l selecta sau elimina. Modificările nu se salvează automat.",
+    clickHint: "Apasă sau atinge un județ pentru a-l selecta sau elimina. Modificările nu se salvează automat.",
+    hoverHint: "Treci cu mouse-ul sau atinge un județ pentru detalii.",
     attribution: "Limite administrative: geo-spatial.org (ANCPI / INS), CC BY-SA 4.0. Mirror: Fundația Națională pentru Tineret.",
 };
 

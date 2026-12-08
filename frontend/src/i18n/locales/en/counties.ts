@@ -7,9 +7,8 @@ const counties = {
     selectedCount: "{{count}} selected",
     loadingMap: "Loading map...",
     mapLabel: "Interactive map of Romanian counties",
-    countySelected: "{{name}}, selected",
-    countyNotSelected: "{{name}}, not selected",
-    clickHint: "Click a county to select or remove it. Changes are not saved automatically.",
+    clickHint: "Click or tap a county to select or remove it. Changes are not saved automatically.",
+    hoverHint: "Hover or tap for county details.",
     attribution: "Administrative boundaries: geo-spatial.org (ANCPI / INS), CC BY-SA 4.0. Mirror: National Youth Foundation.",
 };
 

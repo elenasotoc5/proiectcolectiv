@@ -92,6 +92,8 @@ const profile = {
         },
     },
     destinations: {
+        selectAll: "Select All",
+        clearAll: "Clear All",
         title: "Preferred Swap Destinations",
         description: "Choose the Romanian counties and Bucharest where you are looking to swap homes.",
         selectedBadge: "{{count}} selected",

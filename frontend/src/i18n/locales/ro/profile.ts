@@ -95,6 +95,8 @@ const profile: Messages<typeof en> = {
         },
     },
     destinations: {
+        selectAll: "Selectează tot",
+        clearAll: "Șterge tot",
         title: "Destinații preferate pentru schimb",
         description: "Alege județele din România și Bucureștiul în care vrei să faci schimb de locuințe.",
         selectedBadge: "{{count}} selectate",

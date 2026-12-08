@@ -58,6 +58,7 @@ import {
     useCounties,
     getCountyName,
     isValidCountyId,
+    ROMANIAN_COUNTIES,
 } from "@/features/counties/counties";
 import { apiErrorText, localizeApiError, errorText } from "@/i18n/apiErrors";
 import "./ProfilePage.css";
@@ -164,6 +165,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
         () => getProfileSnapshot(getInitialProfile())
     );
     const hasUnsavedChanges = getProfileSnapshot(profile) !== savedSnapshot;
+    const allCountiesSelected = ROMANIAN_COUNTIES.every(({ id }) => profile.preferredCounties.includes(id));
     const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isUpdatingInfo, setIsUpdatingInfo] = useState(false);
@@ -322,6 +324,11 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                 : [...current, normalized];
             return { ...prev, preferredCounties: next };
         });
+        setStatusMessage(null);
+    };
+
+    const setPreferredCounties = (preferredCounties: string[]) => {
+        setProfile((prev) => ({ ...prev, preferredCounties }));
         setStatusMessage(null);
     };
 
@@ -956,6 +963,26 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             </CardHeader>
 
                             <CardContent className="space-y-5 pt-2">
+                                <div className="flex flex-wrap gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="min-h-11 px-4"
+                                        disabled={isLoading || allCountiesSelected}
+                                        onClick={() => setPreferredCounties(ROMANIAN_COUNTIES.map(({ id }) => id))}
+                                    >
+                                        {t("profile.destinations.selectAll")}
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="min-h-11 px-4"
+                                        disabled={isLoading || profile.preferredCounties.length === 0}
+                                        onClick={() => setPreferredCounties([])}
+                                    >
+                                        {t("profile.destinations.clearAll")}
+                                    </Button>
+                                </div>
                                 <RomaniaCountyMap
                                     selectedCounties={profile.preferredCounties}
                                     onToggle={handleTogglePreferredCounty}
