@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -36,6 +37,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.User;
@@ -57,6 +59,8 @@ class SwapRequestServiceIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mvc;
     @Autowired private JwtService jwtService;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private PasswordEncoder passwordEncoder;
     @SpyBean private HomeService homeService;
     @SpyBean private HomePhotoService homePhotoService;
 
@@ -74,6 +78,98 @@ class SwapRequestServiceIntegrationTest {
         }
         for (TestHome home : homes) {
             jdbc.update("DELETE FROM users WHERE id = ?", home.ownerId());
+        }
+    }
+
+    @Test
+    void directMessagesPersistAndBothSwapDirectionsShareTheConversation() throws Exception {
+        TestHome requester = createHome();
+        TestHome target = createHome();
+        TestHome outsider = createHome();
+        jdbc.update("UPDATE users SET first_name = 'Maria', last_name = 'Pop', avatar_url = ? WHERE id = ?",
+                "https://example.test/maria.jpg", target.ownerId());
+
+        assertEquals(0, jdbc.queryForObject("""
+                SELECT count(*) FROM swap_requests WHERE requester_home_id IN (?, ?)
+                """, Integer.class, requester.id(), target.id()));
+
+        long conversationId;
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var ready = new CountDownLatch(2);
+            var startOpening = new CountDownLatch(1);
+            var first = executor.submit(() -> {
+                ready.countDown();
+                await(startOpening);
+                return openConversation(requester, target);
+            });
+            var second = executor.submit(() -> {
+                ready.countDown();
+                await(startOpening);
+                return openConversation(target, requester);
+            });
+            try {
+                await(ready);
+            } finally {
+                startOpening.countDown();
+            }
+            conversationId = first.get(10, TimeUnit.SECONDS);
+            assertEquals(conversationId, second.get(10, TimeUnit.SECONDS));
+        }
+
+        String conversation = "/api/v1/conversations/" + conversationId;
+        String body = "{\"content\":\"Is parking available?\"}";
+        mvc.perform(post(conversation + "/messages").header("Authorization", authorization(requester))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.conversationId").value(conversationId))
+                .andExpect(jsonPath("$.senderId").value(requester.ownerId()));
+
+        mvc.perform(get("/api/v1/conversations").header("Authorization", authorization(requester)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].otherUserId").value(target.ownerId()))
+                .andExpect(jsonPath("$[0].otherUserName").value("Maria Pop"))
+                .andExpect(jsonPath("$[0].otherUserAvatarUrl").value("https://example.test/maria.jpg"))
+                .andExpect(jsonPath("$[0].latestMessage.content").value("Is parking available?"));
+        mvc.perform(get(conversation + "/messages"))
+                .andExpect(status().isUnauthorized());
+
+        String password = "conversation-test-password";
+        jdbc.update("UPDATE users SET password_hash = ?, email_verified = true WHERE id = ?",
+                passwordEncoder.encode(password), target.ownerId());
+        String login = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.createObjectNode().put("email", target.email())
+                                .put("password", password).toString()))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String newToken = objectMapper.readTree(login).get("accessToken").asText();
+        mvc.perform(get(conversation + "/messages").header("Authorization", "Bearer " + newToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].content").value("Is parking available?"));
+
+        String outsiderToken = authorization(outsider);
+        mvc.perform(get("/api/v1/conversations").header("Authorization", outsiderToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get(conversation).header("Authorization", outsiderToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(get(conversation + "/messages").header("Authorization", outsiderToken))
+                .andExpect(status().isNotFound());
+        mvc.perform(post(conversation + "/messages").header("Authorization", outsiderToken)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isNotFound());
+
+        for (TestHome sender : List.of(requester, target)) {
+            TestHome receiver = sender == requester ? target : requester;
+            String token = authorization(sender);
+            String swap = mvc.perform(post("/api/v1/swap-requests").header("Authorization", token)
+                            .contentType(MediaType.APPLICATION_JSON).content(swapRequestBody(sender, receiver)))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            long swapId = objectMapper.readTree(swap).get("id").asLong();
+            mvc.perform(get("/api/v1/swap-requests/{id}/conversation", swapId).header("Authorization", token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(conversationId));
         }
     }
 
@@ -331,6 +427,14 @@ class SwapRequestServiceIntegrationTest {
         long requestId = createRequest(requester, target, LocalDate.now().minusDays(7));
         jdbc.update("UPDATE swap_requests SET status = 'ACCEPTED' WHERE id = ?", requestId);
         return requestId;
+    }
+
+    private long openConversation(TestHome sender, TestHome recipient) throws Exception {
+        String response = mvc.perform(post("/api/v1/conversations/with/{id}", recipient.ownerId())
+                        .header("Authorization", authorization(sender)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return objectMapper.readTree(response).get("id").asLong();
     }
 
     private String authorization(TestHome home) {

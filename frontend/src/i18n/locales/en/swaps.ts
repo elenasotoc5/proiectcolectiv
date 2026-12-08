@@ -84,12 +84,12 @@ const swaps = {
         received: "Received",
     },
     sectionEmpty: {
-        upcoming: "No upcoming exchanges.",
-        ongoing: "No ongoing exchanges.",
-        awaitingConfirmation: "No awaiting confirmation exchanges.",
-        completed: "No completed exchanges.",
-        sent: "No sent exchanges.",
-        received: "No received exchanges.",
+        upcoming: "No upcoming exchanges yet.",
+        ongoing: "No ongoing exchanges yet.",
+        awaitingConfirmation: "No awaiting confirmation exchanges yet.",
+        completed: "No completed exchanges yet.",
+        sent: "No sent exchanges yet.",
+        received: "No received exchanges yet.",
     },
 };
 

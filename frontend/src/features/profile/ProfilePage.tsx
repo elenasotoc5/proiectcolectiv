@@ -16,12 +16,13 @@ import {
     X,
     CalendarCheck,
     ImagePlus,
+    Compass,
+    ShieldCheck,
 } from "lucide-react";
 import type { DashboardView } from "@/components/layout/DashboardSidebar";
 import RomaniaCountyMap from "@/features/counties/RomaniaCountyMap";
 import { ACTIVITY_CATEGORIES, CURATED_PREFERENCES, useProfileLabels } from "@/features/profile/profileLabels";
 import { Button } from "@/components/ui/button";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -59,6 +60,8 @@ import {
     isValidCountyId,
 } from "@/features/counties/counties";
 import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
+import "./ProfilePage.css";
+import "./EditProfileModal.css";
 
 const API_URL = import.meta.env.API_URL || import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -172,8 +175,14 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
     const [editForm, setEditForm] = useState(() => getEditableDetails(EMPTY_PROFILE));
     const [photoDraft, setPhotoDraft] = useState<{ file: File; preview: string } | null>();
-    const [editError, setEditError] = useState("");
+    const [editError, setEditErrorState] = useState("");
+    const [editErrorRevision, setEditErrorRevision] = useState(0);
+    const setEditError = (message: string) => {
+        setEditErrorState(message);
+        if (message) setEditErrorRevision((revision) => revision + 1);
+    };
     const photoInput = useRef<HTMLInputElement>(null);
+    const editErrorRef = useRef<HTMLParagraphElement>(null);
     const pendingPreview = photoDraft?.preview;
     const photoPreview = photoDraft === null ? "" : pendingPreview ?? profile.avatarUrl;
     const hasEditedDetails = JSON.stringify(editForm) !== JSON.stringify(getEditableDetails(profile));
@@ -183,6 +192,12 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
             if (pendingPreview) URL.revokeObjectURL(pendingPreview);
         };
     }, [pendingPreview]);
+
+    useEffect(() => {
+        if (!editError || !isEditProfileOpen) return;
+        editErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        editErrorRef.current?.focus({ preventScroll: true });
+    }, [editError, editErrorRevision, isEditProfileOpen]);
 
     const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
     const [activityForm, setActivityForm] = useState<{
@@ -601,18 +616,19 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     };
 
     return (
-        <main className="min-h-screen bg-background text-foreground pb-20">
-            <header className="border-b border-border bg-background">
+        <main className="profile-page min-h-screen bg-background text-foreground pb-20">
+            <header className="profile-page-header border-b border-border bg-background">
                 <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-5">
-                    <h1 className="text-2xl font-bold tracking-tight">
-                        {t("nav.profile")}
-                    </h1>
+                    <div>
+                        <h1 className="text-2xl font-bold tracking-tight">{t("nav.profile")}</h1>
+                        <p>{t("profile.subtitle")}</p>
+                    </div>
 
 
                 </div>
             </header>
 
-            <div className="mx-auto w-full max-w-5xl px-6 pt-8 space-y-8">
+            <div className="profile-page-shell mx-auto w-full max-w-5xl px-6 pt-8 space-y-8">
 
                 {statusMessage && (
                     <Alert
@@ -630,7 +646,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                 )}
 
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                    <TabsList className="mb-6">
+                    <TabsList className="profile-tab-list mb-6">
                         <TabsTrigger value="overview">
                             {t("profile.tabs.overview")}
                         </TabsTrigger>
@@ -643,8 +659,8 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             {t("profile.tabs.activities")}
                         </TabsTrigger>
                     </TabsList>
-                    <TabsContent value="overview" className="space-y-6">
-                        <Card className={`border-2 transition-all ${isReadyForMatching ? "border-green-500/40 bg-green-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
+                    <TabsContent value="overview" className="profile-tab-panel space-y-6">
+                        <Card className={`profile-section-card border-2 transition-all ${isReadyForMatching ? "border-green-500/40 bg-green-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
                             <CardContent className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5">
                                 <div className="flex items-center gap-3">
                                     <div className={`p-3 rounded-2xl ${isReadyForMatching ? "bg-green-500/20 text-green-600" : "bg-amber-500/20 text-amber-600"}`}>
@@ -750,7 +766,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             </div>
                         )}
 
-                        <Card className="overflow-hidden">
+                        <Card className="profile-section-card overflow-hidden">
                             <div className="h-28 bg-gradient-to-r from-primary/30 via-primary/10 to-accent" />
                             <CardContent className="relative px-6 pb-6 pt-0">
                                 <div className="flex flex-col sm:flex-row sm:items-end justify-between -mt-12 sm:-mt-14 mb-4 gap-4">
@@ -820,8 +836,8 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
 
                     </TabsContent>
 
-                    <TabsContent value="preferences" className="space-y-6">
-                        <Card>
+                    <TabsContent value="preferences" className="profile-tab-panel space-y-6">
+                        <Card className="profile-section-card">
                             <CardHeader className="pb-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                     <div>
@@ -914,7 +930,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             </CardContent>
                         </Card>
 
-                        <Card>
+                        <Card className="profile-section-card">
                             <CardHeader className="pb-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
@@ -1006,8 +1022,8 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
 
                     </TabsContent>
 
-                    <TabsContent value="activities" className="space-y-6">
-                        <Card>
+                    <TabsContent value="activities" className="profile-tab-panel space-y-6">
+                        <Card className="profile-section-card">
                             <CardHeader className="pb-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
@@ -1130,157 +1146,77 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
             <Dialog open={isEditProfileOpen} onOpenChange={(open) => {
                 if (!open && !isUpdatingInfo) closeEditModal();
             }}>
-                <DialogContent className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto p-5 sm:max-w-xl sm:p-6"
-                    showCloseButton={!isUpdatingInfo}>
-                    <DialogHeader>
-                        <DialogTitle className="pr-8 text-xl font-semibold">{t("profile.editDialog.title")}</DialogTitle>
-                        <DialogDescription>
-                            {t("profile.editDialog.description")}
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={handleSaveEditModal} noValidate className="space-y-5">
-                        <div className="flex items-center gap-4 rounded-xl border bg-muted/35 p-4">
-                            <div className="relative shrink-0">
-                                <Avatar className="size-16 ring-2 ring-background sm:size-20">
-                                    {photoPreview ? (
-                                        <img src={photoPreview} alt={t("profile.editDialog.photoPreviewAlt")} className="size-full rounded-full object-cover" />
-                                    ) : (
-                                        <AvatarFallback>
-                                            <User aria-hidden="true" className="size-7" />
-                                        </AvatarFallback>
-                                    )}
-                                </Avatar>
-                                {photoPreview && (
-                                    <Button
-                                        type="button"
-                                        variant="destructive"
-                                        size="icon"
-                                        className="absolute -right-1 -bottom-1 rounded-full bg-background shadow-sm ring-1 ring-border hover:bg-destructive/15"
-                                        aria-label={t("profile.editDialog.removePhoto")}
-                                        disabled={isUpdatingInfo}
-                                        onClick={() => {
-                                            setEditError("");
-                                            setPhotoDraft(profile.avatarUrl ? null : undefined);
-                                        }}
-                                    >
-                                        <Trash2 aria-hidden="true" />
-                                    </Button>
-                                )}
-                            </div>
-                            <div className="min-w-0 flex-1 space-y-2">
-                                <p className="font-semibold">{t("profile.editDialog.photo")}</p>
-                                <p className="text-muted-foreground">
-                                    {photoDraft === null ? t("profile.editDialog.willBeRemoved") : photoDraft?.file.name || t("profile.editDialog.photoHint")}
-                                </p>
-                                <Input
-                                    ref={photoInput}
-                                    type="file"
-                                    aria-label={t("profile.editDialog.choosePhotoLabel")}
-                                    accept="image/jpeg,image/png,image/webp"
-                                    className="hidden"
-                                    disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId}
-                                    onChange={(event) => {
-                                        const file = event.currentTarget.files?.[0];
-                                        event.currentTarget.value = "";
-                                        if (file) selectProfilePhoto(file);
-                                    }}
-                                />
-                                <Button type="button" variant="outline" size="lg" onClick={() => photoInput.current?.click()}
-                                    disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId}>
-                                    <ImagePlus aria-hidden="true" />
-                                    {photoPreview ? t("profile.editDialog.changePhoto") : t("profile.editDialog.choosePhoto")}
-                                </Button>
-                            </div>
+                <DialogContent className="edit-profile-dialog-content" showCloseButton={false}>
+                    <aside className="edit-profile-sidebar">
+                        <div className="edit-profile-brand">
+                            <span className="edit-profile-brand-mark"><House className="size-5" aria-hidden="true" /></span>
+                            <span>{t("common.appName")}</span>
                         </div>
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="firstName">{t("profile.editDialog.firstName")}</Label>
-                                <Input
-                                    id="firstName"
-                                    value={editForm.firstName}
-                                    onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="lastName">{t("profile.editDialog.lastName")}</Label>
-                                <Input
-                                    id="lastName"
-                                    value={editForm.lastName}
-                                    onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
-                                    required
-                                />
-                            </div>
+                        <div className="edit-profile-sidebar-avatar" aria-label={t("profile.editDialog.photoPreviewAlt")}>
+                            {photoPreview ? <img src={photoPreview} alt={t("profile.editDialog.photoPreviewAlt")} /> : <User aria-hidden="true" />}
                         </div>
+                        <h2 className="edit-profile-sidebar-title">{t("profile.editDialog.sidebarTitle")}</h2>
+                        <p className="edit-profile-sidebar-copy">{t("profile.editDialog.sidebarCopy")}</p>
+                        <div className="edit-profile-benefits">
+                            <div className="edit-profile-benefit"><span className="edit-profile-benefit-icon"><CheckCircle2 aria-hidden="true" /></span><div><strong>{t("profile.editDialog.benefits.trustTitle")}</strong><p>{t("profile.editDialog.benefits.trustText")}</p></div></div>
+                            <div className="edit-profile-benefit"><span className="edit-profile-benefit-icon"><Compass aria-hidden="true" /></span><div><strong>{t("profile.editDialog.benefits.swapsTitle")}</strong><p>{t("profile.editDialog.benefits.swapsText")}</p></div></div>
+                            <div className="edit-profile-benefit"><span className="edit-profile-benefit-icon"><ShieldCheck aria-hidden="true" /></span><div><strong>{t("profile.editDialog.benefits.safeTitle")}</strong><p>{t("profile.editDialog.benefits.safeText")}</p></div></div>
+                        </div>
+                        <div className="edit-profile-sidebar-art" aria-hidden="true" />
+                    </aside>
 
-                        <div className="space-y-2">
-                            <Label>{t("profile.editDialog.gender")}</Label>
-                            <RadioGroup
-                                value={editForm.gender ?? ""}
-                                onValueChange={(value) => setEditForm({
-                                    ...editForm,
-                                    gender: value as "Male" | "Female",
-                                })}
-                                className="flex gap-6"
-                            >
-                                <div className="flex items-center gap-2">
-                                    <RadioGroupItem value="Male" id="gender-male" />
-                                    <Label htmlFor="gender-male">{t("profile.gender.male")}</Label>
+                    <section className="edit-profile-form-panel">
+                        <DialogHeader className="edit-profile-form-header">
+                            <span className="edit-profile-heading-icon"><ImagePlus aria-hidden="true" /></span>
+                            <div>
+                                <DialogTitle className="edit-profile-form-title">{t("profile.editDialog.title")}</DialogTitle>
+                                <DialogDescription className="edit-profile-form-description">{t("profile.editDialog.description")}</DialogDescription>
+                            </div>
+                            <Button type="button" variant="ghost" size="icon" className="edit-profile-close" aria-label={t("profile.editDialog.closeLabel")} onClick={closeEditModal} disabled={isUpdatingInfo}><X className="size-4" /></Button>
+                        </DialogHeader>
+
+                        <form onSubmit={handleSaveEditModal} noValidate className="edit-profile-form">
+                            <div className="edit-profile-form-fields">
+                                <div className="edit-profile-field-grid">
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="firstName"><User aria-hidden="true" />{t("profile.editDialog.firstName")}</Label><Input className="edit-profile-control" id="firstName" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} required /></div>
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="lastName"><User aria-hidden="true" />{t("profile.editDialog.lastName")}</Label><Input className="edit-profile-control" id="lastName" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} required /></div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <RadioGroupItem value="Female" id="gender-female" />
-                                    <Label htmlFor="gender-female">{t("profile.gender.female")}</Label>
+                                <div className="edit-profile-gender-field">
+                                    <Label className="edit-profile-field-label"><User aria-hidden="true" />{t("profile.editDialog.gender")}</Label>
+                                    <RadioGroup value={editForm.gender ?? ""} onValueChange={(value) => setEditForm({ ...editForm, gender: value as "Male" | "Female" })} className="edit-profile-gender-options">
+                                        <Label htmlFor="gender-male" className="edit-profile-gender-card"><RadioGroupItem value="Male" id="gender-male" /><span>{t("profile.gender.male")}</span></Label>
+                                        <Label htmlFor="gender-female" className="edit-profile-gender-card"><RadioGroupItem value="Female" id="gender-female" /><span>{t("profile.gender.female")}</span></Label>
+                                    </RadioGroup>
                                 </div>
-                            </RadioGroup>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="bio">{t("profile.editDialog.bio")}</Label>
-                            <Textarea
-                                id="bio"
-                                rows={3}
-                                placeholder={t("profile.editDialog.bioPlaceholder")}
-                                value={editForm.bio}
-                                onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="occupation">{t("profile.editDialog.occupation")}</Label>
-                                <Input
-                                    id="occupation"
-                                    placeholder={t("profile.editDialog.occupationPlaceholder")}
-                                    value={editForm.occupation}
-                                    onChange={(e) => setEditForm({ ...editForm, occupation: e.target.value })}
-                                />
+                                <div className="edit-profile-field-grid">
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="occupation"><Briefcase aria-hidden="true" />{t("profile.editDialog.occupation")}</Label><Input className="edit-profile-control" id="occupation" placeholder={t("profile.editDialog.occupationPlaceholder")} value={editForm.occupation} onChange={(e) => setEditForm({ ...editForm, occupation: e.target.value })} /></div>
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="location"><MapPin aria-hidden="true" />{t("profile.editDialog.location")} <span className="text-destructive">*</span></Label><Input className="edit-profile-control" id="location" placeholder={t("profile.editDialog.locationPlaceholder")} value={editForm.location} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })} required /></div>
+                                </div>
+                                <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="bio"><Sparkles aria-hidden="true" />{t("profile.editDialog.bio")}</Label><Textarea className="edit-profile-control" id="bio" rows={3} placeholder={t("profile.editDialog.bioPlaceholder")} value={editForm.bio} onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })} /></div>
+                                <div className="edit-profile-field">
+                                    <Label className="edit-profile-field-label" htmlFor="profilePhoto"><ImagePlus aria-hidden="true" />{t("profile.editDialog.photo")}</Label>
+                                    <div className="edit-profile-photo-box">
+                                        <div className="edit-profile-photo-preview" aria-label={t("profile.editDialog.selectedPhotoPreview")}>{photoPreview ? <img src={photoPreview} alt={t("profile.editDialog.photoPreviewAlt")} /> : <User aria-hidden="true" />}</div>
+                                        <div className="edit-profile-photo-content">
+                                            <span className="edit-profile-photo-title">{photoDraft?.file.name || (photoDraft === null ? t("profile.editDialog.willBeRemoved") : t("profile.editDialog.choosePhotoPrompt"))}</span>
+                                            <span className="edit-profile-photo-help">{t("profile.editDialog.photoHint")}</span>
+                                            {photoDraft?.file && <span className="edit-profile-photo-selected" role="status">{t("profile.editDialog.photoSelected")}</span>}
+                                            <div className="edit-profile-photo-actions">
+                                                <Input ref={photoInput} type="file" aria-label={t("profile.editDialog.choosePhotoLabel")} accept="image/jpeg,image/png,image/webp" className="edit-profile-file-input" disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) selectProfilePhoto(file); }} />
+                                                <Button type="button" className="edit-profile-upload-button" onClick={() => photoInput.current?.click()} disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId}><ImagePlus className="size-4" aria-hidden="true" />{photoDraft?.file ? t("profile.editDialog.changePhoto") : t("profile.editDialog.uploadPhoto")}</Button>
+                                                {(photoDraft !== undefined || profile.avatarUrl) && <Button type="button" variant="outline" className="edit-profile-remove-photo-button" onClick={() => { setEditError(""); setPhotoDraft(photoDraft !== undefined ? undefined : null); }} disabled={isUpdatingInfo}>{photoDraft === null ? t("profile.editDialog.undoRemoval") : photoDraft ? t("profile.editDialog.cancelPhotoChange") : t("profile.editDialog.removePhotoButton")}</Button>}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {editError && <p ref={editErrorRef} role="alert" tabIndex={-1} className="edit-profile-save-error">{editError}</p>}
                             </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="location">{t("profile.editDialog.location")} <span className="text-destructive">*</span></Label>
-                                <Input
-                                    id="location"
-                                    placeholder={t("profile.editDialog.locationPlaceholder")}
-                                    value={editForm.location}
-                                    onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
-                                    required
-                                />
-                            </div>
-                        </div>
-
-                        {editError && <p role="alert" className="text-sm text-destructive">{editError}</p>}
-
-                        <DialogFooter className="border-t pt-4">
-                            <Button type="button" variant="outline" size="lg" onClick={closeEditModal} disabled={isUpdatingInfo}>
-                                {t("common.cancel")}
-                            </Button>
-                            <Button type="submit" size="lg" className="gap-2"
-                                disabled={isLoading || isSaving || isUpdatingInfo || (!hasEditedDetails && photoDraft === undefined)}>
-                                {isUpdatingInfo && <Loader2 className="size-4 animate-spin" />}
-                                {t("profile.editDialog.submit")}
-                            </Button>
-                        </DialogFooter>
-                    </form>
+                            <DialogFooter className="edit-profile-footer">
+                                <Button type="button" variant="outline" className="edit-profile-cancel" onClick={closeEditModal} disabled={isUpdatingInfo}>{t("common.cancel")}</Button>
+                                <Button type="submit" className="edit-profile-submit" disabled={isLoading || isSaving || isUpdatingInfo || (!hasEditedDetails && photoDraft === undefined)}>{isUpdatingInfo ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{isUpdatingInfo ? t("profile.editDialog.updating") : t("profile.editDialog.submit")}</Button>
+                            </DialogFooter>
+                        </form>
+                    </section>
                 </DialogContent>
             </Dialog>
 

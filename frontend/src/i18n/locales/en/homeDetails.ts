@@ -25,6 +25,7 @@ const homeDetails = {
     offering: " · offering {{title}}",
     waiting: "Waiting for the owner to accept or reject. You can send a new request for this home once this one is answered.",
     propose: "Propose a 7-day exchange with your home",
+    messageOwner: "Message Owner",
 };
 
 export default homeDetails;

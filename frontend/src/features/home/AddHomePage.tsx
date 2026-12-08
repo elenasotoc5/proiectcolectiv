@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import HomeDetailsPage from "@/features/home/HomeDetailsPage";
 import { HomeCover, PhotoManager, PhotoPicker, uploadHomePhotos } from "@/features/home/HomePhotos";
 import { AMENITIES, HOUSING_TYPES, useHomeLabels } from "@/features/home/homeLabels";
+import "./AddHomePage.css";
 import {
     Card,
     CardContent,
@@ -340,7 +341,7 @@ export default function AddHomePage() {
 
     if (isLoadingHomes) {
         return (
-            <main className="mx-auto w-full max-w-4xl px-6 py-8">
+            <main className="add-home-page add-home-state-page mx-auto w-full max-w-4xl px-6 py-8">
                 <div className="flex items-center gap-3">
                     <Loader2 className="size-5 animate-spin" />
                     <p>{t("myHome.loading")}</p>
@@ -352,7 +353,7 @@ export default function AddHomePage() {
 
     if (loadError) {
         return (
-            <main className="mx-auto w-full max-w-4xl px-6 py-8">
+            <main className="add-home-page add-home-state-page mx-auto w-full max-w-4xl px-6 py-8">
                 <h1 className="mb-6 text-3xl font-bold">
                     {t("nav.myHome")}
                 </h1>
@@ -449,14 +450,17 @@ export default function AddHomePage() {
 
     if (homes.length > 0 && editingHomeId === null) {
         return (
-            <main className="mx-auto w-full max-w-6xl px-6 py-8">
-                <div className="mb-8">
-                    <h1 className="text-3xl font-bold tracking-tight">
+            <main className="add-home-page mx-auto w-full max-w-6xl px-6 py-8">
+                <div className="add-home-page-header mb-8">
+                    <span className="add-home-header-icon"><HousePlus className="size-5" /></span>
+                    <div>
+                    <h1 className="add-home-page-title text-3xl font-bold tracking-tight">
                         {t("nav.myHome")}
                     </h1>
                     <p className="mt-2 text-muted-foreground">
                         {t("myHome.subtitle")}
                     </p>
+                    </div>
                 </div>
 
                 {error && (
@@ -474,62 +478,63 @@ export default function AddHomePage() {
                     </div>
                 )}
 
-                <div className="grid gap-6 lg:grid-cols-2">
+                <div className="add-home-listings grid gap-6 lg:grid-cols-2">
                     {homes.map((home) => (
                         <Card
                             key={home.id}
-                            className="group gap-0 overflow-hidden rounded-2xl border bg-card py-0 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
+                            className="add-home-listing-card group gap-0 overflow-hidden rounded-2xl border bg-card py-0 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg"
                         >
-                            <div className="relative flex h-48 items-center justify-center bg-gradient-to-br from-muted via-secondary/50 to-muted">
+                            <div className="add-home-listing-gallery relative flex h-48 items-center justify-center bg-gradient-to-br from-muted via-secondary/50 to-muted">
                                 <HomeCover homeId={home.id} />
 
-                                <span className="absolute left-4 top-4 rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold shadow-sm">
+                                <span className="add-home-listing-badge absolute left-4 top-4 rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold shadow-sm">
                                 {t("myHome.myListing")}
                             </span>
 
-                                <span className="absolute bottom-4 right-4 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium shadow-sm">
+                                <span className="add-home-type-badge absolute bottom-4 right-4 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium shadow-sm">
                                 {housingTypeLabel(home.housingType)}
                             </span>
                             </div>
 
-                            <CardHeader className="space-y-2 px-6 pt-5 pb-3">
-                                <CardTitle className="text-xl font-semibold tracking-tight">
+                            <div className="add-home-listing-body">
+                            <CardHeader className="add-home-listing-header space-y-2 px-6 pt-5 pb-3">
+                                <CardTitle className="add-home-listing-title text-xl font-semibold tracking-tight">
                                     {home.title}
                                 </CardTitle>
 
-                                <CardDescription className="flex items-center gap-1.5 text-sm">
+                                <CardDescription className="add-home-listing-location flex items-center gap-1.5 text-sm">
                                     <span>📍</span>
                                     {home.city}{home.county ? `, ${getCountyName(home.county)}` : ""}
                                 </CardDescription>
                             </CardHeader>
 
-                            <CardContent className="space-y-5 px-6 pb-6">
-                                <p className="line-clamp-2 min-h-10 text-sm leading-relaxed text-muted-foreground">
+                            <CardContent className="add-home-listing-content space-y-5 px-6 pb-6">
+                                <p className="add-home-listing-description line-clamp-2 min-h-10 text-sm leading-relaxed text-muted-foreground">
                                     {home.description}
                                 </p>
 
-                                <div className="flex flex-wrap gap-2">
-                                <span className="rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium">
+                                <div className="add-home-amenities flex flex-wrap gap-2">
+                                <span className="add-home-amenity add-home-guest-capacity rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium">
                                     👥 {t("homes.guests", { count: home.guestCapacity })}
                                 </span>
 
                                     {home.amenities?.slice(0, 3).map((amenity) => (
                                         <span
                                             key={amenity}
-                                            className="rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium"
+                                            className="add-home-amenity rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium"
                                         >
                                         {amenityLabel(amenity)}
                                     </span>
                                     ))}
 
                                     {home.amenities?.length > 3 && (
-                                        <span className="rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium">
+                                        <span className="add-home-amenity add-home-more-amenities rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium">
                                         {t("homes.moreCount", { count: home.amenities.length - 3 })}
                                     </span>
                                     )}
                                 </div>
 
-                                <div className="flex items-center justify-between border-t pt-4">
+                                <div className="add-home-listing-actions flex items-center justify-between border-t pt-4">
                                     <div className="flex flex-col gap-1">
                                     <span className="text-xs text-muted-foreground">
                                         {t("homes.location")}
@@ -540,10 +545,11 @@ export default function AddHomePage() {
                                     </div>
 
 
-                                    <div className="flex flex-wrap gap-2">
+                                    <div className="add-home-action-buttons flex flex-wrap gap-2">
                                         <Button
                                             variant="outline"
                                             type="button"
+                                            className="add-home-view-button"
                                             onClick={() => setSelectedHomeId(home.id)}
                                         >
                                             {t("homes.viewDetails")}
@@ -552,6 +558,7 @@ export default function AddHomePage() {
                                         <Button
                                             variant="outline"
                                             type="button"
+                                            className="add-home-edit-button"
                                             onClick={() => handleEdit(home)}
                                         >
                                             <Pencil className="mr-2 size-4" />
@@ -561,6 +568,7 @@ export default function AddHomePage() {
                                         <Button
                                             variant="destructive"
                                             type="button"
+                                            className="add-home-delete-button"
                                             onClick={() => setDeletingHomeId(home.id)}
                                         >
                                             <Trash2 className="mr-2 size-4" />
@@ -570,6 +578,7 @@ export default function AddHomePage() {
 
                                 </div>
                             </CardContent>
+                            </div>
                             <AlertDialog
                                 open={deletingHomeId === home.id}
                                 onOpenChange={(open) => {
@@ -608,11 +617,12 @@ export default function AddHomePage() {
 
 
     return (
-        <main className="mx-auto w-full max-w-4xl px-6 py-8">
+        <main className="add-home-page add-home-form-page mx-auto w-full max-w-4xl px-6 py-8">
 
-            <div className="mb-6">
-                <h1 className="flex items-center gap-3 text-3xl font-bold">
-                    <HousePlus className="size-7 text-primary" />
+            <div className="add-home-page-header mb-6">
+                <span className="add-home-header-icon"><HousePlus className="size-5" /></span>
+                <div>
+                <h1 className="add-home-page-title flex items-center gap-3 text-3xl font-bold">
                     {editingHomeId !== null ? t("myHome.editHome") : t("myHome.addHome")}
                 </h1>
 
@@ -621,10 +631,11 @@ export default function AddHomePage() {
                         ? t("myHome.editSubtitle")
                         : t("myHome.addSubtitle")}
                 </p>
+                </div>
             </div>
 
-            <Card>
-                <CardHeader>
+            <Card className="add-home-form-card">
+                <CardHeader className="add-home-form-header">
                     <CardTitle>{t("myHome.detailsTitle")}</CardTitle>
                     <CardDescription>
                         {t("myHome.detailsDescription")}
@@ -636,7 +647,7 @@ export default function AddHomePage() {
                         id="home-details-form"
                         noValidate
                         onSubmit={handleSubmit}
-                        className="space-y-6"
+                        className="add-home-form space-y-6"
                     >
                         {error && (
                             <div
@@ -648,7 +659,7 @@ export default function AddHomePage() {
                             </div>
                         )}
 
-                        <div className="space-y-2">
+                        <div className="add-home-field space-y-2">
                             <Label htmlFor="title">
                                 {t("myHome.form.title")}
                             </Label>
@@ -664,8 +675,8 @@ export default function AddHomePage() {
                             />
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-2">
+                        <div className="add-home-field-grid grid gap-4 sm:grid-cols-2">
+                            <div className="add-home-field space-y-2">
                                 <Label htmlFor="county">
                                     {t("myHome.form.county")}
                                 </Label>
@@ -688,7 +699,7 @@ export default function AddHomePage() {
                                 </NativeSelect>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="add-home-field space-y-2">
                                 <Label htmlFor="city">
                                     {t("myHome.form.city")}
                                 </Label>
@@ -705,7 +716,7 @@ export default function AddHomePage() {
                             </div>
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="add-home-field space-y-2">
                             <Label htmlFor="address">
                                 {t("myHome.form.address")}
                             </Label>
@@ -721,7 +732,7 @@ export default function AddHomePage() {
                             />
                         </div>
 
-                        <div className="space-y-2">
+                        <div className="add-home-field space-y-2">
                             <Label htmlFor="description">
                                 {t("myHome.form.description")}
                             </Label>
@@ -737,8 +748,8 @@ export default function AddHomePage() {
                             />
                         </div>
 
-                        <div className="grid gap-4 sm:grid-cols-2">
-                            <div className="space-y-2">
+                        <div className="add-home-field-grid grid gap-4 sm:grid-cols-2">
+                            <div className="add-home-field space-y-2">
                                 <Label htmlFor="housingType">
                                     {t("myHome.form.housingType")}
                                 </Label>
@@ -766,7 +777,7 @@ export default function AddHomePage() {
                                 </NativeSelect>
                             </div>
 
-                            <div className="space-y-2">
+                            <div className="add-home-field space-y-2">
                                 <Label htmlFor="guestCapacity">
                                     {t("myHome.form.guestCapacity")}
                                 </Label>
@@ -784,14 +795,14 @@ export default function AddHomePage() {
                             </div>
                         </div>
 
-                        <div className="space-y-3">
+                        <div className="add-home-field space-y-3">
                             <Label>{t("myHome.form.amenities")}</Label>
 
-                            <div className="grid gap-3 sm:grid-cols-2">
+                            <div className="add-home-amenity-grid grid gap-3 sm:grid-cols-2">
                                 {AMENITIES.map((amenity) => (
                                     <div
                                         key={amenity}
-                                        className="flex items-center gap-3"
+                                        className={`add-home-amenity-option flex items-center gap-3 ${amenities.includes(amenity) ? "is-selected" : ""}`}
                                     >
                                         <Checkbox
                                             id={`amenity-${amenity}`}
@@ -810,12 +821,12 @@ export default function AddHomePage() {
                         </div>
 
                         {editingHomeId === null && (
-                            <PhotoPicker files={pendingPhotos} onChange={setPendingPhotos} disabled={isSaving} />
+                            <div className="add-home-photo-section"><PhotoPicker files={pendingPhotos} onChange={setPendingPhotos} disabled={isSaving} /></div>
                         )}
                     </form>
 
                     {editingHomeId !== null && (
-                        <PhotoManager
+                        <div className="add-home-photo-section"><PhotoManager
                             key={editingHomeId}
                             homeId={editingHomeId}
                             files={pendingPhotos}
@@ -823,10 +834,10 @@ export default function AddHomePage() {
                             uploadVersion={photoUploadVersion}
                             disabled={isSaving}
                             onWorkingChange={setIsManagingPhotos}
-                        />
+                        /></div>
                     )}
 
-                    <div className="flex justify-end gap-3 border-t pt-5">
+                        <div className="add-home-form-actions flex justify-end gap-3 border-t pt-5">
                         {editingHomeId !== null && (
                             <Button type="button" variant="outline" onClick={handleCancelEdit} disabled={isSaving || isManagingPhotos}>
                                 {t("common.cancel")}

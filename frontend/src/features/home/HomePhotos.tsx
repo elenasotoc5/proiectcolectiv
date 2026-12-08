@@ -1,4 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from "react";
+import { createPortal } from "react-dom";
 import i18n from "i18next";
 import { useTranslation } from "react-i18next";
 import { ImagePlus, Loader2, Star, Trash2, House } from "lucide-react";
@@ -308,7 +309,8 @@ export function HomePhotoGallery({ homeId }: { homeId: number }) {
                 </Button>
             </div>
             {active !== null && (
-                <div role="dialog" aria-modal="true" aria-label={t("photos.galleryLabel")} className="fixed inset-0 z-50 flex flex-col bg-black/95 p-4 text-white">
+                createPortal(
+                <div role="dialog" aria-modal="true" aria-label={t("photos.galleryLabel")} className="fixed inset-0 z-[100] flex flex-col bg-black/95 p-4 text-white">
                     <div className="mb-4 flex items-center justify-between gap-4">
                         <span>{active + 1} / {photos.length}</span>
                         <Button variant="outline" type="button" onClick={() => setActive(null)}>{t("common.close")}</Button>
@@ -320,7 +322,9 @@ export function HomePhotoGallery({ homeId }: { homeId: number }) {
                         <Button type="button" variant="outline" disabled={active === 0} onClick={() => setActive((index) => Math.max(0, (index ?? 0) - 1))}>{t("photos.previous")}</Button>
                         <Button type="button" variant="outline" disabled={active === photos.length - 1} onClick={() => setActive((index) => Math.min(photos.length - 1, (index ?? 0) + 1))}>{t("photos.next")}</Button>
                     </div>
-                </div>
+                </div>,
+                document.body,
+                )
             )}
         </div>
     );

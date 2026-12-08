@@ -22,6 +22,18 @@ const chat = {
     tooLong: "{{length}}/{{max}} characters: shorten the message to send it.",
     sendLabel: "Send message",
     send: "Send",
+    loadConversationsFailed: "Could not load conversations",
+    openConversationFailed: "Could not open the conversation",
+    viewProfile: "View profile",
+    openConversationLabel: "Open conversation",
+    backToConversations: "Back to conversations",
+    loadingConversations: "Loading conversations...",
+    noConversations: "No conversations yet.",
+    conversationsLabel: "Conversations",
+    noMessagesPreview: "No messages yet",
+    publicProfile: "Public profile",
+    loadProfileFailed: "Could not load the profile",
+    loadingProfile: "Loading profile...",
 };
 
 export default chat;

@@ -7,6 +7,7 @@ const nav: Messages<typeof en> = {
     likedHomes: "Locuințe apreciate",
     matches: "Potrivirile mele",
     swapRequests: "Cererile mele de schimb",
+    messages: "Mesaje",
     myHome: "Locuința mea",
     profile: "Profilul meu",
     help: "Ajutor și întrebări frecvente",

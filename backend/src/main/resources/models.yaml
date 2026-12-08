@@ -509,8 +509,17 @@ components:
           example: 1
         readOnly:
           type: boolean
-          description: True when the swap request was rejected or cancelled; no new messages can be sent
+          description: True when accessed from a rejected or cancelled swap request
           example: false
+        otherUserId:
+          type: integer
+          format: int64
+        otherUserName:
+          type: string
+        otherUserAvatarUrl:
+          type: string
+        latestMessage:
+          $ref: '#/components/schemas/MessageResponse'
         createdAt:
           type: string
           format: date-time

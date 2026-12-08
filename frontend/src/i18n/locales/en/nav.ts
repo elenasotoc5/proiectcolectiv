@@ -4,6 +4,7 @@ const nav = {
     likedHomes: "Liked Homes",
     matches: "My Matches",
     swapRequests: "My Swap Requests",
+    messages: "Messages",
     myHome: "My Home",
     profile: "My Profile",
     help: "Help & FAQ",

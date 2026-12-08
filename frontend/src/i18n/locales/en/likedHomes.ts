@@ -3,6 +3,8 @@ const likedHomes = {
     loading: "Loading liked homes...",
     emptyTitle: "You haven't liked any homes yet.",
     emptyDescription: "Explore listings and save the ones you love.",
+    savedCount_one: "{{count}} saved",
+    savedCount_other: "{{count}} saved",
     unlike: "Unlike",
 };
 

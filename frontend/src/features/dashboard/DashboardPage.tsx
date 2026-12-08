@@ -18,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import type { DashboardView } from "@/components/layout/DashboardSidebar";
 import { getAuthHeaders, getStoredUserId, clearStoredAuth } from "@/lib/auth";
+import "./DashboardPage.css";
 
 const API_URL =
     import.meta.env.API_URL || import.meta.env.VITE_API_URL || "http://localhost:8080";
@@ -101,8 +102,8 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
         .join(t("dashboard.listSeparator"));
 
     return (
-        <main className="px-6 py-12 md:p-8 max-w-5xl mx-auto space-y-8">
-            <div>
+        <main className="dashboard-page px-6 py-12 md:p-8 max-w-5xl mx-auto space-y-8">
+            <div className="dashboard-page-header">
                 <h1 className="text-3xl font-bold tracking-tight">
                     {userName ? t("dashboard.welcomeNamed", { name: userName }) : t("dashboard.welcome")}
                 </h1>
@@ -118,7 +119,7 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
                 </div>
             ) : (
                 /* Matching Readiness Widget */
-                <Card className={`border-2 transition-all ${
+                <Card className={`dashboard-readiness-card border-2 transition-all ${
                     isReadyForMatching ? "border-green-500/40 bg-green-500/5" : "border-amber-500/40 bg-amber-500/5"
                 }`}>
                     <CardHeader className="pb-3">
@@ -151,7 +152,7 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
                         )}
 
                         <div className="grid gap-3 sm:grid-cols-3">
-                            <div className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${
+                            <div className={`dashboard-requirement-card p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${
                                 hasHome ? "bg-background/80 border-green-500/30" : "bg-background border-destructive/30"
                             }`}>
                                 <div className="flex items-center justify-between">
@@ -175,7 +176,7 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
                                 )}
                             </div>
 
-                            <div className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${
+                            <div className={`dashboard-requirement-card p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${
                                 hasEnoughPreferences ? "bg-background/80 border-green-500/30" : "bg-background border-amber-500/30"
                             }`}>
                                 <div className="flex items-center justify-between">
@@ -199,7 +200,7 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
                                 )}
                             </div>
 
-                            <div className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${
+                            <div className={`dashboard-requirement-card p-3.5 rounded-xl border flex flex-col justify-between gap-2 ${
                                 hasEnoughActivities ? "bg-background/80 border-green-500/30" : "bg-background border-amber-500/30"
                             }`}>
                                 <div className="flex items-center justify-between">
@@ -240,8 +241,8 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
             )}
 
             {/* Quick Navigation Cards */}
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Card className="hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("my-home")}>
+            <div className="dashboard-quick-access grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Card className="dashboard-quick-card hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("my-home")}>
                     <CardHeader className="pb-2">
                         <House className="size-6 text-primary mb-1" />
                         <CardTitle className="text-base font-semibold">{t("nav.myHome")}</CardTitle>
@@ -251,7 +252,7 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
                     </CardHeader>
                 </Card>
 
-                <Card className="hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("matches")}>
+                <Card className="dashboard-quick-card hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("matches")}>
                     <CardHeader className="pb-2">
                         <HeartHandshake className="size-6 text-primary mb-1" />
                         <CardTitle className="text-base font-semibold">{t("nav.matches")}</CardTitle>
@@ -261,7 +262,7 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
                     </CardHeader>
                 </Card>
 
-                <Card className="hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("profile")}>
+                <Card className="dashboard-quick-card hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("profile")}>
                     <CardHeader className="pb-2">
                         <UserRound className="size-6 text-primary mb-1" />
                         <CardTitle className="text-base font-semibold">{t("nav.profile")}</CardTitle>
@@ -271,7 +272,7 @@ export default function DashboardPage({ onNavigate, onLogout }: DashboardPagePro
                     </CardHeader>
                 </Card>
 
-                <Card className="hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("explore")}>
+                <Card className="dashboard-quick-card hover:border-primary/50 transition-colors cursor-pointer" onClick={() => onNavigate("explore")}>
                     <CardHeader className="pb-2">
                         <Compass className="size-6 text-primary mb-1" />
                         <CardTitle className="text-base font-semibold">{t("nav.explore")}</CardTitle>

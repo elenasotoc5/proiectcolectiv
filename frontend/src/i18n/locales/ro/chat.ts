@@ -25,6 +25,18 @@ const chat: Messages<typeof en> = {
     tooLong: "{{length}}/{{max}} caractere: scurtează mesajul pentru a-l putea trimite.",
     sendLabel: "Trimite mesajul",
     send: "Trimite",
+    loadConversationsFailed: "Conversațiile nu au putut fi încărcate",
+    openConversationFailed: "Conversația nu a putut fi deschisă",
+    viewProfile: "Vezi profilul",
+    openConversationLabel: "Conversație deschisă",
+    backToConversations: "Înapoi la conversații",
+    loadingConversations: "Se încarcă conversațiile...",
+    noConversations: "Nu ai încă nicio conversație.",
+    conversationsLabel: "Conversații",
+    noMessagesPreview: "Niciun mesaj încă",
+    publicProfile: "Profil public",
+    loadProfileFailed: "Profilul nu a putut fi încărcat",
+    loadingProfile: "Se încarcă profilul...",
 };
 
 export default chat;

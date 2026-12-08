@@ -30,6 +30,7 @@ const homeDetails: Messages<typeof en> = {
     offering: " · oferind {{title}}",
     waiting: "Se așteaptă ca proprietarul să accepte sau să respingă cererea. Poți trimite o nouă cerere pentru această locuință după ce primești un răspuns.",
     propose: "Propune un schimb de 7 zile cu locuința ta",
+    messageOwner: "Scrie-i proprietarului",
 };
 
 export default homeDetails;

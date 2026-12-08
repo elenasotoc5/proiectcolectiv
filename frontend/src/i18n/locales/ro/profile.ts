@@ -2,6 +2,7 @@ import type en from "../en/profile";
 import type { Messages } from "../types";
 
 const profile: Messages<typeof en> = {
+    subtitle: "Gestionează-ți profilul, preferințele și activitățile de gazdă.",
     defaultHomeTitle: "Locuința mea",
     errors: {
         photoType: "Alege o imagine JPEG, PNG sau WebP.",
@@ -131,12 +132,12 @@ const profile: Messages<typeof en> = {
     },
     editDialog: {
         title: "Editează informațiile profilului",
-        description: "Actualizează detaliile și fotografia afișate potențialilor parteneri de schimb.",
+        description: "Actualizează-ți datele personale și locația vizibile potențialilor parteneri de schimb.",
         photoPreviewAlt: "Previzualizarea fotografiei de profil",
         removePhoto: "Elimină fotografia de profil",
         photo: "Fotografie de profil",
-        willBeRemoved: "Va fi eliminată când salvezi.",
-        photoHint: "JPEG, PNG sau WebP, maximum 5 MB.",
+        willBeRemoved: "Fotografia va fi eliminată la salvare",
+        photoHint: "JPEG, PNG sau WebP · maximum 5 MB",
         choosePhotoLabel: "Alege fotografia de profil",
         changePhoto: "Schimbă fotografia",
         choosePhoto: "Alege fotografia",
@@ -150,6 +151,25 @@ const profile: Messages<typeof en> = {
         location: "Oraș și țară",
         locationPlaceholder: "ex. Cluj-Napoca, România",
         submit: "Actualizează informațiile",
+        closeLabel: "Închide editarea profilului",
+        selectedPhotoPreview: "Previzualizarea fotografiei selectate",
+        choosePhotoPrompt: "Alege o fotografie care te reprezintă",
+        photoSelected: "Fotografie selectată. Apasă „Actualizează informațiile” pentru a o salva.",
+        uploadPhoto: "Încarcă fotografia",
+        undoRemoval: "Anulează eliminarea",
+        cancelPhotoChange: "Anulează schimbarea fotografiei",
+        removePhotoButton: "Elimină fotografia",
+        updating: "Se actualizează...",
+        sidebarTitle: "Editează-ți profilul",
+        sidebarCopy: "Ține-ți datele la zi, ca ceilalți membri să te cunoască și să plănuiți un schimb mai bun.",
+        benefits: {
+            trustTitle: "Câștigă încredere",
+            trustText: "Un profil complet ajută la potriviri mai bune.",
+            swapsTitle: "Găsește schimburi grozave",
+            swapsText: "Împărtășește-ți stilul de viață și preferințele.",
+            safeTitle: "Rămâi în siguranță",
+            safeText: "Un profil actualizat contribuie la o comunitate mai sigură.",
+        },
     },
     activityDialog: {
         editTitle: "Editează activitatea de gazdă",
