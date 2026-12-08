@@ -24,6 +24,7 @@ import {
 import { getAuthHeaders, USER_KEY } from "@/lib/auth";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import i18n from "@/i18n";
+import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -66,18 +67,10 @@ async function getApiError(response: Response, action: "verify" | "resend"): Pro
     }
 
     const body: unknown = await response.json().catch(() => null);
-    if (body && typeof body === "object") {
-        const record = body as Record<string, unknown>;
-        for (const key of ["message", "detail", "error"]) {
-            if (typeof record[key] === "string") {
-                return record[key];
-            }
-        }
-    }
-
-    return action === "verify"
+    const fallback = action === "verify"
         ? i18n.t("auth.verification.verifyFailedWithStatus", { status: response.status })
         : i18n.t("auth.verification.resendFailedWithStatus", { status: response.status });
+    return localizeApiError(apiErrorText(body), fallback);
 }
 
 export default function EmailVerificationPage({

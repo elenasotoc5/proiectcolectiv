@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import {
     ArrowLeft,
     MapPin,
@@ -99,18 +100,18 @@ export default function HomeDetailsPage({
                 });
 
                 if (response.status === 404) {
-                    throw new Error(t("homeDetails.notFound"));
+                    throw new Error(i18n.t("homeDetails.notFound"));
                 }
 
                 if (!response.ok) {
-                    throw new Error(t("homeDetails.loadFailedWithStatus", { status: response.status }));
+                    throw new Error(i18n.t("homeDetails.loadFailedWithStatus", { status: response.status }));
                 }
 
                 const data: Home = await response.json();
                 setHome(data);
             } catch (err) {
                 if (controller.signal.aborted) return;
-                setError(err instanceof Error ? err.message : t("homeDetails.loadFailed"));
+                setError(err instanceof Error ? err.message : i18n.t("homeDetails.loadFailed"));
             } finally {
                 if (!controller.signal.aborted) {
                     setLoading(false);
@@ -121,7 +122,7 @@ export default function HomeDetailsPage({
         void loadHome();
 
         return () => controller.abort();
-    }, [homeId, t]);
+    }, [homeId]);
 
     if (loading) {
         return (

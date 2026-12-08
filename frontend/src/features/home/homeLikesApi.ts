@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { getAuthHeaders } from "@/lib/auth";
+import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
@@ -19,10 +20,7 @@ export interface LikedHome {
 async function checkResponse(response: Response, fallback: string): Promise<void> {
     if (response.ok) return;
     const body: unknown = await response.json().catch(() => null);
-    const message = body && typeof body === "object" && "message" in body && typeof body.message === "string"
-        ? body.message
-        : fallback;
-    throw new Error(`${message} (${response.status})`);
+    throw new Error(`${localizeApiError(apiErrorText(body), fallback)} (${response.status})`);
 }
 
 export async function getLikedHomes(signal?: AbortSignal): Promise<LikedHome[]> {

@@ -1,3 +1,4 @@
+import apiErrors from "./apiErrors";
 import auth from "./auth";
 import availability from "./availability";
 import chat from "./chat";
@@ -21,6 +22,7 @@ import type en from "../en";
 import type { Messages } from "../types";
 
 const ro: Messages<typeof en> = {
+    apiErrors,
     auth,
     availability,
     chat,

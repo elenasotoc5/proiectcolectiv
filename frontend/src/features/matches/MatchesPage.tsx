@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import type { Locale } from "date-fns";
 import {
     AlertCircle,
@@ -134,7 +135,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                     return;
                 }
 
-                setError(err instanceof Error ? err.message : t("matches.loadFailed"));
+                setError(err instanceof Error ? err.message : i18n.t("matches.loadFailed"));
             } finally {
                 if (!controller.signal.aborted) {
                     setLoading(false);
@@ -144,7 +145,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
 
         void loadMatches();
         return () => controller.abort();
-    }, [onLogout, reloadKey, t]);
+    }, [onLogout, reloadKey]);
 
     return (
         <main className="mx-auto w-full max-w-6xl space-y-8 px-6 py-12 md:p-8">

@@ -58,6 +58,7 @@ import {
     getCountyName,
     isValidCountyId,
 } from "@/features/counties/counties";
+import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL = import.meta.env.API_URL || import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -349,7 +350,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
         }
         if (!response.ok) {
             const error = await response.json().catch(() => null);
-            throw new Error(error?.message || (draft ? t("profile.errors.photoUpload") : t("profile.errors.photoRemove")));
+            throw new Error(localizeApiError(apiErrorText(error), draft ? t("profile.errors.photoUpload") : t("profile.errors.photoRemove")));
         }
         return draft ? (await response.json()).avatarUrl as string : "";
     };
@@ -403,7 +404,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                 }
                 if (!response.ok) {
                     const error = await response.json().catch(() => null);
-                    throw new Error(error?.message || t("profile.errors.updateInfo"));
+                    throw new Error(localizeApiError(apiErrorText(error), t("profile.errors.updateInfo")));
                 }
 
                 const data = await response.json().catch(() => null);
@@ -574,7 +575,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                     return;
                 }
                 const errData = await response.json().catch(() => null);
-                throw new Error(errData?.message || t("profile.errors.saveFailed"));
+                throw new Error(localizeApiError(apiErrorText(errData), t("profile.errors.saveFailed")));
             }
             setSavedSnapshot(getProfileSnapshot(profile));
             if (isReadyForMatching) {

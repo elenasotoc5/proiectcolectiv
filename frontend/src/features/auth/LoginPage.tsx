@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
+import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
 import {
     House,
     ArrowLeft,
@@ -17,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import { setStoredAccessToken, USER_ID_KEY, USER_KEY } from "@/lib/auth";
 import terraceImage from "../../assets/terasa.jpg";
+import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -38,8 +41,8 @@ export default function LoginPage({
         email: "",
         password: "",
     });
-    const [errorMessage, setErrorMessage] = useState("");
-    const [successMessage, setSuccessMessage] = useState("");
+    const [errorMessage, setErrorMessage] = useLocalizedMessage();
+    const [successMessage, setSuccessMessage] = useLocalizedMessage();
     const [isLoading, setIsLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
@@ -48,19 +51,19 @@ export default function LoginPage({
             ...prev,
             [e.target.name]: e.target.value,
         }));
-        setErrorMessage("");
-        setSuccessMessage("");
+        setErrorMessage(null);
+        setSuccessMessage(null);
     };
 
     const validateForm = (): boolean => {
         if (!formData.email.trim() || !formData.password) {
-            setErrorMessage(t("auth.errors.allFieldsRequired"));
+            setErrorMessage(() => i18n.t("auth.errors.allFieldsRequired"));
             return false;
         }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(formData.email.trim())) {
-            setErrorMessage(t("auth.errors.invalidEmail"));
+            setErrorMessage(() => i18n.t("auth.errors.invalidEmail"));
             return false;
         }
 
@@ -69,8 +72,8 @@ export default function LoginPage({
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setErrorMessage("");
-        setSuccessMessage("");
+        setErrorMessage(null);
+        setSuccessMessage(null);
 
         if (!validateForm()) return;
 
@@ -91,11 +94,7 @@ export default function LoginPage({
             const data = await response.json().catch(() => null);
 
             if (!response.ok) {
-                const apiError =
-                    data?.message ||
-                    data?.error ||
-                    t("auth.errors.invalidCredentials");
-                setErrorMessage(apiError);
+                setErrorMessage(() => localizeApiError(apiErrorText(data), i18n.t("auth.errors.invalidCredentials")));
                 return;
             }
 
@@ -113,7 +112,7 @@ export default function LoginPage({
             onLoginSuccess();
         } catch (err) {
             console.error("Login request error:", err);
-            setErrorMessage(t("common.genericError"));
+            setErrorMessage(() => i18n.t("common.genericError"));
         } finally {
             setIsLoading(false);
         }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { format, isAfter, isBefore, parseISO, startOfToday, type Locale } from "date-fns";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import {
     AlertCircle,
     ArrowLeft,
@@ -32,6 +33,8 @@ import {
     type SwapRequest,
     type SwapRequestStatus,
 } from "./swapRequestsApi";
+import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
+import { errorMessageProducer } from "@/i18n/apiErrors";
 
 type Direction = "sent" | "received";
 
@@ -219,21 +222,21 @@ function RequestDetails({
     const { t } = useTranslation();
     const dateLocale = useDateLocale();
     const [request, setRequest] = useState<SwapRequest | null>(null);
-    const [error, setError] = useState("");
+    const [error, setError] = useLocalizedMessage();
     const [submitting, setSubmitting] = useState(false);
-    const [success, setSuccess] = useState("");
-    const [actionError, setActionError] = useState("");
+    const [success, setSuccess] = useLocalizedMessage();
+    const [actionError, setActionError] = useLocalizedMessage();
 
-    const submitAction = async (action: () => Promise<SwapRequest>, message: string) => {
+    const submitAction = async (action: () => Promise<SwapRequest>, message: () => string) => {
         if (submitting) return;
         setSubmitting(true);
-        setActionError("");
-        setSuccess("");
+        setActionError(null);
+        setSuccess(null);
         try {
             setRequest(await action());
             setSuccess(message);
         } catch (err) {
-            setActionError(err instanceof Error ? err.message : t("swaps.processFailed"));
+            setActionError(errorMessageProducer(err, () => i18n.t("swaps.processFailed")));
         } finally {
             setSubmitting(false);
         }
@@ -243,21 +246,21 @@ function RequestDetails({
         if (!request || request.status !== "PENDING") return;
         if (action === "accept" && isExpiredPending(request)) return;
         return action === "accept"
-            ? submitAction(() => acceptSwapRequest(request.id), t("swaps.confirmed"))
-            : submitAction(() => rejectSwapRequest(request.id), t("swaps.rejected"));
+            ? submitAction(() => acceptSwapRequest(request.id), () => i18n.t("swaps.confirmed"))
+            : submitAction(() => rejectSwapRequest(request.id), () => i18n.t("swaps.rejected"));
     };
 
     useEffect(() => {
         const controller = new AbortController();
         setRequest(null);
-        setError("");
+        setError(null);
         getSwapRequest(requestId, controller.signal)
             .then(setRequest)
             .catch((err) => {
-                if (!controller.signal.aborted) setError(err instanceof Error ? err.message : t("swaps.loadRequestFailed"));
+                if (!controller.signal.aborted) setError(errorMessageProducer(err, () => i18n.t("swaps.loadRequestFailed")));
             });
         return () => controller.abort();
-    }, [requestId, t]);
+    }, [requestId, setError]);
 
     const homes = request ? homesFor(request, direction) : null;
     const progress = request ? completionProgress(request, direction) : null;
@@ -333,7 +336,7 @@ function RequestDetails({
                                         <Button
                                             disabled={submitting}
                                             onClick={() => void submitAction(
-                                                () => confirmSwapCompletion(request.id), t("swaps.completionConfirmed"),
+                                                () => confirmSwapCompletion(request.id), () => i18n.t("swaps.completionConfirmed"),
                                             )}
                                         >
                                             {t("swaps.confirmCompletion")}
@@ -370,26 +373,26 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     const [sent, setSent] = useState<SwapRequest[]>([]);
     const [received, setReceived] = useState<SwapRequest[]>([]);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
+    const [error, setError] = useLocalizedMessage();
     const [reloadKey, setReloadKey] = useState(0);
     const [tab, setTab] = useState<Direction>("sent");
     const [openRequestId, setOpenRequestId] = useState<number | null>(null);
     const [cancellingId, setCancellingId] = useState<number | null>(null);
-    const [cancelErrors, setCancelErrors] = useState<Record<number, string>>({});
+    const [cancelErrors, setCancelErrors] = useState<Record<number, (() => string) | undefined>>({});
     const cancellationLock = useRef<number | null>(null);
 
     const cancelSentRequest = async (id: number) => {
         if (cancellationLock.current !== null) return;
         cancellationLock.current = id;
         setCancellingId(id);
-        setCancelErrors((errors) => ({ ...errors, [id]: "" }));
+        setCancelErrors((errors) => ({ ...errors, [id]: undefined }));
         try {
             const updated = await cancelSwapRequest(id);
             setSent((requests) => requests.map((request) => request.id === id ? updated : request));
         } catch (err) {
             setCancelErrors((errors) => ({
                 ...errors,
-                [id]: err instanceof Error ? err.message : t("swaps.api.cancelFailed"),
+                [id]: errorMessageProducer(err, () => i18n.t("swaps.api.cancelFailed")),
             }));
         } finally {
             cancellationLock.current = null;
@@ -400,20 +403,20 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
-        setError("");
+        setError(null);
         Promise.all([getSentSwapRequests(controller.signal), getReceivedSwapRequests(controller.signal)])
             .then(([sentData, receivedData]) => {
                 setSent(sentData);
                 setReceived(receivedData);
             })
             .catch((err) => {
-                if (!controller.signal.aborted) setError(err instanceof Error ? err.message : t("swaps.loadListFailed"));
+                if (!controller.signal.aborted) setError(errorMessageProducer(err, () => i18n.t("swaps.loadListFailed")));
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoading(false);
             });
         return () => controller.abort();
-    }, [reloadKey, t]);
+    }, [reloadKey, setError]);
 
     if (openRequestId != null) {
         return (
@@ -489,7 +492,7 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
                                         onCancel={direction === "sent" && request.status === "PENDING" ? cancelSentRequest : undefined}
                                         cancelling={cancellingId === request.id}
                                         cancelDisabled={cancellingId !== null}
-                                        cancelError={cancelErrors[request.id]} />
+                                        cancelError={cancelErrors[request.id]?.()} />
                                 ))}
                             </div>
                         )}

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
+import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
 import {
     House,
     ArrowLeft,
@@ -16,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import terraceImage from "../../assets/terasa.jpg";
+import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -40,8 +43,8 @@ export default function RegisterPage({
         password: "",
         confirmPassword: "",
     });
-    const [errorMessage, setErrorMessage] = useState("");
-    const [successMessage, setSuccessMessage] = useState("");
+    const [errorMessage, setErrorMessage] = useLocalizedMessage();
+    const [successMessage, setSuccessMessage] = useLocalizedMessage();
     const [isLoading, setIsLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -51,8 +54,8 @@ export default function RegisterPage({
             ...prev,
             [e.target.name]: e.target.value,
         }));
-        setErrorMessage("");
-        setSuccessMessage("");
+        setErrorMessage(null);
+        setSuccessMessage(null);
     };
 
     const validateForm = (): boolean => {
@@ -63,18 +66,18 @@ export default function RegisterPage({
             !formData.password ||
             !formData.confirmPassword
         ) {
-            setErrorMessage(t("auth.errors.allFieldsRequired"));
+            setErrorMessage(() => i18n.t("auth.errors.allFieldsRequired"));
             return false;
         }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(formData.email.trim())) {
-            setErrorMessage(t("auth.errors.invalidEmail"));
+            setErrorMessage(() => i18n.t("auth.errors.invalidEmail"));
             return false;
         }
 
         if (formData.password !== formData.confirmPassword) {
-            setErrorMessage(t("auth.errors.passwordsDoNotMatch"));
+            setErrorMessage(() => i18n.t("auth.errors.passwordsDoNotMatch"));
             return false;
         }
 
@@ -83,8 +86,8 @@ export default function RegisterPage({
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setErrorMessage("");
-        setSuccessMessage("");
+        setErrorMessage(null);
+        setSuccessMessage(null);
 
         if (!validateForm()) return;
 
@@ -107,11 +110,7 @@ export default function RegisterPage({
             const data = await response.json().catch(() => null);
 
             if (!response.ok) {
-                const apiError =
-                    data?.message ||
-                    data?.error ||
-                    t("auth.errors.registrationFailed");
-                setErrorMessage(apiError);
+                setErrorMessage(() => localizeApiError(apiErrorText(data), i18n.t("auth.errors.registrationFailed")));
                 return;
             }
 
@@ -119,7 +118,7 @@ export default function RegisterPage({
                 onRegisterSuccess?.();
             }
 
-            setSuccessMessage(t("auth.register.success"));
+            setSuccessMessage(() => i18n.t("auth.register.success"));
             setFormData({
                 firstName: "",
                 lastName: "",
@@ -129,7 +128,7 @@ export default function RegisterPage({
             });
         } catch (err) {
             console.error("Registration request error:", err);
-            setErrorMessage(t("common.genericError"));
+            setErrorMessage(() => i18n.t("common.genericError"));
         } finally {
             setIsLoading(false);
         }

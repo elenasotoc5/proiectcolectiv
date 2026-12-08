@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { addDays, format, startOfDay } from "date-fns";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import { AlertCircle, ArrowLeftRight, CheckCircle2, Home as HomeIcon, Loader2, MapPin } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -26,6 +27,8 @@ import {
     type SwapHome,
     type SwapRequest,
 } from "./swapRequestsApi";
+import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
+import { errorMessageProducer } from "@/i18n/apiErrors";
 
 interface RequestSwapDialogProps {
     open: boolean;
@@ -61,7 +64,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
     const [startDate, setStartDate] = useState<Date | undefined>();
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState("");
+    const [error, setError] = useLocalizedMessage();
     const [sent, setSent] = useState(false);
 
     // Reload the user's homes and the target home's availability every time the dialog opens.
@@ -69,7 +72,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
         if (!open) return;
         const controller = new AbortController();
         setLoading(true);
-        setError("");
+        setError(null);
         setSent(false);
         setStartDate(undefined);
 
@@ -81,14 +84,14 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                 setTargetAvailability(availability);
             })
             .catch((err) => {
-                if (!controller.signal.aborted) setError(err instanceof Error ? err.message : t("swaps.dialog.loadDataFailed"));
+                if (!controller.signal.aborted) setError(errorMessageProducer(err, () => i18n.t("swaps.dialog.loadDataFailed")));
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoading(false);
             });
 
         return () => controller.abort();
-    }, [open, targetHome.id, t]);
+    }, [open, targetHome.id, setError]);
 
     useEffect(() => {
         setStartDate(undefined);
@@ -100,10 +103,10 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
         getHomeAvailability(myHomeId, controller.signal)
             .then(setMyAvailability)
             .catch((err) => {
-                if (!controller.signal.aborted) setError(err instanceof Error ? err.message : t("swaps.api.loadAvailabilityFailed"));
+                if (!controller.signal.aborted) setError(errorMessageProducer(err, () => i18n.t("swaps.api.loadAvailabilityFailed")));
             });
         return () => controller.abort();
-    }, [myHomeId, t]);
+    }, [myHomeId, setError]);
 
     const today = useMemo(() => startOfDay(new Date()), []);
     const myHome = myHomes.find((h) => h.id === myHomeId);
@@ -123,7 +126,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
     const handleSubmit = async () => {
         if (!myHome || !startDate) return;
         setSubmitting(true);
-        setError("");
+        setError(null);
         try {
             const created = await createSwapRequest({
                 requesterHomeId: myHome.id,
@@ -133,7 +136,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
             setSent(true);
             onSent?.(created);
         } catch (err) {
-            setError(err instanceof Error ? err.message : t("swaps.api.sendFailed"));
+            setError(errorMessageProducer(err, () => i18n.t("swaps.api.sendFailed")));
         } finally {
             setSubmitting(false);
         }

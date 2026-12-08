@@ -1,3 +1,4 @@
+import apiErrors from "./apiErrors";
 import auth from "./auth";
 import availability from "./availability";
 import chat from "./chat";
@@ -18,6 +19,7 @@ import profile from "./profile";
 import swaps from "./swaps";
 
 const en = {
+    apiErrors,
     auth,
     availability,
     chat,

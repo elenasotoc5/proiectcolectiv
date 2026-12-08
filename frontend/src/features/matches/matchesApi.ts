@@ -1,5 +1,6 @@
 import i18n from "i18next";
 import { getAuthHeaders } from "@/lib/auth";
+import { localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
@@ -58,9 +59,7 @@ async function checkResponse(response: Response): Promise<void> {
     if (response.ok) return;
 
     const body: unknown = await response.json().catch(() => null);
-    const message = isRecord(body) && typeof body.message === "string"
-        ? body.message
-        : i18n.t("matches.loadFailed");
+    const message = localizeApiError(isRecord(body) ? body.message : undefined, i18n.t("matches.loadFailed"));
     throw new MatchesApiError(`${message} (${response.status})`, response.status);
 }
 

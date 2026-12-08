@@ -23,6 +23,9 @@ import { useDateLocale } from "@/i18n/useDateLocale";
 import { MAX_MESSAGE_LENGTH, type ChatMessage } from "./chatApi";
 import type { ConnectionState } from "./stompClient";
 import { useChat } from "./useChat";
+import i18n from "i18next";
+import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
+import { errorMessageProducer } from "@/i18n/apiErrors";
 
 interface ChatPanelProps {
     swapRequestId: number;
@@ -72,7 +75,7 @@ export default function ChatPanel({ swapRequestId, closed = false }: ChatPanelPr
     const { conversation, messages, loading, loadError, connection, connectionError, send } = useChat(swapRequestId);
     const [draft, setDraft] = useState("");
     const [sending, setSending] = useState(false);
-    const [sendError, setSendError] = useState("");
+    const [sendError, setSendError] = useLocalizedMessage();
     const myId = getStoredUserId();
 
     const readOnly = closed || Boolean(conversation?.readOnly);
@@ -84,12 +87,12 @@ export default function ChatPanel({ swapRequestId, closed = false }: ChatPanelPr
         event?.preventDefault();
         if (!canSend) return;
         setSending(true);
-        setSendError("");
+        setSendError(null);
         try {
             await send(trimmed);
             setDraft("");
         } catch (err) {
-            setSendError(err instanceof Error ? err.message : t("chat.sendFailed"));
+            setSendError(errorMessageProducer(err, () => i18n.t("chat.sendFailed")));
         } finally {
             setSending(false);
         }

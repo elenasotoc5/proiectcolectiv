@@ -3,6 +3,7 @@ import LanguageDetector from "i18next-browser-languagedetector";
 import { initReactI18next } from "react-i18next";
 import en from "./locales/en";
 import ro from "./locales/ro";
+import { installFormValidationMessages } from "./formValidation";
 
 export const SUPPORTED_LANGUAGES = ["en", "ro"] as const;
 export type SupportedLanguage = (typeof SUPPORTED_LANGUAGES)[number];
@@ -41,5 +42,9 @@ const syncDocumentLanguage = (lng: string) => {
 
 syncDocumentLanguage(i18n.resolvedLanguage ?? i18n.language ?? "en");
 i18n.on("languageChanged", syncDocumentLanguage);
+
+if (typeof document !== "undefined") {
+    installFormValidationMessages(i18n);
+}
 
 export default i18n;

@@ -177,7 +177,7 @@ export default function RomaniaCountyMap({
             })
             .catch((err: unknown) => {
                 if (isMounted) {
-                    setError(err instanceof Error ? err.message : t("counties.mapGenericError"));
+                    setError(err instanceof Error ? err.message : i18n.t("counties.mapGenericError"));
                 }
             })
             .finally(() => {
@@ -186,7 +186,7 @@ export default function RomaniaCountyMap({
         return () => {
             isMounted = false;
         };
-    }, [t]);
+    }, []);
 
     const selected = new Set(selectedCounties.map((county) => county.trim().toUpperCase()));
 

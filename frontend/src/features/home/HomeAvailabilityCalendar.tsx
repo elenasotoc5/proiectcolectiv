@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { AlertCircle, Loader2, Trash2 } from "lucide-react";
 import { format, isWithinInterval, parseISO, startOfDay, type Locale } from "date-fns";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAuthHeaders } from "@/lib/auth";
 import { useDateLocale } from "@/i18n/useDateLocale";
+import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
@@ -45,13 +47,7 @@ function toIsoDate(date: Date): string {
 }
 
 function readErrorMessage(data: unknown, fallback: string): string {
-    if (data && typeof data === "object") {
-        const record = data as Record<string, unknown>;
-        if (typeof record.message === "string") return record.message;
-        if (typeof record.detail === "string") return record.detail;
-        if (typeof record.error === "string") return record.error;
-    }
-    return fallback;
+    return localizeApiError(apiErrorText(data), fallback);
 }
 
 function dateInPeriods(date: Date, periods: Period[]): boolean {
@@ -95,7 +91,7 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                 const response = await fetch(url, { headers: getAuthHeaders(), signal });
                 if (!response.ok) {
                     const body = await response.json().catch(() => null);
-                    const failure = t("availability.loadFailedWithStatus", { label, status: response.status });
+                    const failure = i18n.t("availability.loadFailedWithStatus", { label, status: response.status });
                     const detail = readErrorMessage(body, "");
                     if (!signal.aborted) {
                         setResult({ loading: false, error: detail ? `${failure} ${detail}` : failure });
@@ -107,14 +103,14 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                     setResult({ periods: Array.isArray(data) ? data as T[] : [], loading: false });
                 }
             } catch {
-                if (!signal.aborted) setResult({ loading: false, error: t("availability.loadFailed", { label }) });
+                if (!signal.aborted) setResult({ loading: false, error: i18n.t("availability.loadFailed", { label }) });
             }
         };
 
-        void loadPeriods(baseUrl, t("availability.labelAvailability"), setAvailabilityLoad);
-        void loadPeriods(reservedUrl, t("availability.labelReserved"), setReservationLoad);
+        void loadPeriods(baseUrl, i18n.t("availability.labelAvailability"), setAvailabilityLoad);
+        void loadPeriods(reservedUrl, i18n.t("availability.labelReserved"), setReservationLoad);
         return () => controller.abort();
-    }, [baseUrl, reservedUrl, refresh, t]);
+    }, [baseUrl, reservedUrl, refresh]);
 
     const addAvailability = async () => {
         setSelectionError("");

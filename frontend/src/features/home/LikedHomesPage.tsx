@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import { Heart, Loader2, MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,12 +31,12 @@ export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
             .then((data) => { if (!controller.signal.aborted) setHomes(data); })
             .catch((err: unknown) => {
                 if (!controller.signal.aborted) {
-                    setError(err instanceof Error ? err.message : t("homes.likes.loadFailed"));
+                    setError(err instanceof Error ? err.message : i18n.t("homes.likes.loadFailed"));
                 }
             })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
         return () => controller.abort();
-    }, [t]);
+    }, []);
 
     async function removeLike(homeId: number) {
         setRemovingId(homeId);

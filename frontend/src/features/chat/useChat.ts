@@ -13,13 +13,15 @@ import {
 } from "./chatApi";
 import { lastMessageId, mergeMessages } from "./messageList";
 import { StompClient, type ConnectionState } from "./stompClient";
+import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
+import { errorMessageProducer } from "@/i18n/apiErrors";
 
 /** State starts fresh per mount: render the consumer with `key={swapRequestId}`. */
 export function useChat(swapRequestId: number) {
     const [conversation, setConversation] = useState<Conversation | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState("");
+    const [loadError, setLoadError] = useLocalizedMessage();
     const [connection, setConnection] = useState<ConnectionState>("connecting");
     const [connectionError, setConnectionError] = useState("");
     const messagesRef = useRef<ChatMessage[]>([]);
@@ -68,7 +70,7 @@ export function useChat(swapRequestId: number) {
                 client.activate();
             } catch (err) {
                 if (controller.signal.aborted) return;
-                setLoadError(err instanceof Error ? err.message : i18n.t("chat.loadConversationFailed"));
+                setLoadError(errorMessageProducer(err, () => i18n.t("chat.loadConversationFailed")));
                 setLoading(false);
             }
         })();
@@ -77,7 +79,7 @@ export function useChat(swapRequestId: number) {
             controller.abort();
             client?.deactivate();
         };
-    }, [swapRequestId, addMessages]);
+    }, [swapRequestId, addMessages, setLoadError]);
 
     const send = useCallback(
         async (content: string) => {

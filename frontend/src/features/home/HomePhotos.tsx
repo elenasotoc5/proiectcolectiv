@@ -5,6 +5,7 @@ import { ImagePlus, Loader2, Star, Trash2, House } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAuthHeaders } from "@/lib/auth";
 import { homeImageUrl } from "./homeLikesApi";
+import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 const MAX_PHOTOS = 10;
@@ -33,14 +34,13 @@ export async function uploadHomePhotos(homeId: number, files: File[], onUploaded
         });
         if (!response.ok) {
             const data = await response.json().catch(() => null);
-            throw new Error(data?.message || data?.detail || i18n.t("photos.uploadFailedWithStatus", { status: response.status }));
+            throw new Error(localizeApiError(apiErrorText(data), i18n.t("photos.uploadFailedWithStatus", { status: response.status })));
         }
         onUploaded?.(file);
     }
 }
 
 export function useHomePhotos(homeId: number, version = 0) {
-    const { t } = useTranslation();
     const [photos, setPhotos] = useState<DisplayPhoto[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -56,7 +56,7 @@ export function useHomePhotos(homeId: number, version = 0) {
                     headers: getAuthHeaders(),
                     signal: controller.signal,
                 });
-                if (!response.ok) throw new Error(t("photos.loadFailedWithStatus", { status: response.status }));
+                if (!response.ok) throw new Error(i18n.t("photos.loadFailedWithStatus", { status: response.status }));
                 const records: HomePhoto[] = await response.json();
                 const ordered = [...records]
                     .sort((a, b) => a.displayOrder - b.displayOrder || a.id - b.id)
@@ -69,7 +69,7 @@ export function useHomePhotos(homeId: number, version = 0) {
                 }
             } catch (err) {
                 if (!controller.signal.aborted) {
-                    setError(err instanceof Error ? err.message : t("photos.loadFailed"));
+                    setError(err instanceof Error ? err.message : i18n.t("photos.loadFailed"));
                 }
             } finally {
                 if (!controller.signal.aborted) {
@@ -79,7 +79,7 @@ export function useHomePhotos(homeId: number, version = 0) {
         };
         void load();
         return () => controller.abort();
-    }, [homeId, version, t]);
+    }, [homeId, version]);
 
     return { photos, loading, error };
 }
@@ -211,7 +211,7 @@ export function PhotoManager({ homeId, files, onFilesChange, uploadVersion, disa
             });
             if (!response.ok) {
                 const data = await response.json().catch(() => null);
-                throw new Error(data?.message || data?.detail || t("photos.updateFailedWithStatus", { status: response.status }));
+                throw new Error(localizeApiError(apiErrorText(data), t("photos.updateFailedWithStatus", { status: response.status })));
             }
             setVersion((value) => value + 1);
         } catch (err) {

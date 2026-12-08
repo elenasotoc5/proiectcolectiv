@@ -1,6 +1,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import {
     HousePlus,
     Loader2,
@@ -47,6 +48,7 @@ import {
     getCountyName,
     isValidCountyId,
 } from "@/features/counties/counties";
+import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL =
     import.meta.env.VITE_API_URL || "http://localhost:8080";
@@ -124,7 +126,7 @@ export default function AddHomePage() {
 
                 if (!response.ok) {
                     throw new Error(
-                        t("myHome.loadFailedWithStatus", { status: response.status })
+                        i18n.t("myHome.loadFailedWithStatus", { status: response.status })
                     );
                 }
 
@@ -138,7 +140,7 @@ export default function AddHomePage() {
                     setLoadError(
                         err instanceof Error
                             ? err.message
-                            : t("myHome.loadFailed")
+                            : i18n.t("myHome.loadFailed")
                     );
                 }
             } finally {
@@ -153,7 +155,7 @@ export default function AddHomePage() {
         return () => {
             active = false;
         };
-    }, [t]);
+    }, []);
 
 
     const toggleAmenity = (amenity: string) => {
@@ -218,8 +220,8 @@ export default function AddHomePage() {
 
             if (!response.ok) {
                 const data = await response.json().catch(() => null);
-                throw new Error(data?.message || data?.detail ||
-                    t("myHome.withdrawFailedWithStatus", { status: response.status }));
+                throw new Error(localizeApiError(apiErrorText(data),
+                    t("myHome.withdrawFailedWithStatus", { status: response.status })));
             }
 
             setHomes((previous) => previous.filter((home) => home.id !== deletingHomeId));
@@ -293,7 +295,7 @@ export default function AddHomePage() {
 
                 if (!response.ok) {
                     const data = await response.json().catch(() => null);
-                    throw new Error(data?.message || data?.detail || t("myHome.saveFailedWithStatus", { status: response.status }));
+                    throw new Error(localizeApiError(apiErrorText(data), t("myHome.saveFailedWithStatus", { status: response.status })));
                 }
 
                 const savedHome: Home = await response.json();
