@@ -43,6 +43,9 @@ public class User {
   @Column(name = "avatar_url")
   private String avatarUrl;
 
+  @Column(name = "avatar_public_id")
+  private String avatarPublicId;
+
   @ElementCollection(fetch = FetchType.EAGER)
   @CollectionTable(name = "user_preferences", joinColumns = @JoinColumn(name = "user_id"))
   @Column(name = "preference")
@@ -158,6 +161,14 @@ public class User {
 
   public void setAvatarUrl(String avatarUrl) {
     this.avatarUrl = avatarUrl;
+  }
+
+  public String getAvatarPublicId() {
+    return avatarPublicId;
+  }
+
+  public void setAvatarPublicId(String avatarPublicId) {
+    this.avatarPublicId = avatarPublicId;
   }
 
   public Set<String> getPreferences() {

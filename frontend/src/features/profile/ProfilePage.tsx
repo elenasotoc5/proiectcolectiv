@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
     CheckCircle2,
     AlertCircle,
@@ -14,6 +14,9 @@ import {
     Check,
     X,
     CalendarCheck,
+    ImagePlus,
+    Compass,
+    ShieldCheck,
 } from "lucide-react";
 import type { DashboardView } from "@/components/layout/DashboardSidebar";
 import RomaniaCountyMap from "@/features/counties/RomaniaCountyMap";
@@ -54,6 +57,8 @@ import {
     getCountyName,
     isValidCountyId,
 } from "@/features/counties/counties";
+import "./ProfilePage.css";
+import "./EditProfileModal.css";
 
 const API_URL = import.meta.env.API_URL || import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -150,11 +155,19 @@ const getProfileSnapshot = (profile: UserProfile) =>
         bio: profile.bio,
         occupation: profile.occupation,
         location: profile.location,
-        avatarUrl: profile.avatarUrl,
         preferences: profile.preferences,
         preferredCounties: profile.preferredCounties,
         activities: profile.activities,
     });
+
+const getEditableDetails = (profile: UserProfile) => ({
+    firstName: profile.firstName,
+    lastName: profile.lastName,
+    gender: profile.gender,
+    bio: profile.bio,
+    occupation: profile.occupation,
+    location: profile.location,
+});
 
 export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) {
     const availableCounties = useCounties();
@@ -163,7 +176,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
         () => getProfileSnapshot(getInitialProfile())
     );
     const hasUnsavedChanges = getProfileSnapshot(profile) !== savedSnapshot;
-    const [, setIsLoading] = useState(false);
+    const [isLoading, setIsLoading] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isUpdatingInfo, setIsUpdatingInfo] = useState(false);
     const [statusMessage, setStatusMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -172,15 +185,31 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     const [activeTab, setActiveTab] = useState("overview");
 
     const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
-    const [editForm, setEditForm] = useState({
-        firstName: "",
-        lastName: "",
-        gender: null as "Male" | "Female" | null,
-        bio: "",
-        occupation: "",
-        location: "",
-        avatarUrl: "",
-    });
+    const [editForm, setEditForm] = useState(() => getEditableDetails(EMPTY_PROFILE));
+    const [photoDraft, setPhotoDraft] = useState<{ file: File; preview: string } | null>();
+    const [editError, setEditErrorState] = useState("");
+    const [editErrorRevision, setEditErrorRevision] = useState(0);
+    const setEditError = (message: string) => {
+        setEditErrorState(message);
+        if (message) setEditErrorRevision((revision) => revision + 1);
+    };
+    const photoInput = useRef<HTMLInputElement>(null);
+    const editErrorRef = useRef<HTMLParagraphElement>(null);
+    const pendingPreview = photoDraft?.preview;
+    const photoPreview = photoDraft === null ? "" : pendingPreview ?? profile.avatarUrl;
+    const hasEditedDetails = JSON.stringify(editForm) !== JSON.stringify(getEditableDetails(profile));
+
+    useEffect(() => {
+        return () => {
+            if (pendingPreview) URL.revokeObjectURL(pendingPreview);
+        };
+    }, [pendingPreview]);
+
+    useEffect(() => {
+        if (!editError || !isEditProfileOpen) return;
+        editErrorRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        editErrorRef.current?.focus({ preventScroll: true });
+    }, [editError, editErrorRevision, isEditProfileOpen]);
 
     const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
     const [activityForm, setActivityForm] = useState<{
@@ -309,122 +338,149 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     };
 
     const handleOpenEditModal = () => {
-        setEditForm({
-            firstName: profile.firstName,
-            lastName: profile.lastName,
-            gender: profile.gender,
-            bio: profile.bio,
-            occupation: profile.occupation || "",
-            location: profile.location,
-            avatarUrl: profile.avatarUrl || "",
-        });
+        setEditError("");
+        setPhotoDraft(undefined);
+        setEditForm(getEditableDetails(profile));
         setIsEditProfileOpen(true);
+    };
+
+    const closeEditModal = () => {
+        setPhotoDraft(undefined);
+        setIsEditProfileOpen(false);
+    };
+
+    const selectProfilePhoto = (file: File) => {
+        if (!file.size || (file.type && !["image/jpeg", "image/png", "image/webp"].includes(file.type))) {
+            setEditError("Choose a JPEG, PNG or WebP image.");
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            setEditError("Maximum file size is 5 MB.");
+            return;
+        }
+        setEditError("");
+        setPhotoDraft({ file, preview: URL.createObjectURL(file) });
+    };
+
+    const saveProfilePhoto = async (userId: number, draft: File | null) => {
+        const body = draft ? new FormData() : undefined;
+        if (draft) body?.append("file", draft);
+        const response = await fetch(`${API_URL}/api/v1/users/${userId}/profile/photo`, {
+            method: draft ? "POST" : "DELETE",
+            headers: getAuthHeaders(),
+            body,
+        });
+        if (response.status === 401) {
+            clearStoredAuth();
+            onLogout?.();
+            return null;
+        }
+        if (!response.ok) {
+            const error = await response.json().catch(() => null);
+            throw new Error(error?.message || (draft ? "Could not upload profile photo." : "Could not remove profile photo."));
+        }
+        return draft ? (await response.json()).avatarUrl as string : "";
     };
 
     const handleSaveEditModal = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (isUpdatingInfo || isSaving || isLoading || (!hasEditedDetails && photoDraft === undefined)) return;
 
         const userId = profile.userId || getStoredUserId();
         if (!userId) {
-            setStatusMessage({
-                type: "error",
-                text: "Please register or log in before saving your profile.",
-            });
+            setEditError("Please log in before saving your profile.");
             return;
         }
 
-        const newFirstName = editForm.firstName.trim() || profile.firstName;
-        const newLastName = editForm.lastName.trim() || profile.lastName;
-        const newGender = editForm.gender;
-        const newBio = editForm.bio.trim();
-        const newOccupation = editForm.occupation.trim();
-        const newLocation = editForm.location.trim();
-        const newAvatarUrl = editForm.avatarUrl.trim();
+        const details = {
+            ...editForm,
+            firstName: editForm.firstName.trim(),
+            lastName: editForm.lastName.trim(),
+            bio: editForm.bio.trim(),
+            occupation: editForm.occupation.trim(),
+            location: editForm.location.trim(),
+        };
+        if (hasEditedDetails && (!details.firstName || !details.lastName || !details.location)) {
+            setEditError("Enter your first name, last name, and location.");
+            return;
+        }
 
         setIsUpdatingInfo(true);
         setStatusMessage(null);
+        setEditError("");
 
+        let detailsSaved = false;
         try {
-            const response = await fetch(`${API_URL}/api/v1/users/${userId}/profile`, {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json",
-                    ...getAuthHeaders(),
-                },
-                body: JSON.stringify({
-                    firstName: newFirstName,
-                    lastName: newLastName,
-                    gender: newGender,
-                    bio: newBio,
-                    occupation: newOccupation,
-                    location: newLocation,
-                    avatarUrl: newAvatarUrl,
-                    preferences: profile.preferences,
-                    preferredCounties: profile.preferredCounties,
-                    activities: profile.activities,
-                }),
-            });
-
-            if (response.status === 401) {
-                clearStoredAuth();
-                onLogout?.();
-                return;
-            }
-
-            if (!response.ok) {
-                const errData = await response.json().catch(() => null);
-                throw new Error(errData?.message || "Failed to update profile info.");
-            }
-
-            const data = await response.json().catch(() => null);
-
-            try {
-                const storedUser = localStorage.getItem("lifeSwapUser");
-                if (storedUser) {
-                    const parsed = JSON.parse(storedUser);
-                    localStorage.setItem("lifeSwapUser", JSON.stringify({
-                        ...parsed,
-                        firstName: newFirstName,
-                        lastName: newLastName,
-                    }));
+            if (hasEditedDetails) {
+                const response = await fetch(`${API_URL}/api/v1/users/${userId}/profile`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        ...getAuthHeaders(),
+                    },
+                    body: JSON.stringify({
+                        ...details,
+                        preferences: profile.preferences,
+                        preferredCounties: profile.preferredCounties,
+                        activities: profile.activities,
+                    }),
+                });
+                if (response.status === 401) {
+                    clearStoredAuth();
+                    onLogout?.();
                 }
-            } catch {}
+                if (!response.ok) {
+                    const error = await response.json().catch(() => null);
+                    throw new Error(error?.message || "Failed to update profile info.");
+                }
 
-            const updatedProfile: UserProfile = {
-                ...profile,
-                userId: data?.userId || userId,
-                firstName: data?.firstName ?? newFirstName,
-                lastName: data?.lastName ?? newLastName,
-                gender: data?.gender ?? newGender,
-                bio: data?.bio ?? newBio,
-                occupation: data?.occupation ?? newOccupation,
-                location: data?.location ?? newLocation,
-                avatarUrl: data?.avatarUrl ?? newAvatarUrl,
-                preferences: Array.isArray(data?.preferences)
-                    ? data.preferences
-                    : profile.preferences,
-                preferredCounties: Array.isArray(data?.preferredCounties)
-                    ? data.preferredCounties
-                    : profile.preferredCounties,
-                activities: Array.isArray(data?.activities)
-                    ? data.activities
-                    : profile.activities,
-            };
-            setProfile(updatedProfile);
-            setSavedSnapshot(getProfileSnapshot(updatedProfile));
+                const data = await response.json().catch(() => null);
+                try {
+                    const storedUser = localStorage.getItem("lifeSwapUser");
+                    if (storedUser) {
+                        localStorage.setItem("lifeSwapUser", JSON.stringify({
+                            ...JSON.parse(storedUser),
+                            firstName: details.firstName,
+                            lastName: details.lastName,
+                        }));
+                    }
+                } catch {}
 
+                const updatedProfile: UserProfile = {
+                    ...profile,
+                    ...details,
+                    userId: data?.userId || userId,
+                    firstName: data?.firstName ?? details.firstName,
+                    lastName: data?.lastName ?? details.lastName,
+                    gender: data?.gender ?? details.gender,
+                    bio: data?.bio ?? details.bio,
+                    occupation: data?.occupation ?? details.occupation,
+                    location: data?.location ?? details.location,
+                    avatarUrl: data ? data.avatarUrl ?? "" : profile.avatarUrl,
+                    preferences: Array.isArray(data?.preferences) ? data.preferences : profile.preferences,
+                    preferredCounties: Array.isArray(data?.preferredCounties) ? data.preferredCounties : profile.preferredCounties,
+                    activities: Array.isArray(data?.activities) ? data.activities : profile.activities,
+                };
+                setProfile(updatedProfile);
+                setEditForm(getEditableDetails(updatedProfile));
+                setSavedSnapshot(getProfileSnapshot(updatedProfile));
+                detailsSaved = true;
+            }
+
+            if (photoDraft !== undefined) {
+                const avatarUrl = await saveProfilePhoto(userId, photoDraft?.file ?? null);
+                if (avatarUrl === null) return;
+                setProfile((current) => ({ ...current, avatarUrl }));
+            }
 
             setStatusMessage({
                 type: "success",
-                text: "Profile info updated successfully!",
+                text: hasEditedDetails ? "Profile info updated successfully!" : "Profile photo updated.",
             });
-            setIsEditProfileOpen(false);
-        } catch (err: unknown) {
-            const errorMsg = err instanceof Error ? err.message : "Could not connect to backend server.";
-            setStatusMessage({
-                type: "error",
-                text: errorMsg,
-            });
+            closeEditModal();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : "Could not update your profile.";
+            setEditError(detailsSaved ? `Profile details saved. ${message}` : message);
         } finally {
             setIsUpdatingInfo(false);
         }
@@ -528,7 +584,6 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                     bio: profile.bio,
                     occupation: profile.occupation,
                     location: profile.location,
-                    avatarUrl: profile.avatarUrl,
                     preferences: profile.preferences,
                     preferredCounties: profile.preferredCounties,
                     activities: profile.activities,
@@ -571,18 +626,19 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
     };
 
     return (
-        <main className="min-h-screen bg-background text-foreground pb-20">
-            <header className="border-b border-border bg-background">
+        <main className="profile-page min-h-screen bg-background text-foreground pb-20">
+            <header className="profile-page-header border-b border-border bg-background">
                 <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-6 py-5">
-                    <h1 className="text-2xl font-bold tracking-tight">
-                        My Profile
-                    </h1>
+                    <div>
+                        <h1 className="text-2xl font-bold tracking-tight">My Profile</h1>
+                        <p>Manage your profile, preferences, and host activities.</p>
+                    </div>
 
 
                 </div>
             </header>
 
-            <div className="mx-auto w-full max-w-5xl px-6 pt-8 space-y-8">
+            <div className="profile-page-shell mx-auto w-full max-w-5xl px-6 pt-8 space-y-8">
 
                 {statusMessage && (
                     <Alert
@@ -600,7 +656,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                 )}
 
                 <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-                    <TabsList className="mb-6">
+                    <TabsList className="profile-tab-list mb-6">
                         <TabsTrigger value="overview">
                             Overview
                         </TabsTrigger>
@@ -613,8 +669,8 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             Host Activities
                         </TabsTrigger>
                     </TabsList>
-                    <TabsContent value="overview" className="space-y-6">
-                        <Card className={`border-2 transition-all ${isReadyForMatching ? "border-green-500/40 bg-green-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
+                    <TabsContent value="overview" className="profile-tab-panel space-y-6">
+                        <Card className={`profile-section-card border-2 transition-all ${isReadyForMatching ? "border-green-500/40 bg-green-500/5" : "border-amber-500/40 bg-amber-500/5"}`}>
                             <CardContent className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5">
                                 <div className="flex items-center gap-3">
                                     <div className={`p-3 rounded-2xl ${isReadyForMatching ? "bg-green-500/20 text-green-600" : "bg-amber-500/20 text-amber-600"}`}>
@@ -720,7 +776,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             </div>
                         )}
 
-                        <Card className="overflow-hidden">
+                        <Card className="profile-section-card overflow-hidden">
                             <div className="h-28 bg-gradient-to-r from-primary/30 via-primary/10 to-accent" />
                             <CardContent className="relative px-6 pb-6 pt-0">
                                 <div className="flex flex-col sm:flex-row sm:items-end justify-between -mt-12 sm:-mt-14 mb-4 gap-4">
@@ -757,6 +813,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                                         size="sm"
                                         onClick={handleOpenEditModal}
                                         className="gap-2"
+                                        disabled={isUpdatingInfo}
                                     >
                                         <Edit3 className="size-4" /> Edit Info
                                     </Button>
@@ -789,8 +846,8 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
 
                     </TabsContent>
 
-                    <TabsContent value="preferences" className="space-y-6">
-                        <Card>
+                    <TabsContent value="preferences" className="profile-tab-panel space-y-6">
+                        <Card className="profile-section-card">
                             <CardHeader className="pb-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                                     <div>
@@ -881,7 +938,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                             </CardContent>
                         </Card>
 
-                        <Card>
+                        <Card className="profile-section-card">
                             <CardHeader className="pb-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
@@ -973,8 +1030,8 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
 
                     </TabsContent>
 
-                    <TabsContent value="activities" className="space-y-6">
-                        <Card>
+                    <TabsContent value="activities" className="profile-tab-panel space-y-6">
+                        <Card className="profile-section-card">
                             <CardHeader className="pb-3">
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                                     <div>
@@ -1083,7 +1140,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                     <Button
                         size="default"
                         onClick={handleSaveAll}
-                        disabled={isSaving || !hasUnsavedChanges}
+                        disabled={isSaving || isUpdatingInfo || !hasUnsavedChanges}
                         className="gap-2 font-semibold px-6 shadow-md"
                     >
                         {isSaving ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4" />}
@@ -1092,115 +1149,80 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                 </div>
             </div>
 
-            <Dialog open={isEditProfileOpen} onOpenChange={setIsEditProfileOpen}>
-                <DialogContent className="max-w-lg">
-                    <DialogHeader>
-                        <DialogTitle>Edit Profile Information</DialogTitle>
-                        <DialogDescription>
-                            Update your personal details and location visible to prospective swap partners.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form onSubmit={handleSaveEditModal} className="space-y-4 py-2">
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="firstName">First Name</Label>
-                                <Input
-                                    id="firstName"
-                                    value={editForm.firstName}
-                                    onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })}
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="lastName">Last Name</Label>
-                                <Input
-                                    id="lastName"
-                                    value={editForm.lastName}
-                                    onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })}
-                                    required
-                                />
-                            </div>
+            <Dialog open={isEditProfileOpen} onOpenChange={(open) => {
+                if (!open && !isUpdatingInfo) closeEditModal();
+            }}>
+                <DialogContent className="edit-profile-dialog-content" showCloseButton={false}>
+                    <aside className="edit-profile-sidebar">
+                        <div className="edit-profile-brand">
+                            <span className="edit-profile-brand-mark"><House className="size-5" aria-hidden="true" /></span>
+                            <span>LifeSwap</span>
                         </div>
+                        <div className="edit-profile-sidebar-avatar" aria-label="Profile photo preview">
+                            {photoPreview ? <img src={photoPreview} alt="Profile photo preview" /> : <User aria-hidden="true" />}
+                        </div>
+                        <h2 className="edit-profile-sidebar-title">Edit Your Profile</h2>
+                        <p className="edit-profile-sidebar-copy">Keep your details current so other members can get to know you and plan a better home exchange.</p>
+                        <div className="edit-profile-benefits">
+                            <div className="edit-profile-benefit"><span className="edit-profile-benefit-icon"><CheckCircle2 aria-hidden="true" /></span><div><strong>Build trust</strong><p>A complete profile helps create better matches.</p></div></div>
+                            <div className="edit-profile-benefit"><span className="edit-profile-benefit-icon"><Compass aria-hidden="true" /></span><div><strong>Find great swaps</strong><p>Share your lifestyle and preferences.</p></div></div>
+                            <div className="edit-profile-benefit"><span className="edit-profile-benefit-icon"><ShieldCheck aria-hidden="true" /></span><div><strong>Stay safe</strong><p>An updated profile helps build a safer community.</p></div></div>
+                        </div>
+                        <div className="edit-profile-sidebar-art" aria-hidden="true" />
+                    </aside>
 
-                        <div className="space-y-2">
-                            <Label>Gender</Label>
-                            <RadioGroup
-                                value={editForm.gender ?? ""}
-                                onValueChange={(value) => setEditForm({
-                                    ...editForm,
-                                    gender: value as "Male" | "Female",
-                                })}
-                                className="flex gap-6"
-                            >
-                                <div className="flex items-center gap-2">
-                                    <RadioGroupItem value="Male" id="gender-male" />
-                                    <Label htmlFor="gender-male">Male</Label>
+                    <section className="edit-profile-form-panel">
+                        <DialogHeader className="edit-profile-form-header">
+                            <span className="edit-profile-heading-icon"><ImagePlus aria-hidden="true" /></span>
+                            <div>
+                                <DialogTitle className="edit-profile-form-title">Edit Profile Information</DialogTitle>
+                                <DialogDescription className="edit-profile-form-description">Update your personal details and location visible to prospective swap partners.</DialogDescription>
+                            </div>
+                            <Button type="button" variant="ghost" size="icon" className="edit-profile-close" aria-label="Close edit profile" onClick={closeEditModal} disabled={isUpdatingInfo}><X className="size-4" /></Button>
+                        </DialogHeader>
+
+                        <form onSubmit={handleSaveEditModal} noValidate className="edit-profile-form">
+                            <div className="edit-profile-form-fields">
+                                <div className="edit-profile-field-grid">
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="firstName"><User aria-hidden="true" />First Name</Label><Input className="edit-profile-control" id="firstName" value={editForm.firstName} onChange={(e) => setEditForm({ ...editForm, firstName: e.target.value })} required /></div>
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="lastName"><User aria-hidden="true" />Last Name</Label><Input className="edit-profile-control" id="lastName" value={editForm.lastName} onChange={(e) => setEditForm({ ...editForm, lastName: e.target.value })} required /></div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <RadioGroupItem value="Female" id="gender-female" />
-                                    <Label htmlFor="gender-female">Female</Label>
+                                <div className="edit-profile-gender-field">
+                                    <Label className="edit-profile-field-label"><User aria-hidden="true" />Gender</Label>
+                                    <RadioGroup value={editForm.gender ?? ""} onValueChange={(value) => setEditForm({ ...editForm, gender: value as "Male" | "Female" })} className="edit-profile-gender-options">
+                                        <Label htmlFor="gender-male" className="edit-profile-gender-card"><RadioGroupItem value="Male" id="gender-male" /><span>Male</span></Label>
+                                        <Label htmlFor="gender-female" className="edit-profile-gender-card"><RadioGroupItem value="Female" id="gender-female" /><span>Female</span></Label>
+                                    </RadioGroup>
                                 </div>
-                            </RadioGroup>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="bio">About Me & Daily Routine</Label>
-                            <Textarea
-                                id="bio"
-                                rows={3}
-                                placeholder="Describe your lifestyle, routine, hobbies, and what you love about your daily life..."
-                                value={editForm.bio}
-                                onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })}
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-3">
-                            <div className="space-y-1.5">
-                                <Label htmlFor="occupation">Occupation / Profession</Label>
-                                <Input
-                                    id="occupation"
-                                    placeholder="e.g. Software Engineer, Designer, Teacher"
-                                    value={editForm.occupation}
-                                    onChange={(e) => setEditForm({ ...editForm, occupation: e.target.value })}
-                                />
+                                <div className="edit-profile-field-grid">
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="occupation"><Briefcase aria-hidden="true" />Occupation / Profession</Label><Input className="edit-profile-control" id="occupation" placeholder="e.g. Software Engineer, Designer, Teacher" value={editForm.occupation} onChange={(e) => setEditForm({ ...editForm, occupation: e.target.value })} /></div>
+                                    <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="location"><MapPin aria-hidden="true" />City & Country <span className="text-destructive">*</span></Label><Input className="edit-profile-control" id="location" placeholder="e.g. Cluj-Napoca, Romania" value={editForm.location} onChange={(e) => setEditForm({ ...editForm, location: e.target.value })} required /></div>
+                                </div>
+                                <div className="edit-profile-field"><Label className="edit-profile-field-label" htmlFor="bio"><Sparkles aria-hidden="true" />About Me & Daily Routine</Label><Textarea className="edit-profile-control" id="bio" rows={3} placeholder="Describe your lifestyle, routine, hobbies, and what you love about your daily life..." value={editForm.bio} onChange={(e) => setEditForm({ ...editForm, bio: e.target.value })} /></div>
+                                <div className="edit-profile-field">
+                                    <Label className="edit-profile-field-label" htmlFor="profilePhoto"><ImagePlus aria-hidden="true" />Profile Photo</Label>
+                                    <div className="edit-profile-photo-box">
+                                        <div className="edit-profile-photo-preview" aria-label="Selected profile photo preview">{photoPreview ? <img src={photoPreview} alt="Profile photo preview" /> : <User aria-hidden="true" />}</div>
+                                        <div className="edit-profile-photo-content">
+                                            <span className="edit-profile-photo-title">{photoDraft?.file.name || (photoDraft === null ? "Photo will be removed when saved" : "Choose a photo that feels like you")}</span>
+                                            <span className="edit-profile-photo-help">JPEG, PNG or WebP · Up to 5 MB</span>
+                                            {photoDraft?.file && <span className="edit-profile-photo-selected" role="status">Photo selected. Click Update Info to save it.</span>}
+                                            <div className="edit-profile-photo-actions">
+                                                <Input ref={photoInput} type="file" aria-label="Choose profile photo" accept="image/jpeg,image/png,image/webp" className="edit-profile-file-input" disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId} onChange={(event) => { const file = event.currentTarget.files?.[0]; event.currentTarget.value = ""; if (file) selectProfilePhoto(file); }} />
+                                                <Button type="button" className="edit-profile-upload-button" onClick={() => photoInput.current?.click()} disabled={isLoading || isUpdatingInfo || isSaving || !profile.userId}><ImagePlus className="size-4" aria-hidden="true" />{photoDraft?.file ? "Change photo" : "Upload photo"}</Button>
+                                                {(photoDraft !== undefined || profile.avatarUrl) && <Button type="button" variant="outline" className="edit-profile-remove-photo-button" onClick={() => { setEditError(""); setPhotoDraft(photoDraft !== undefined ? undefined : null); }} disabled={isUpdatingInfo}>{photoDraft === null ? "Undo removal" : photoDraft ? "Cancel photo change" : "Remove photo"}</Button>}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                {editError && <p ref={editErrorRef} role="alert" tabIndex={-1} className="edit-profile-save-error">{editError}</p>}
                             </div>
-                            <div className="space-y-1.5">
-                                <Label htmlFor="location">City & Country <span className="text-destructive">*</span></Label>
-                                <Input
-                                    id="location"
-                                    placeholder="e.g. Cluj-Napoca, Romania"
-                                    value={editForm.location}
-                                    onChange={(e) => setEditForm({ ...editForm, location: e.target.value })}
-                                    required
-                                    className={!editForm.location.trim() ? "border-destructive focus-visible:ring-destructive" : ""}
-                                />
-                                {!editForm.location.trim() && (
-                                    <p className="text-xs text-destructive font-medium">City & Country is required</p>
-                                )}
-                            </div>
-                        </div>
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="avatarUrl">Avatar Image URL (Optional)</Label>
-                            <Input
-                                id="avatarUrl"
-                                placeholder="https://example.com/photo.jpg"
-                                value={editForm.avatarUrl}
-                                onChange={(e) => setEditForm({ ...editForm, avatarUrl: e.target.value })}
-                            />
-                        </div>
-
-                        <DialogFooter className="pt-2">
-                            <Button type="button" variant="outline" onClick={() => setIsEditProfileOpen(false)} disabled={isUpdatingInfo}>
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={isUpdatingInfo} className="gap-2">
-                                {isUpdatingInfo && <Loader2 className="size-4 animate-spin" />}
-                                Update Info
-                            </Button>
-                        </DialogFooter>
-                    </form>
+                            <DialogFooter className="edit-profile-footer">
+                                <Button type="button" variant="outline" className="edit-profile-cancel" onClick={closeEditModal} disabled={isUpdatingInfo}>Cancel</Button>
+                                <Button type="submit" className="edit-profile-submit" disabled={isLoading || isSaving || isUpdatingInfo || (!hasEditedDetails && photoDraft === undefined)}>{isUpdatingInfo ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}{isUpdatingInfo ? "Updating..." : "Update Info"}</Button>
+                            </DialogFooter>
+                        </form>
+                    </section>
                 </DialogContent>
             </Dialog>
 

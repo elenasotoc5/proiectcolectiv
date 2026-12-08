@@ -1,9 +1,13 @@
 package ubb.inothershoes.service;
 
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.context.ApplicationEventPublisher;
@@ -54,16 +58,69 @@ public class MessageService {
 
   @Transactional
   public ConversationResponse getConversation(Long swapRequestId) {
+    Long userId = authenticatedUserId();
     SwapRequest swapRequest =
-        requireParticipant(swapRequestRepository.findById(swapRequestId), authenticatedUserId());
-    return toResponse(findOrCreateConversation(swapRequest), swapRequest);
+        requireParticipant(swapRequestRepository.findById(swapRequestId), userId);
+    return toResponse(findOrCreateConversation(swapRequest), userId)
+        .swapRequestId(swapRequestId)
+        .readOnly(READ_ONLY_STATUSES.contains(swapRequest.getStatus()));
+  }
+
+  @Transactional
+  public ConversationResponse openConversation(Long otherUserId) {
+    Long userId = authenticatedUserId();
+    if (userId.equals(otherUserId)) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You cannot message yourself");
+    }
+    if (!userRepository.existsById(otherUserId)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+    }
+    return toResponse(findOrCreateConversation(userId, otherUserId), userId);
+  }
+
+  @Transactional(readOnly = true)
+  public List<ConversationResponse> listConversations() {
+    Long userId = authenticatedUserId();
+    List<Conversation> conversations = conversationRepository.findForParticipant(userId);
+    Map<Long, Message> latestMessages = messageRepository.findLatestForParticipant(userId).stream()
+        .collect(Collectors.toMap(message -> message.getConversation().getId(), Function.identity()));
+
+    return conversations.stream()
+        .map(conversation -> {
+          Message latest = latestMessages.get(conversation.getId());
+          return toResponse(conversation, userId).latestMessage(latest == null ? null : toResponse(latest));
+        })
+        .sorted(Comparator.comparing(MessageService::lastActivity).reversed()
+            .thenComparing(ConversationResponse::getId, Comparator.reverseOrder()))
+        .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public ConversationResponse getDirectConversation(Long conversationId) {
+    Long userId = authenticatedUserId();
+    return toResponse(requireConversation(conversationId, userId), userId);
+  }
+
+  @Transactional(readOnly = true)
+  public List<MessageResponse> getDirectMessages(Long conversationId, Long afterId) {
+    return getHistory(requireConversation(conversationId, authenticatedUserId()), afterId);
+  }
+
+  @Transactional
+  public MessageResponse sendDirectMessage(Long conversationId, SendMessageRequest request) {
+    Long userId = authenticatedUserId();
+    Conversation conversation = requireConversation(conversationId, userId);
+    return saveMessage(newMessage(request), conversation, userId);
   }
 
   @Transactional
   public List<MessageResponse> getMessages(Long swapRequestId, Long afterId) {
     SwapRequest swapRequest =
         requireParticipant(swapRequestRepository.findById(swapRequestId), authenticatedUserId());
-    Conversation conversation = findOrCreateConversation(swapRequest);
+    return getHistory(findOrCreateConversation(swapRequest), afterId);
+  }
+
+  private List<MessageResponse> getHistory(Conversation conversation, Long afterId) {
     List<Message> messages =
         afterId == null
             ? messageRepository.findByConversation_IdOrderByCreatedAtAscIdAsc(conversation.getId())
@@ -83,13 +140,21 @@ public class MessageService {
           HttpStatus.CONFLICT, "This conversation is read-only because the swap request is closed");
     }
 
+    return saveMessage(newMessage(request), findOrCreateConversation(swapRequest), userId);
+  }
+
+  private Message newMessage(SendMessageRequest request) {
     Message message = new Message();
     try {
       message.setContent(request.getContent());
     } catch (IllegalArgumentException e) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage());
     }
-    message.setConversation(findOrCreateConversation(swapRequest));
+    return message;
+  }
+
+  private MessageResponse saveMessage(Message message, Conversation conversation, Long userId) {
+    message.setConversation(conversation);
     message.setSender(
         userRepository
             .findById(userId)
@@ -105,8 +170,14 @@ public class MessageService {
   public boolean isParticipant(Long conversationId, Long userId) {
     return conversationRepository
         .findById(conversationId)
-        .map(c -> participantIds(c.getSwapRequest()).contains(userId))
+        .map(c -> c.hasParticipant(userId))
         .orElse(false);
+  }
+
+  private Conversation requireConversation(Long conversationId, Long userId) {
+    return conversationRepository.findById(conversationId)
+        .filter(conversation -> conversation.hasParticipant(userId))
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found"));
   }
 
   /** Returns 404 for non-participants too, so the request's existence is not revealed. */
@@ -124,13 +195,21 @@ public class MessageService {
   }
 
   private Conversation findOrCreateConversation(SwapRequest swapRequest) {
-    Long swapRequestId = swapRequest.getId();
+    return findOrCreateConversation(
+        swapRequest.getRequesterHome().getOwner().getId(),
+        swapRequest.getTargetHome().getOwner().getId());
+  }
+
+  private Conversation findOrCreateConversation(Long userId, Long otherUserId) {
+    long firstUserId = Math.min(userId, otherUserId);
+    long secondUserId = Math.max(userId, otherUserId);
     return conversationRepository
-        .findBySwapRequest_Id(swapRequestId)
+        .findByFirstUser_IdAndSecondUser_Id(firstUserId, secondUserId)
         .orElseGet(
             () -> {
-              conversationRepository.insertIfMissing(swapRequestId);
-              return conversationRepository.findBySwapRequest_Id(swapRequestId).orElseThrow();
+              conversationRepository.insertIfMissing(firstUserId, secondUserId);
+              return conversationRepository.findByFirstUser_IdAndSecondUser_Id(firstUserId, secondUserId)
+                  .orElseThrow();
             });
   }
 
@@ -144,12 +223,20 @@ public class MessageService {
     return principal.getId();
   }
 
-  private ConversationResponse toResponse(Conversation conversation, SwapRequest swapRequest) {
+  private ConversationResponse toResponse(Conversation conversation, Long userId) {
+    User other = conversation.otherParticipant(userId);
     return new ConversationResponse()
         .id(conversation.getId())
-        .swapRequestId(swapRequest.getId())
-        .readOnly(READ_ONLY_STATUSES.contains(swapRequest.getStatus()))
+        .otherUserId(other.getId())
+        .otherUserName(displayName(other))
+        .otherUserAvatarUrl(other.getAvatarUrl())
+        .readOnly(false)
         .createdAt(conversation.getCreatedAt());
+  }
+
+  private static Instant lastActivity(ConversationResponse conversation) {
+    MessageResponse message = conversation.getLatestMessage();
+    return (message == null ? conversation.getCreatedAt() : message.getCreatedAt()).toInstant();
   }
 
   private MessageResponse toResponse(Message message) {

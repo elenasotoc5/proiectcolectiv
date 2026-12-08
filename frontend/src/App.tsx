@@ -13,11 +13,13 @@ import ExploreHomesPage from "@/features/home/ExploreHomesPage";
 import LikedHomesPage from "@/features/home/LikedHomesPage";
 import HomeDetailsPage from "@/features/home/HomeDetailsPage";
 import SwapRequestsPage from "@/features/swap-requests/SwapRequestsPage";
+import MessagesPage from "@/features/chat/MessagesPage";
 import DashboardSidebar, {
     type DashboardView,
 } from "@/components/layout/DashboardSidebar";
 import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
 import TermsAndConditionsPage from "@/features/terms/TermsAndConditionsPage";
+import "./App.css";
 
 type AppView = "home" | "login" | "register" | "email-verification" | Exclude<DashboardView, "help">;
 
@@ -29,6 +31,7 @@ function App() {
     const isPublicHelp = !hasVerificationToken && searchParams.get("view") === "help";
     const [selectedLikedHomeId, setSelectedLikedHomeId] = useState<number | null>(null);
     const [selectedMatchHomeId, setSelectedMatchHomeId] = useState<number | null>(null);
+    const [initialConversationId, setInitialConversationId] = useState<number | null>(null);
     const [verificationEmail, setVerificationEmail] = useState("");
     const [showDashboardHelp, setShowDashboardHelp] = useState(false);
     const [currentView, setCurrentView] = useState<AppView>(() => {
@@ -50,6 +53,7 @@ function App() {
             "liked-homes",
             "matches",
             "swap-requests",
+            "messages",
             "my-home",
             "profile",
         ];
@@ -67,6 +71,7 @@ function App() {
         }
     }, [currentView, isPublicHelp]);
 
+    // Keep this route after hooks so hook order stays consistent.
     if (location.pathname === "/terms") {
         return <TermsAndConditionsPage onNavigateBack={() => navigate("/")} />;
     }
@@ -75,6 +80,7 @@ function App() {
         clearStoredAuth();
         sessionStorage.removeItem("currentView");
         setShowDashboardHelp(false);
+        setInitialConversationId(null);
         setCurrentView("home");
     };
 
@@ -90,9 +96,15 @@ function App() {
         }
 
         setShowDashboardHelp(false);
+        setInitialConversationId(null);
         setSelectedLikedHomeId(null);
         setSelectedMatchHomeId(null);
         setCurrentView(view);
+    };
+
+    const handleOpenConversation = (conversationId: number) => {
+        navigateToProtectedPage("messages");
+        setInitialConversationId(conversationId);
     };
 
     if (isPublicHelp) {
@@ -175,19 +187,20 @@ function App() {
         explore: "Explore Homes",
         matches: "My Matches",
         "swap-requests": "My Swap Requests",
+        messages: "Messages",
         "my-home": "My Home",
         "liked-homes": "Liked Homes",
     };
 
     return (
-        <div className="flex min-h-screen bg-background">
+        <div className="lifeswap-app-shell flex min-h-screen bg-background">
             <DashboardSidebar
                 currentView={showDashboardHelp ? "help" : currentView}
                 onNavigate={navigateToProtectedPage}
                 onLogout={handleLogout}
             />
 
-            <div className="min-w-0 flex-1">
+            <div className="lifeswap-app-content min-w-0 flex-1">
                 {showDashboardHelp ? (
                     <div className="pt-8 md:pt-0">
                         <HelpFaqPage backLabel="Back" onNavigateBack={() => setShowDashboardHelp(false)} />
@@ -206,6 +219,7 @@ function App() {
                             isOwner={false}
                             backLabel="Back to My Matches"
                             onBack={() => setSelectedMatchHomeId(null)}
+                            onOpenConversation={handleOpenConversation}
                         />
                     ) : (
                         <MatchesPage
@@ -220,7 +234,9 @@ function App() {
                         onLogout={handleLogout}
                     />
                 ) : currentView === "explore" ? (
-                    <ExploreHomesPage />
+                    <ExploreHomesPage onOpenConversation={handleOpenConversation} />
+                ) : currentView === "messages" ? (
+                    <MessagesPage initialConversationId={initialConversationId} />
                 ) : currentView === "swap-requests" ? (
                     <SwapRequestsPage
                         onExplore={() => navigateToProtectedPage("explore")}
@@ -231,6 +247,7 @@ function App() {
                             homeId={selectedLikedHomeId}
                             isOwner={false}
                             onBack={() => setSelectedLikedHomeId(null)}
+                            onOpenConversation={handleOpenConversation}
                         />
                     ) : (
                         <LikedHomesPage

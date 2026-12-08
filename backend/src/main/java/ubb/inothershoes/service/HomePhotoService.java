@@ -5,6 +5,7 @@ import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import java.util.Map;
 import java.net.MalformedURLException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -34,8 +35,8 @@ import ubb.inothershoes.security.UserPrincipal;
 @Service
 public class HomePhotoService {
 
-  private static final long MAX_FILE_SIZE = 5 * 1024 * 1024;
   private static final int MAX_PHOTOS = 10;
+  private static final long MAX_FILE_SIZE = 5 * 1024 * 1024;
 
   private final HomePhotoRepository photoRepository;
   private final HomeRepository homeRepository;
@@ -67,44 +68,13 @@ public class HomePhotoService {
 
     Home home = getOwnedHome(homeId);
 
-    if (file == null || file.isEmpty()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select an image");
-    }
-
-    if (file.getSize() > MAX_FILE_SIZE) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Maximum file size is 5 MB");
-    }
+    validateUploadSize(file);
 
     if (photoRepository.countByHomeId(homeId) >= MAX_PHOTOS) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Maximum 10 photos per home");
     }
 
-    String contentType;
-    String extension;
-
-    try {
-      byte[] header;
-      try (var input = file.getInputStream()) {
-        header = input.readNBytes(12);
-      }
-
-      if (isJpeg(header)) {
-        contentType = "image/jpeg";
-        extension = ".jpg";
-      } else if (isPng(header)) {
-        contentType = "image/png";
-        extension = ".png";
-      } else if (isWebp(header)) {
-        contentType = "image/webp";
-        extension = ".webp";
-      } else {
-        throw new ResponseStatusException(
-                HttpStatus.BAD_REQUEST, "Only JPEG, PNG and WebP images are allowed");
-      }
-    } catch (IOException e) {
-      throw new ResponseStatusException(
-              HttpStatus.INTERNAL_SERVER_ERROR, "Could not inspect image", e);
-    }
+    String contentType = detectImageContentType(file);
 
     String publicId = "lifeswap/homes/" + homeId + "/" + UUID.randomUUID();
     String cloudinaryFileName = null;
@@ -140,7 +110,7 @@ public class HomePhotoService {
       return saved;
     } catch (Exception e) {
       deleteFileQuietly(cloudinaryFileName != null
-              ? cloudinaryFileName : "cloudinary:" + publicId + extension);
+              ? cloudinaryFileName : "cloudinary:" + publicId);
       throw new ResponseStatusException(
               HttpStatus.INTERNAL_SERVER_ERROR, "Could not save image to Cloudinary", e);
     }
@@ -220,28 +190,6 @@ public class HomePhotoService {
     return home;
   }
 
-  private boolean isJpeg(byte[] b) {
-    return b.length >= 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF;
-  }
-
-  private boolean isPng(byte[] b) {
-    return b.length >= 8
-            && (b[0] & 0xFF) == 0x89
-            && b[1] == 'P'
-            && b[2] == 'N'
-            && b[3] == 'G'
-            && (b[4] & 0xFF) == 13
-            && (b[5] & 0xFF) == 10
-            && (b[6] & 0xFF) == 26
-            && (b[7] & 0xFF) == 10;
-  }
-
-  private boolean isWebp(byte[] b) {
-    return b.length >= 12
-            && new String(b, 0, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("RIFF")
-            && new String(b, 8, 4, java.nio.charset.StandardCharsets.US_ASCII).equals("WEBP");
-  }
-
   @Transactional(readOnly = true)
   public Resource getPhotoImage(HomePhoto photo) {
     if (photo == null) {
@@ -273,6 +221,39 @@ public class HomePhotoService {
     } catch (MalformedURLException e) {
       throw new ResponseStatusException(
               HttpStatus.INTERNAL_SERVER_ERROR, "Could not load image", e);
+    }
+  }
+
+  static void validateUploadSize(MultipartFile file) {
+    if (file == null || file.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Please select an image");
+    }
+    if (file.getSize() > MAX_FILE_SIZE) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Maximum file size is 5 MB");
+    }
+  }
+
+  static String detectImageContentType(MultipartFile file) {
+    try (var input = file.getInputStream()) {
+      byte[] header = input.readNBytes(12);
+      if (header.length >= 3 && header[0] == (byte) 0xFF
+          && header[1] == (byte) 0xD8 && header[2] == (byte) 0xFF) {
+        return "image/jpeg";
+      }
+      if (header.length >= 8 && header[0] == (byte) 0x89
+          && header[1] == 'P' && header[2] == 'N' && header[3] == 'G'
+          && header[4] == 13 && header[5] == 10 && header[6] == 26 && header[7] == 10) {
+        return "image/png";
+      }
+      if (header.length >= 12
+          && new String(header, 0, 4, StandardCharsets.US_ASCII).equals("RIFF")
+          && new String(header, 8, 4, StandardCharsets.US_ASCII).equals("WEBP")) {
+        return "image/webp";
+      }
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Only JPEG, PNG and WebP images are allowed");
+    } catch (IOException e) {
+      throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Could not inspect image", e);
     }
   }
 
