@@ -32,6 +32,7 @@ const explore: Messages<typeof en> = {
     swipeAgain: "Glisează din nou",
     viewAllCounties: "Vezi toate județele",
     position: "Locuința {{current}} din {{total}}",
+    previousHome: "Locuința anterioară",
     passLabel: "Treci peste locuință",
     passTitle: "Treci peste (glisează la stânga)",
     likeLabel: "Apreciază locuința",
