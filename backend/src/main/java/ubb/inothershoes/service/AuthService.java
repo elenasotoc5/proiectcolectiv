@@ -1,5 +1,7 @@
 package ubb.inothershoes.service;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -17,6 +19,8 @@ import ubb.inothershoes.security.JwtService;
 
 @Service
 public class AuthService {
+  public static final String TERMS_VERSION = "1.0";
+
   private static final String DUMMY_HASH =
       "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
@@ -38,6 +42,11 @@ public class AuthService {
 
   @Transactional
   public UserResponse register(RegisterRequest request) {
+    if (!Boolean.TRUE.equals(request.getTermsAccepted())) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "You must accept the Terms and Conditions to register");
+    }
+
     String normalizedEmail = request.getEmail().toLowerCase().trim();
 
     if (userRepository.existsByEmail(normalizedEmail)) {
@@ -49,6 +58,8 @@ public class AuthService {
     user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
     user.setFirstName(request.getFirstName().trim());
     user.setLastName(request.getLastName().trim());
+    user.setTermsAcceptedAt(OffsetDateTime.now(ZoneOffset.UTC));
+    user.setTermsVersion(TERMS_VERSION);
 
     User saved;
 

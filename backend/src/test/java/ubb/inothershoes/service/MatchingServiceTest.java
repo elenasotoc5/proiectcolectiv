@@ -62,7 +62,7 @@ class MatchingServiceTest {
     LocalDate startDate = LocalDate.now().plusDays(10);
     when(userRepository.findById(1L)).thenReturn(Optional.of(currentUser));
     when(homeRepository.findByOwnerId(1L)).thenReturn(List.of(currentHome));
-    when(homeRepository.findAll()).thenReturn(List.of(currentHome, candidateHome));
+    when(homeRepository.findAllByArchivedFalse()).thenReturn(List.of(currentHome, candidateHome));
     when(availabilityRepository.findByHome_IdOrderByStartDateAsc(10L))
         .thenReturn(List.of(availability(currentHome, startDate)));
     when(availabilityRepository.findByHome_IdOrderByStartDateAsc(20L))
