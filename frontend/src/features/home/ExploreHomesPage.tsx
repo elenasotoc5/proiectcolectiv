@@ -10,17 +10,19 @@ import {
     ChevronRight,
     Users,
     Heart,
+    House,
     X,
     RotateCcw,
     Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCounties, getCountyName } from "@/features/counties/counties";
 import { getAuthHeaders } from "@/lib/auth";
 import HomeDetailsPage from "./HomeDetailsPage";
-import { getLikedHomes, likeHome } from "./homeLikesApi";
+import { getLikedHomes, homeImageUrl, likeHome, type MutualHomeMatch } from "./homeLikesApi";
 import "./ExploreHomesPage.css";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
@@ -335,6 +337,46 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
     );
 }
 
+function MutualMatchDialog({ match, onClose, onViewHome }: {
+    match: MutualHomeMatch;
+    onClose: () => void;
+    onViewHome: (id: number) => void;
+}) {
+    return (
+        <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+            <DialogContent className="explore-match-dialog sm:max-w-md">
+                <DialogHeader className="items-center text-center sm:text-center">
+                    <Heart className="explore-match-heart size-10 fill-primary text-primary" aria-hidden="true" />
+                    <DialogTitle className="text-3xl">It’s a Match!</DialogTitle>
+                    <DialogDescription>You and this homeowner liked each other’s homes.</DialogDescription>
+                </DialogHeader>
+                <div className="grid grid-cols-2 gap-3">
+                    {[{ label: "Your home", home: match.yourHome }, { label: "Matched home", home: match.matchedHome }].map(({ label, home }) => {
+                        const image = homeImageUrl(home.primaryPhotoUrl);
+                        return (
+                            <div key={home.id} className="explore-match-home min-w-0 overflow-hidden rounded-xl border bg-card">
+                                <div className="flex aspect-[4/3] items-center justify-center bg-muted">
+                                    {image ? (
+                                        <img src={image} alt="" className="size-full object-cover" />
+                                    ) : (
+                                        <House className="size-8 text-muted-foreground" aria-hidden="true" />
+                                    )}
+                                </div>
+                                <div className="space-y-1 p-3">
+                                    <p className="text-xs text-muted-foreground">{label}</p>
+                                    <p className="break-words text-sm font-semibold">{home.title}</p>
+                                    <p className="text-xs text-muted-foreground">{home.city}</p>
+                                </div>
+                            </div>
+                        );
+                    })}
+                </div>
+                <Button onClick={() => onViewHome(match.matchedHome.id)}>View matched home</Button>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
 export default function ExploreHomesPage({
     onOpenConversation,
 }: {
@@ -355,6 +397,7 @@ export default function ExploreHomesPage({
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
     const [selectedHomeId, setSelectedHomeId] = useState<number | null>(null);
+    const [mutualMatch, setMutualMatch] = useState<MutualHomeMatch | null>(null);
 
     const fetchHomes = async (countyFilter: string = "") => {
         try {
@@ -441,7 +484,8 @@ export default function ExploreHomesPage({
         setSavingLike(true);
         setError(null);
         try {
-            await likeHome(home.id);
+            const match = await likeHome(home.id);
+            if (match) setMutualMatch(match);
             setLikedIds((prev) => prev.includes(home.id) ? prev : [...prev, home.id]);
             if (deckRevisionRef.current === deckRevision) {
                 setCurrentIndex((prev) => prev + 1);
@@ -518,6 +562,16 @@ export default function ExploreHomesPage({
 
     return (
         <main className="explore-page mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+            {mutualMatch && (
+                <MutualMatchDialog
+                    match={mutualMatch}
+                    onClose={() => setMutualMatch(null)}
+                    onViewHome={(homeId) => {
+                        setMutualMatch(null);
+                        setSelectedHomeId(homeId);
+                    }}
+                />
+            )}
             {error && (
                 <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
                     {error}

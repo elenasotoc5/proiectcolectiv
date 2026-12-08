@@ -412,6 +412,16 @@
     font-size: 13px;
 }
 
+.landing-footer-terms {
+    color: var(--life-muted);
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.landing-footer-terms:hover {
+    text-decoration: underline;
+}
+
 @media (max-width: 900px) {
     .landing-header {
         position: sticky;

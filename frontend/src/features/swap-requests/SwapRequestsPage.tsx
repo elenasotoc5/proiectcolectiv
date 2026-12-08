@@ -6,6 +6,7 @@ import {
     ArrowLeftRight,
     CalendarDays,
     CheckCircle2,
+    ChevronDown,
     Clock3,
     Home as HomeIcon,
     Inbox,
@@ -18,6 +19,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import ChatPanel from "@/features/chat/ChatPanel";
 import { homeImageUrl } from "@/features/home/homeLikesApi";
 import { cn } from "@/lib/utils";
@@ -369,6 +371,7 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     const [error, setError] = useState("");
     const [reloadKey, setReloadKey] = useState(0);
     const [tab, setTab] = useState<Direction>("sent");
+    const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
     const [openRequestId, setOpenRequestId] = useState<number | null>(null);
     const [cancellingId, setCancellingId] = useState<number | null>(null);
     const [cancelErrors, setCancelErrors] = useState<Record<number, string>>({});
@@ -430,12 +433,12 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
     ];
     const today = startOfToday();
     const sections = [
-        { title: "Upcoming", items: entries.filter(({ request }) => request.status === "ACCEPTED" && !request.completionEligible && isAfter(parseISO(request.startDate), today)) },
-        { title: "Ongoing", items: entries.filter(({ request }) => request.status === "ACCEPTED" && !request.completionEligible && !isAfter(parseISO(request.startDate), today)) },
-        { title: "Awaiting confirmation", items: entries.filter(({ request }) => request.completionEligible) },
-        { title: "Completed", items: entries.filter(({ request }) => request.status === "COMPLETED") },
-        { title: "Sent", items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && request.status !== "COMPLETED" && direction === "sent") },
-        { title: "Received", items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && request.status !== "COMPLETED" && direction === "received") },
+        { title: "Upcoming", icon: CalendarDays, items: entries.filter(({ request }) => request.status === "ACCEPTED" && !request.completionEligible && isAfter(parseISO(request.startDate), today)) },
+        { title: "Ongoing", icon: Clock3, items: entries.filter(({ request }) => request.status === "ACCEPTED" && !request.completionEligible && !isAfter(parseISO(request.startDate), today)) },
+        { title: "Awaiting confirmation", icon: Inbox, items: entries.filter(({ request }) => request.completionEligible) },
+        { title: "Completed", icon: CheckCircle2, items: entries.filter(({ request }) => request.status === "COMPLETED") },
+        { title: "Sent", icon: Send, items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && request.status !== "COMPLETED" && direction === "sent") },
+        { title: "Received", icon: Inbox, items: entries.filter(({ request, direction }) => request.status !== "ACCEPTED" && request.status !== "COMPLETED" && direction === "received") },
     ];
 
     return (
@@ -471,38 +474,56 @@ export default function SwapRequestsPage({ onExplore }: SwapRequestsPageProps) {
                         <p className="mt-1 text-sm text-muted-foreground">Your upcoming and past exchanges will appear here.</p>
                         {onExplore && <Button className="swap-requests-explore-button mt-4 rounded-full" onClick={onExplore}>Explore Homes</Button>}
                     </div>
-                ) : sections.map(({ title, items }) => (
-                    <section key={title} className={`swap-requests-section is-${title.toLowerCase()}`}>
-                        <div className="swap-requests-section-heading">
-                            <span className="swap-requests-section-icon">
-                                {title === "Upcoming" ? <CalendarDays /> : title === "Ongoing" ? <Clock3 /> : title === "Completed" ? <CheckCircle2 /> : title === "Sent" ? <Send /> : <Inbox />}
-                            </span>
-                            <h2>{title}</h2>
-                            <span className="swap-requests-section-count">{items.length}</span>
-                        </div>
-                        {items.length === 0 ? (
-                            <div className="swap-requests-section-empty">
-                                <span className="swap-requests-section-empty-icon">
-                                    {title === "Upcoming" ? <CalendarDays /> : title === "Ongoing" ? <Clock3 /> : title === "Completed" ? <CheckCircle2 /> : title === "Sent" ? <Send /> : <Inbox />}
-                                </span>
-                                <p>No {title.toLowerCase()} exchanges yet.</p>
-                                {title === "Sent" && onExplore && (
-                                    <Button className="swap-requests-explore-button rounded-full" onClick={onExplore}>Explore Homes</Button>
+                ) : sections.map(({ title, icon: Icon, items }) => (
+                    <Collapsible
+                        key={title}
+                        asChild
+                        open={expandedSections[title] ?? false}
+                        onOpenChange={(open) => setExpandedSections((sections) => ({ ...sections, [title]: open }))}
+                    >
+                        <section className={`swap-requests-section is-${title.toLowerCase()}`}>
+                            <h2 className="swap-requests-section-heading">
+                                <CollapsibleTrigger asChild>
+                                    <Button
+                                        variant="ghost"
+                                        className="swap-requests-section-trigger"
+                                        aria-label={`${title}, ${items.length} ${items.length === 1 ? "request" : "requests"}`}
+                                    >
+                                        <span className="swap-requests-section-icon">
+                                            <Icon aria-hidden="true" />
+                                        </span>
+                                        <span>{title}</span>
+                                        <ChevronDown aria-hidden="true" className="swap-requests-section-chevron size-4" />
+                                        <span className="swap-requests-section-count">{items.length}</span>
+                                    </Button>
+                                </CollapsibleTrigger>
+                            </h2>
+                            <CollapsibleContent>
+                                {items.length === 0 ? (
+                                    <div className="swap-requests-section-empty">
+                                        <span className="swap-requests-section-empty-icon">
+                                            <Icon aria-hidden="true" />
+                                        </span>
+                                        <p>No {title.toLowerCase()} exchanges yet.</p>
+                                        {title === "Sent" && onExplore && (
+                                            <Button className="swap-requests-explore-button rounded-full" onClick={onExplore}>Explore Homes</Button>
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="space-y-3">
+                                        {items.map(({ request, direction }) => (
+                                            <RequestCard key={`${direction}-${request.id}`} request={request} direction={direction} sectionTitle={title}
+                                                onOpen={() => { setTab(direction); setOpenRequestId(request.id); }}
+                                                onCancel={direction === "sent" && request.status === "PENDING" ? cancelSentRequest : undefined}
+                                                cancelling={cancellingId === request.id}
+                                                cancelDisabled={cancellingId !== null}
+                                                cancelError={cancelErrors[request.id]} />
+                                        ))}
+                                    </div>
                                 )}
-                            </div>
-                        ) : (
-                            <div className="space-y-3">
-                                {items.map(({ request, direction }) => (
-                                    <RequestCard key={`${direction}-${request.id}`} request={request} direction={direction} sectionTitle={title}
-                                        onOpen={() => { setTab(direction); setOpenRequestId(request.id); }}
-                                        onCancel={direction === "sent" && request.status === "PENDING" ? cancelSentRequest : undefined}
-                                        cancelling={cancellingId === request.id}
-                                        cancelDisabled={cancellingId !== null}
-                                        cancelError={cancelErrors[request.id]} />
-                                ))}
-                            </div>
-                        )}
-                    </section>
+                            </CollapsibleContent>
+                        </section>
+                    </Collapsible>
                 ))
             )}
         </main>

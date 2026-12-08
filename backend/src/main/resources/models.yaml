@@ -27,6 +27,7 @@ components:
         - lastName
         - email
         - password
+        - termsAccepted
       properties:
         firstName:
           type: string
@@ -49,6 +50,10 @@ components:
           minLength: 8
           maxLength: 72
           example: "SecretPassword123!"
+        termsAccepted:
+          type: boolean
+          description: Whether the user explicitly accepted the current Terms and Conditions.
+          example: true
 
     UserResponse:
       type: object
@@ -403,6 +408,23 @@ components:
           format: date
           example: "2026-12-07"
 
+    MutualHomeMatch:
+      type: object
+      required:
+        - yourHome
+        - matchedHome
+      properties:
+        yourHome:
+          $ref: '#/components/schemas/HomeResponse'
+        matchedHome:
+          $ref: '#/components/schemas/HomeResponse'
+
+    HomeLikeResult:
+      type: object
+      properties:
+        match:
+          $ref: '#/components/schemas/MutualHomeMatch'
+
     MatchResponse:
       type: object
       required:
@@ -569,7 +591,6 @@ components:
           maxLength: 2000
           example: "Hi! Is the parking spot included?"
 
-    
     CreateReviewRequest:
       type: object
       required:
@@ -629,4 +650,3 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReviewResponse"
-
