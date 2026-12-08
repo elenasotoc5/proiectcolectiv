@@ -25,6 +25,7 @@ import { useHomeLabels } from "@/features/home/homeLabels";
 import { useDateLocale } from "@/i18n/useDateLocale";
 import { getMatches, MatchesApiError, type HomeMatch } from "./matchesApi";
 import "./MatchesPage.css";
+import { errorText } from "@/i18n/apiErrors";
 
 interface MatchesPageProps {
     onNavigate: (view: DashboardView) => void;
@@ -136,7 +137,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                     return;
                 }
 
-                setError(err instanceof Error ? err.message : i18n.t("matches.loadFailed"));
+                setError(errorText(err, i18n.t("matches.loadFailed")));
             } finally {
                 if (!controller.signal.aborted) {
                     setLoading(false);

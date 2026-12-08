@@ -54,6 +54,7 @@ const apiErrors: Messages<typeof en> = {
     alreadyReviewed: "Ai lăsat deja o recenzie pentru acest schimb.",
     invalidRating: "Nota trebuie să fie între 1 și 5.",
     commentTooLong: "Comentariul nu poate depăși 1000 de caractere.",
+    networkError: "Nu ne-am putut conecta la server. Verifică conexiunea la internet și încearcă din nou.",
 };
 
 export default apiErrors;

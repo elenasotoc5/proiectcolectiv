@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import i18n, { LANGUAGE_STORAGE_KEY } from "@/i18n";
 import en from "./locales/en";
 import ro from "./locales/ro";
-import { LocalizedApiError, localizeApiError } from "./apiErrors";
+import { errorText, LocalizedApiError, localizeApiError } from "./apiErrors";
 import { validationMessage } from "./formValidation";
 import { getDateLocale } from "./useDateLocale";
 
@@ -97,6 +97,22 @@ describe("localizeApiError", () => {
         await i18n.changeLanguage("ro");
 
         expect(error.message).toBe(ro.apiErrors.onlyPendingCancel);
+    });
+});
+
+describe("errorText", () => {
+    it("translates browser network errors such as \"Failed to fetch\"", async () => {
+        await i18n.changeLanguage("ro");
+        expect(errorText(new TypeError("Failed to fetch"), "fallback")).toBe(ro.apiErrors.networkError);
+        expect(errorText(new TypeError("NetworkError when attempting to fetch resource."), "fallback")).toBe(ro.apiErrors.networkError);
+        await i18n.changeLanguage("en");
+        expect(errorText(new TypeError("Load failed"), "fallback")).toBe(en.apiErrors.networkError);
+    });
+
+    it("keeps already translated messages and falls back when there is none", async () => {
+        await i18n.changeLanguage("ro");
+        expect(errorText(new Error(ro.explore.likeSaveFailed), "fallback")).toBe(ro.explore.likeSaveFailed);
+        expect(errorText("not an error", ro.explore.unknownError)).toBe(ro.explore.unknownError);
     });
 });
 

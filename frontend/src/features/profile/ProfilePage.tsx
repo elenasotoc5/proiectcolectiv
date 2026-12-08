@@ -59,7 +59,7 @@ import {
     getCountyName,
     isValidCountyId,
 } from "@/features/counties/counties";
-import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
+import { apiErrorText, localizeApiError, errorText } from "@/i18n/apiErrors";
 import "./ProfilePage.css";
 import "./EditProfileModal.css";
 
@@ -467,7 +467,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
             });
             closeEditModal();
         } catch (error) {
-            const message = error instanceof Error ? error.message : t("profile.errors.updateProfile");
+            const message = errorText(error, t("profile.errors.updateProfile"));
             setEditError(detailsSaved ? t("profile.errors.detailsSavedPrefix", { message }) : message);
         } finally {
             setIsUpdatingInfo(false);
@@ -605,7 +605,7 @@ export default function ProfilePage({ onLogout, onNavigate }: ProfilePageProps) 
                 });
             }
         } catch (err: unknown) {
-            const errorMsg = err instanceof Error ? err.message : t("profile.errors.connection");
+            const errorMsg = errorText(err, t("profile.errors.connection"));
             setStatusMessage({
                 type: "error",
                 text: errorMsg,

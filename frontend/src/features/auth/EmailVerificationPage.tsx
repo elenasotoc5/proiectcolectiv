@@ -24,7 +24,7 @@ import {
 import { getAuthHeaders, USER_KEY } from "@/lib/auth";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import i18n from "@/i18n";
-import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
+import { apiErrorText, localizeApiError, errorText } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -140,7 +140,7 @@ export default function EmailVerificationPage({
             } catch (error) {
                 if (controller.signal.aborted) return;
                 setVerificationState("error");
-                setVerificationError(error instanceof Error ? error.message : i18n.t("auth.verification.verifyFailed"));
+                setVerificationError(errorText(error, i18n.t("auth.verification.verifyFailed")));
             }
         };
 
@@ -180,7 +180,7 @@ export default function EmailVerificationPage({
 
             setResendSuccess(t("auth.verification.resendSuccess"));
         } catch (error) {
-            setResendError(error instanceof Error ? error.message : t("auth.verification.resendFailed"));
+            setResendError(errorText(error, t("auth.verification.resendFailed")));
         } finally {
             setResendLoading(false);
         }

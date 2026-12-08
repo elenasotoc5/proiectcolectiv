@@ -4,6 +4,7 @@ const explore = {
     previousPhoto: "Previous photo",
     nextPhoto: "Next photo",
     photoN: "Photo {{n}}",
+    noImageAvailable: "No Image Available",
     viewDetails: "View Details →",
     loadFailedWithStatus: "Failed to load homes ({{status}}).",
     unknownError: "An unknown error occurred.",

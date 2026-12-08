@@ -6,7 +6,7 @@ import { ImagePlus, Loader2, Star, Trash2, House } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getAuthHeaders } from "@/lib/auth";
 import { homeImageUrl } from "./homeLikesApi";
-import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
+import { apiErrorText, localizeApiError, errorText } from "@/i18n/apiErrors";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 const MAX_PHOTOS = 10;
@@ -70,7 +70,7 @@ export function useHomePhotos(homeId: number, version = 0) {
                 }
             } catch (err) {
                 if (!controller.signal.aborted) {
-                    setError(err instanceof Error ? err.message : i18n.t("photos.loadFailed"));
+                    setError(errorText(err, i18n.t("photos.loadFailed")));
                 }
             } finally {
                 if (!controller.signal.aborted) {
@@ -216,7 +216,7 @@ export function PhotoManager({ homeId, files, onFilesChange, uploadVersion, disa
             }
             setVersion((value) => value + 1);
         } catch (err) {
-            setError(err instanceof Error ? err.message : t("photos.updateFailed"));
+            setError(errorText(err, t("photos.updateFailed")));
         } finally {
             setWorking(false);
             onWorkingChange(false);

@@ -134,7 +134,27 @@ export class LocalizedApiError extends Error {
     }
 }
 
+/**
+ * True for errors thrown by `fetch` itself when the request never reached the server
+ * (offline, DNS, CORS, server down): browsers report these as a `TypeError` with an
+ * English message such as "Failed to fetch" or "NetworkError when attempting to fetch resource".
+ */
+export function isNetworkError(error: unknown): boolean {
+    return error instanceof TypeError && /fetch|network|load failed/i.test(error.message);
+}
+
+/**
+ * The text to show for a caught error, in the selected language. Errors the app throws already
+ * carry translated text; a failed `fetch` carries the browser's English message, which is replaced
+ * with a translated one. Anything without a message gives `fallback`.
+ */
+export function errorText(error: unknown, fallback: string): string {
+    if (isNetworkError(error)) return translate("apiErrors.networkError");
+    if (error instanceof Error && error.message) return error.message;
+    return fallback;
+}
+
 /** A producer for the text of `error` (read lazily, see {@link LocalizedApiError}), or `fallback`. */
 export function errorMessageProducer(error: unknown, fallback: () => string): () => string {
-    return () => (error instanceof Error && error.message ? error.message : fallback());
+    return () => errorText(error, fallback());
 }

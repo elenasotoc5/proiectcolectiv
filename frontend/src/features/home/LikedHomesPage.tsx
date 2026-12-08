@@ -11,6 +11,7 @@ import {
     type LikedHome,
 } from "@/features/home/homeLikesApi";
 import "./LikedHomesPage.css";
+import { errorText } from "@/i18n/apiErrors";
 
 type Props = {
     onViewHome?: (homeId: number) => void;
@@ -32,7 +33,7 @@ export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
             .then((data) => { if (!controller.signal.aborted) setHomes(data); })
             .catch((err: unknown) => {
                 if (!controller.signal.aborted) {
-                    setError(err instanceof Error ? err.message : i18n.t("homes.likes.loadFailed"));
+                    setError(errorText(err, i18n.t("homes.likes.loadFailed")));
                 }
             })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -46,7 +47,7 @@ export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
             await unlikeHome(homeId);
             setHomes((current) => current.filter((home) => home.id !== homeId));
         } catch (err) {
-            setError(err instanceof Error ? err.message : t("homes.likes.unlikeFailed"));
+            setError(errorText(err, t("homes.likes.unlikeFailed")));
         } finally {
             setRemovingId(null);
         }

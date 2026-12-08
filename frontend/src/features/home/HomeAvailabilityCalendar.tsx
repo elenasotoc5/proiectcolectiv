@@ -11,7 +11,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAuthHeaders } from "@/lib/auth";
 import { useDateLocale } from "@/i18n/useDateLocale";
-import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
+import { apiErrorText, localizeApiError, errorText } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
@@ -143,7 +143,7 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
             setRange(undefined);
             setRefresh((current) => current + 1);
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : t("availability.addFailed"));
+            setActionError(errorText(error, t("availability.addFailed")));
         } finally {
             setSaving(false);
         }
@@ -166,7 +166,7 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                 periods: current.periods?.filter((period) => period.id !== id),
             }));
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : t("availability.removeFailed"));
+            setActionError(errorText(error, t("availability.removeFailed")));
         } finally {
             setDeletingId(null);
         }

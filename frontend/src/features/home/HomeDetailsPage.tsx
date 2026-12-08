@@ -33,7 +33,7 @@ import { format, parseISO } from "date-fns";
 import { useHomeLabels } from "@/features/home/homeLabels";
 import { useDateLocale } from "@/i18n/useDateLocale";
 import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
-import { errorMessageProducer } from "@/i18n/apiErrors";
+import { errorMessageProducer, errorText } from "@/i18n/apiErrors";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -150,7 +150,7 @@ export default function HomeDetailsPage({
                 setHome(data);
             } catch (err) {
                 if (controller.signal.aborted) return;
-                setError(err instanceof Error ? err.message : i18n.t("homeDetails.loadFailed"));
+                setError(errorText(err, i18n.t("homeDetails.loadFailed")));
             } finally {
                 if (!controller.signal.aborted) {
                     setLoading(false);

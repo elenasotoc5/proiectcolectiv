@@ -51,6 +51,7 @@ const apiErrors = {
     alreadyReviewed: "You have already reviewed this swap.",
     invalidRating: "The rating must be between 1 and 5.",
     commentTooLong: "The comment cannot exceed 1000 characters.",
+    networkError: "Could not connect to the server. Check your internet connection and try again.",
 };
 
 export default apiErrors;

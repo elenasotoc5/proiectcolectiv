@@ -49,7 +49,7 @@ import {
     getCountyName,
     isValidCountyId,
 } from "@/features/counties/counties";
-import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
+import { apiErrorText, localizeApiError, errorText } from "@/i18n/apiErrors";
 
 const API_URL =
     import.meta.env.VITE_API_URL || "http://localhost:8080";
@@ -230,7 +230,7 @@ export default function AddHomePage() {
             setSelectedHomeId(null);
             setSuccess(t("myHome.withdrawSuccess"));
         } catch (err) {
-            setError(err instanceof Error ? err.message : t("myHome.withdrawFailed"));
+            setError(errorText(err, t("myHome.withdrawFailed")));
             setDeletingHomeId(null);
         } finally {
             setIsDeleting(false);
@@ -315,7 +315,7 @@ export default function AddHomePage() {
                     });
                 } catch (err) {
                     setEditingHomeId(homeId);
-                    const message = err instanceof Error ? err.message : t("myHome.photosUploadFailed");
+                    const message = errorText(err, t("myHome.photosUploadFailed"));
                     setError(savingDetails ? t("myHome.detailsSavedPrefix", { message }) : message);
                     return;
                 } finally {
@@ -331,7 +331,7 @@ export default function AddHomePage() {
             handleCancelEdit();
             setSuccess(editingHomeId === null ? t("myHome.added") : t("myHome.updated"));
         } catch (err) {
-            setError(err instanceof Error ? err.message : t("myHome.connectionFailed"));
+            setError(errorText(err, t("myHome.connectionFailed")));
         } finally {
             setIsSaving(false);
         }

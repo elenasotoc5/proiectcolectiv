@@ -24,11 +24,16 @@ import { getAuthHeaders } from "@/lib/auth";
 import HomeDetailsPage from "./HomeDetailsPage";
 import { getLikedHomes, likeHome } from "./homeLikesApi";
 import "./ExploreHomesPage.css";
+import { errorText } from "@/i18n/apiErrors";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
-const FALLBACK_IMAGE =
-    "data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'%3E%3Crect width='400' height='300' fill='%23f1f5f9'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='15' fill='%2394a3b8'%3ENo Image Available%3C/text%3E%3C/svg%3E";
+/** A grey placeholder image with `label` (already translated) written in the middle. */
+function fallbackImageSrc(label: string): string {
+    const text = label.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300'><rect width='400' height='300' fill='#f1f5f9'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-size='15' fill='#94a3b8'>${text}</text></svg>`;
+    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
+}
 
 const SWIPE_THRESHOLD = 110;
 const ALL_COUNTIES_VALUE = "__all_counties__";
@@ -69,8 +74,9 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
         if (home.photos && home.photos.length > 0) {
             return home.photos.map((p) => `${API_URL}${p.url}`);
         }
-        return home.primaryPhotoUrl ? [`${API_URL}${home.primaryPhotoUrl}`] : [FALLBACK_IMAGE];
+        return home.primaryPhotoUrl ? [`${API_URL}${home.primaryPhotoUrl}`] : [];
     });
+    const [brokenImage, setBrokenImage] = useState<string | null>(null);
     const [fetchedAllPhotos, setFetchedAllPhotos] = useState(false);
 
     // Stare pentru drag / swipe în stil Tinder
@@ -90,7 +96,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                 ? home.photos.map((p) => `${API_URL}${p.url}`)
                 : home.primaryPhotoUrl
                     ? [`${API_URL}${home.primaryPhotoUrl}`]
-                    : [FALLBACK_IMAGE]
+                    : []
         );
         setFetchedAllPhotos(false);
     }, [home]);
@@ -183,7 +189,9 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
         }
     };
 
-    const activeImage = photoList[currentPhotoIdx] || FALLBACK_IMAGE;
+    const fallbackImage = fallbackImageSrc(t("explore.noImageAvailable"));
+    const photoUrl = photoList[currentPhotoIdx];
+    const activeImage = photoUrl && photoUrl !== brokenImage ? photoUrl : fallbackImage;
     const rotation = dragOffset.x * 0.06;
     const likeOpacity = Math.min(1, Math.max(0, (dragOffset.x - 25) / 85));
     const nopeOpacity = Math.min(1, Math.max(0, (-dragOffset.x - 25) / 85));
@@ -210,11 +218,8 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                         alt={home.title}
                         draggable={false}
                         className="h-full w-full object-cover pointer-events-none"
-                        onError={(e) => {
-                            const target = e.target as HTMLImageElement;
-                            if (target.src !== FALLBACK_IMAGE) {
-                                target.src = FALLBACK_IMAGE;
-                            }
+                        onError={() => {
+                            if (photoUrl) setBrokenImage(photoUrl);
                         }}
                     />
 
@@ -386,7 +391,7 @@ export default function ExploreHomesPage({
             setHomes(filtered);
             setCurrentIndex(0);
         } catch (err) {
-            setError(err instanceof Error ? err.message : t("explore.unknownError"));
+            setError(errorText(err, t("explore.unknownError")));
         } finally {
             setLoading(false);
         }
@@ -401,7 +406,7 @@ export default function ExploreHomesPage({
             })
             .catch((err: unknown) => {
                 if (!controller.signal.aborted) {
-                    setError(err instanceof Error ? err.message : t("explore.likesLoadFailed"));
+                    setError(errorText(err, t("explore.likesLoadFailed")));
                 }
             })
             .finally(() => {
@@ -452,7 +457,7 @@ export default function ExploreHomesPage({
                 setCurrentIndex((prev) => prev + 1);
             }
         } catch (err) {
-            setError(err instanceof Error ? err.message : t("explore.likeSaveFailed"));
+            setError(errorText(err, t("explore.likeSaveFailed")));
             setSwipeResetToken((prev) => prev + 1);
         } finally {
             savingLikeRef.current = false;
@@ -771,7 +776,7 @@ export default function ExploreHomesPage({
                                                     ? `${API_URL}${nextHome.photos[0].url}`
                                                     : nextHome.primaryPhotoUrl
                                                         ? `${API_URL}${nextHome.primaryPhotoUrl}`
-                                                        : FALLBACK_IMAGE
+                                                        : fallbackImageSrc(t("explore.noImageAvailable"))
                                             }
                                             alt=""
                                             className="h-full w-full object-cover"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import HomePage from "@/features/homepage/HomePage";
@@ -72,13 +72,16 @@ function App() {
         }
     }, [currentView, isPublicHelp]);
 
-    const handleLogout = () => {
+    // Stable across renders: pages list `onLogout` in their data-loading effects, so a new
+    // function on every App render (e.g. after a language switch) would reload their data
+    // and overwrite unsaved changes.
+    const handleLogout = useCallback(() => {
         clearStoredAuth();
         sessionStorage.removeItem("currentView");
         setShowDashboardHelp(false);
         setInitialConversationId(null);
         setCurrentView("home");
-    };
+    }, []);
 
     const navigateToProtectedPage = (view: DashboardView) => {
         if (!isUserAuthenticated()) {

@@ -7,6 +7,7 @@ const explore: Messages<typeof en> = {
     previousPhoto: "Fotografia anterioară",
     nextPhoto: "Fotografia următoare",
     photoN: "Fotografia {{n}}",
+    noImageAvailable: "Nicio imagine disponibilă",
     viewDetails: "Vezi detalii →",
     loadFailedWithStatus: "Nu am putut încărca locuințele ({{status}}).",
     unknownError: "A apărut o eroare necunoscută.",

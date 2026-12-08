@@ -3,6 +3,7 @@ import i18n from "i18next";
 import { useTranslation } from "react-i18next";
 import countyGeoJsonUrl from "./data/romania-counties.geojson?url";
 import { ROMANIAN_COUNTIES } from "./counties";
+import { errorText } from "@/i18n/apiErrors";
 
 type Coordinates = [number, number];
 type Geometry =
@@ -177,7 +178,7 @@ export default function RomaniaCountyMap({
             })
             .catch((err: unknown) => {
                 if (isMounted) {
-                    setError(err instanceof Error ? err.message : i18n.t("counties.mapGenericError"));
+                    setError(errorText(err, i18n.t("counties.mapGenericError")));
                 }
             })
             .finally(() => {
