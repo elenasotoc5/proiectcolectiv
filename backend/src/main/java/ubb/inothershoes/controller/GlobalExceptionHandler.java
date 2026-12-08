@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.server.ResponseStatusException;
+import ubb.inothershoes.exception.ApiException;
 import ubb.inothershoes.model.ErrorResponse;
 
 @RestControllerAdvice
@@ -20,6 +21,14 @@ public class GlobalExceptionHandler {
             .map(e -> e.getField() + ": " + e.getDefaultMessage())
             .collect(Collectors.joining("; "));
     return build(HttpStatus.BAD_REQUEST, message);
+  }
+
+  @ExceptionHandler(ApiException.class)
+  public ResponseEntity<ErrorResponse> handleApi(ApiException ex) {
+    ResponseEntity<ErrorResponse> response =
+        build(HttpStatus.valueOf(ex.getStatusCode().value()), ex.getReason());
+    response.getBody().setCode(ex.getCode());
+    return response;
   }
 
   @ExceptionHandler(ResponseStatusException.class)
