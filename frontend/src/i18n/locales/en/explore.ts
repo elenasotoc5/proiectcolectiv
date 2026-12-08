@@ -51,6 +51,13 @@ const explore = {
     noMatchesTitle: "No matching homes",
     noMatchesText: "We couldn't find homes matching your search. Try another city, county or home name.",
     clearSearchAndFilters: "Clear search and filters",
+    match: {
+        title: "It’s a Match!",
+        description: "You and this homeowner liked each other’s homes.",
+        yourHome: "Your home",
+        matchedHome: "Matched home",
+        viewMatchedHome: "View matched home",
+    },
 };
 
 export default explore;

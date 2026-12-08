@@ -56,6 +56,13 @@ const explore: Messages<typeof en> = {
     noMatchesTitle: "Nicio locuință potrivită",
     noMatchesText: "Nu am găsit locuințe care să corespundă căutării. Încearcă alt oraș, județ sau nume de locuință.",
     clearSearchAndFilters: "Șterge căutarea și filtrele",
+    match: {
+        title: "E o potrivire!",
+        description: "Tu și acest proprietar v-ați apreciat reciproc locuințele.",
+        yourHome: "Locuința ta",
+        matchedHome: "Locuința potrivită",
+        viewMatchedHome: "Vezi locuința potrivită",
+    },
 };
 
 export default explore;

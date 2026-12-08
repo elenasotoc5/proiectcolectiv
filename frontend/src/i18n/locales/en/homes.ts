@@ -33,6 +33,7 @@ const homes = {
         likeFailed: "Could not like home",
         unlikeFailed: "Could not remove liked home",
         invalidResponse: "Invalid liked homes response",
+        invalidMatchResponse: "Invalid mutual match response",
     },
 };
 

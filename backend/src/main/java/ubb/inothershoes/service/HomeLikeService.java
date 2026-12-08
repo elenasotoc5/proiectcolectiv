@@ -2,6 +2,7 @@ package ubb.inothershoes.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -10,7 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeLike;
+import ubb.inothershoes.model.HomeLikeResult;
 import ubb.inothershoes.model.HomeResponse;
+import ubb.inothershoes.model.MutualHomeMatch;
 import ubb.inothershoes.repository.HomeLikeRepository;
 import ubb.inothershoes.repository.HomeRepository;
 import ubb.inothershoes.repository.UserRepository;
@@ -41,28 +44,51 @@ public class HomeLikeService {
     }
 
     @Transactional
-    public boolean likeHome(Long homeId) {
+    public Optional<HomeLikeResult> likeHome(Long homeId) {
         Long userId = authenticatedUserId();
-        Home home = homeRepository.findActiveByIdForUpdate(homeId).orElseThrow(() ->
+        Home target = homeRepository.findById(homeId).filter(home -> !home.isArchived()).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
-        if (home.getOwner().getId().equals(userId)) {
+        Long ownerId = target.getOwner().getId();
+        if (ownerId.equals(userId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cannot like your own home");
         }
+        userRepository.lockLikeParticipants(userId, ownerId);
+        Home home = homeRepository.findActiveByIdForUpdate(homeId).orElseThrow(() ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
         if (homeLikeRepository.findByUser_IdAndHome_Id(userId, homeId).isPresent()) {
-            return false;
+            return Optional.empty();
         }
         HomeLike like = new HomeLike();
         like.setUser(userRepository.getReferenceById(userId));
         like.setHome(home);
-        homeLikeRepository.save(like);
-        return true;
+        homeLikeRepository.saveAndFlush(like);
+
+        HomeLikeResult result = new HomeLikeResult();
+        for (HomeLike reciprocal : homeLikeRepository.findByUser_IdAndHome_Owner_IdAndHome_ArchivedFalseOrderById(ownerId, userId)) {
+            if (homeLikeRepository.insertMutualMatch(like.getId(), reciprocal.getId()) == 1 && result.getMatch() == null) {
+                result.setMatch(new MutualHomeMatch()
+                        .yourHome(homeService.getHomeById(reciprocal.getHome().getId()))
+                        .matchedHome(homeService.getHomeById(homeId)));
+            }
+        }
+        return Optional.of(result);
     }
 
     @Transactional
     public void unlikeHome(Long homeId) {
         Long userId = authenticatedUserId();
-        homeLikeRepository.findByUser_IdAndHome_Id(userId, homeId)
-                .ifPresent(homeLikeRepository::delete);
+        homeRepository.findById(homeId).ifPresent(home -> {
+            userRepository.lockLikeParticipants(userId, home.getOwner().getId());
+            homeLikeRepository.findByUser_IdAndHome_Id(userId, homeId)
+                    .ifPresent(homeLikeRepository::delete);
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public List<HomeResponse> getMutualMatches() {
+        return homeLikeRepository.findMutualMatchHomeIds(authenticatedUserId()).stream()
+                .map(homeService::getHomeById)
+                .toList();
     }
 
     @Transactional(readOnly = true)

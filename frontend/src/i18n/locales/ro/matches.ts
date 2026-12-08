@@ -3,10 +3,12 @@ import type { Messages } from "../types";
 
 const matches: Messages<typeof en> = {
     loadFailed: "Nu am putut încărca locuințele compatibile",
+    mutualLoadFailed: "Nu am putut încărca potrivirile reciproce",
+    invalidMutualResponse: "Răspuns invalid pentru potrivirile reciproce",
     invalidResponse: "Răspuns invalid pentru potriviri",
     compatibleDates: "Date compatibile",
     viewHome: "Vezi locuința",
-    subtitle: "Locuințe cu preferințe reciproce și disponibilitate comună.",
+    subtitle: "Aprecieri reciproce și locuințe cu date de schimb compatibile.",
     refresh: "Reîmprospătează potrivirile",
     errorTitle: "Nu am putut încărca potrivirile",
     loading: "Căutăm locuințe care se potrivesc preferințelor tale de schimb...",
@@ -20,6 +22,12 @@ const matches: Messages<typeof en> = {
     count_one: "{{count}} locuință compatibilă",
     count_few: "{{count}} locuințe compatibile",
     count_other: "{{count}} de locuințe compatibile",
+    mutual: {
+        title: "Aprecieri reciproce",
+        loadFailedTitle: "Nu am putut încărca aprecierile reciproce",
+        empty: "Nicio apreciere reciprocă încă.",
+        viewHome: "Vezi locuința",
+    },
 };
 
 export default matches;

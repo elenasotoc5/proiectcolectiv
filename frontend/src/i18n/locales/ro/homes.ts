@@ -38,6 +38,7 @@ const homes: Messages<typeof en> = {
         likeFailed: "Nu am putut aprecia locuința",
         unlikeFailed: "Nu am putut elimina locuința apreciată",
         invalidResponse: "Răspuns invalid pentru locuințele apreciate",
+        invalidMatchResponse: "Răspuns invalid pentru potrivirea reciprocă",
     },
 };
 
