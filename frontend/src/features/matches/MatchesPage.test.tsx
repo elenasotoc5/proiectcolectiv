@@ -1,6 +1,7 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import ExploreHomesPage from "@/features/home/ExploreHomesPage";
 import MatchesPage from "./MatchesPage";
 
 vi.mock("@/features/counties/counties", () => ({
@@ -18,6 +19,13 @@ const match = {
     housingType: "Apartment",
     guestCapacity: 3,
     possibleSwapPeriods: [{ startDate: "2026-12-01", endDate: "2026-12-07" }],
+};
+
+const mutualHome = {
+    id: 64,
+    ownerId: 12,
+    title: "Riverside house",
+    city: "Sibiu",
 };
 
 afterEach(() => {
@@ -56,7 +64,8 @@ it("shows an empty state when the matching API returns no homes", async () => {
 
 it("shows API errors and lets the user retry", async () => {
     let attempts = 0;
-    vi.stubGlobal("fetch", async () => {
+    vi.stubGlobal("fetch", async (url: string) => {
+        if (url.endsWith("/api/v1/matches/mutual")) return Response.json([]);
         attempts += 1;
         return attempts === 1
             ? Response.json({ message: "Matching service unavailable" }, { status: 503 })
@@ -71,4 +80,47 @@ it("shows API errors and lets the user retry", async () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText("Sunny city apartment")).toBeTruthy();
+});
+
+it("opens a mutually liked home even when there are no compatible dates", async () => {
+    vi.stubGlobal("fetch", async (url: string) =>
+        Response.json(url.endsWith("/api/v1/matches/mutual") ? [mutualHome] : [])
+    );
+    const onViewHome = vi.fn();
+
+    render(<MatchesPage onNavigate={vi.fn()} onViewHome={onViewHome} />);
+
+    expect(await screen.findByRole("heading", { name: mutualHome.title })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View home" }));
+    expect(onViewHome).toHaveBeenCalledWith(mutualHome.id);
+});
+
+it.each([true, false])("shows the notification only after a new mutual match is confirmed (%s)", async (confirmed) => {
+    const listing = { ...mutualHome, county: "SB", housingType: "House", guestCapacity: 2, amenities: [] };
+    const ownHome = { id: 65, ownerId: 13, title: "Garden apartment", city: "Cluj-Napoca" };
+    let respond!: (response: Response) => void;
+    const pendingLike = new Promise<Response>((resolve) => { respond = resolve; });
+    const fetchMock = vi.fn(async (url: string) => {
+        if (url.endsWith("/like")) return pendingLike;
+        return Response.json(url.endsWith("/api/v1/homes") ? [listing] : []);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<ExploreHomesPage />);
+
+    const likeButton = await screen.findByRole("button", { name: "Like home" });
+    await waitFor(() => expect((likeButton as HTMLButtonElement).disabled).toBe(false));
+    fireEvent.click(likeButton);
+    expect(fetchMock).toHaveBeenCalledWith(expect.stringMatching(/\/like$/), expect.objectContaining({ method: "POST" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await act(async () => {
+        respond(Response.json(confirmed ? { match: { yourHome: ownHome, matchedHome: listing } } : {}, { status: 201 }));
+    });
+    if (confirmed) {
+        const dialog = await screen.findByRole("dialog", { name: /it.s a match/i });
+        expect(within(dialog).getByText(ownHome.title)).toBeTruthy();
+        expect(within(dialog).getByText(listing.title)).toBeTruthy();
+    } else {
+        expect(screen.queryByRole("dialog")).toBeNull();
+    }
 });
