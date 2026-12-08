@@ -445,9 +445,8 @@ class SwapRequestServiceIntegrationTest {
     }
 
     private SwapRequestResponse asParticipant(TestHome home, Supplier<SwapRequestResponse> action) {
-        var principal = new UserPrincipal(home.ownerId(), home.email(), "", List.of());
-        SecurityContextHolder.getContext().setAuthentication(
-                new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+        var principal = new UserPrincipal(home.ownerId(),home.email(),"", true,List.of()); 
+        SecurityContextHolder.getContext().setAuthentication(new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
         try {
             return action.get();
         } finally {
@@ -458,8 +457,10 @@ class SwapRequestServiceIntegrationTest {
     private TestHome createHome() {
         String email = "swap-test-" + UUID.randomUUID() + "@example.test";
         long ownerId = jdbc.queryForObject("""
-                INSERT INTO users (email, password_hash) VALUES (?, 'unused') RETURNING id
-                """, Long.class, email);
+        INSERT INTO users (email, password_hash, email_verified)
+        VALUES (?, 'unused', true)
+        RETURNING id
+        """, Long.class, email);
         return createHome(ownerId, email);
     }
 
@@ -522,4 +523,20 @@ class SwapRequestServiceIntegrationTest {
     private record TestHome(long id, long ownerId, String email) {}
 
     private record Period(LocalDate start, LocalDate end) {}
+
+    @Test
+    void unverifiedUserCannotCreateSwapRequest() throws Exception {
+        TestHome requester = createHome();
+        TestHome target = createHome();
+
+        jdbc.update(
+            "UPDATE users SET email_verified = false WHERE id = ?",
+            requester.ownerId());
+
+        mvc.perform(post("/api/v1/swap-requests")
+                    .header("Authorization", authorization(requester))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(swapRequestBody(requester, target)))
+            .andExpect(status().isForbidden());
+}
 }

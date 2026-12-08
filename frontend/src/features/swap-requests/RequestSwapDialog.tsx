@@ -12,14 +12,18 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { USER_KEY } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import "./RequestSwapDialog.css";
 import {
+    ApiError,
+    EMAIL_VERIFICATION_REQUIRED,
     SWAP_DAYS,
     coversSwap,
     createSwapRequest,
     getHomeAvailability,
     getMyHomes,
+    resendVerificationEmail,
     toIsoDate,
     type AvailabilityPeriod,
     type SwapHome,
@@ -49,6 +53,21 @@ function HomeSummary({ label, home }: { label: string; home?: SwapHome }) {
     );
 }
 
+/** The signed-in user's email, as saved at login. */
+function storedUserEmail(): string | null {
+    try {
+        const user: unknown = JSON.parse(localStorage.getItem(USER_KEY) ?? "null");
+        if (user && typeof user === "object" && "email" in user && typeof user.email === "string") {
+            return user.email;
+        }
+    } catch {
+        // Ignore invalid stored user data.
+    }
+    return null;
+}
+
+type ResendState = { status: "idle" | "sending" | "sent" } | { status: "error"; message: string };
+
 export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSent }: RequestSwapDialogProps) {
     const [myHomes, setMyHomes] = useState<SwapHome[]>([]);
     const [myHomeId, setMyHomeId] = useState<number | null>(null);
@@ -58,6 +77,8 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState("");
+    const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
+    const [resend, setResend] = useState<ResendState>({ status: "idle" });
     const [sent, setSent] = useState(false);
 
     // Reload the user's homes and the target home's availability every time the dialog opens.
@@ -66,6 +87,8 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
         const controller = new AbortController();
         setLoading(true);
         setError("");
+        setEmailVerificationRequired(false);
+        setResend({ status: "idle" });
         setSent(false);
         setStartDate(undefined);
 
@@ -116,9 +139,31 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
     const endDate = startDate ? addDays(startDate, SWAP_DAYS - 1) : undefined;
     const canSubmit = Boolean(myHome && startDate && isValidStart(startDate)) && !submitting;
 
+    const handleResendVerification = async () => {
+        const email = storedUserEmail();
+        if (!email) {
+            setResend({
+                status: "error",
+                message: "We could not find your email address. Sign out and use \"Resend verification email\" on the login page.",
+            });
+            return;
+        }
+        setResend({ status: "sending" });
+        try {
+            await resendVerificationEmail(email);
+            setResend({ status: "sent" });
+        } catch (err) {
+            setResend({
+                status: "error",
+                message: err instanceof Error ? err.message : "Could not send a verification email",
+            });
+        }
+    };
+
     const handleSubmit = async () => {
         if (!myHome || !startDate) return;
         setSubmitting(true);
+        setEmailVerificationRequired(false);
         setError("");
         try {
             const created = await createSwapRequest({
@@ -129,7 +174,11 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
             setSent(true);
             onSent?.(created);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not send swap request");
+            if (err instanceof ApiError && err.code === EMAIL_VERIFICATION_REQUIRED) {
+                setEmailVerificationRequired(true);
+            } else {
+                setError(err instanceof Error ? err.message : "Could not send swap request");
+            }
         } finally {
             setSubmitting(false);
         }
@@ -237,6 +286,42 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                     >
                         <AlertCircle className="size-4 shrink-0" />
                         {error}
+                    </div>
+                )}
+
+                {emailVerificationRequired && (
+                    <div
+                        role="alert"
+                        className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm"
+                    >
+                        <p className="font-medium">Your email address needs to be verified</p>
+                        <p className="text-muted-foreground">
+                            Please open the verification link sent to your email. Once your email is verified,
+                            you can send this swap request. If you did not receive the email or the link has
+                            expired, request a new one.
+                        </p>
+
+                        {resend.status === "sent" && (
+                            <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                                A new verification email has been sent. Check your inbox.
+                            </p>
+                        )}
+                        {resend.status === "error" && <p className="text-sm text-destructive">{resend.message}</p>}
+
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                variant="outline"
+                                onClick={() => void handleResendVerification()}
+                                disabled={resend.status === "sending"}
+                            >
+                                {resend.status === "sending" && <Loader2 className="mr-2 size-4 animate-spin" />}
+                                Resend verification email
+                            </Button>
+                            <Button variant="outline" onClick={() => void handleSubmit()} disabled={submitting}>
+                                {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
+                                I verified my email — try again
+                            </Button>
+                        </div>
                     </div>
                 )}
 

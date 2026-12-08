@@ -38,13 +38,39 @@ export interface AvailabilityPeriod {
     endDate: string;
 }
 
+/** Error code the API returns (403) when the user must verify their email before requesting a swap. */
+export const EMAIL_VERIFICATION_REQUIRED = "EMAIL_VERIFICATION_REQUIRED";
+
+export class ApiError extends Error {
+    readonly status: number;
+    /** Machine-readable reason from the error response's `code` field, when the API sends one. */
+    readonly code: string | undefined;
+
+    constructor(message: string, status: number, code?: string) {
+        super(message);
+        this.name = "ApiError";
+        this.status = status;
+        this.code = code;
+    }
+}
+
 async function checkResponse(response: Response, fallback: string): Promise<void> {
     if (response.ok) return;
     const body: unknown = await response.json().catch(() => null);
-    const message = body && typeof body === "object" && "message" in body && typeof body.message === "string"
-        ? body.message
-        : fallback;
-    throw new Error(message);
+    const record = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
+    const message = typeof record.message === "string" ? record.message : fallback;
+    const code = typeof record.code === "string" ? record.code : undefined;
+    throw new ApiError(message, response.status, code);
+}
+
+/** Sends a new verification link to `email` (the API answers the same way whether or not the address exists). */
+export async function resendVerificationEmail(email: string): Promise<void> {
+    const response = await fetch(`${API_URL}/api/v1/auth/resend-verification`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+    });
+    await checkResponse(response, "Could not send a verification email");
 }
 
 export async function getMyHomes(signal?: AbortSignal): Promise<SwapHome[]> {

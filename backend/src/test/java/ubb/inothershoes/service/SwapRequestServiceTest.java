@@ -25,7 +25,9 @@ import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
 import ubb.inothershoes.entity.SwapRequestStatus;
 import ubb.inothershoes.entity.User;
+import ubb.inothershoes.exception.ApiException;
 import ubb.inothershoes.model.CreateSwapRequestRequest;
+import ubb.inothershoes.model.ErrorResponse;
 import ubb.inothershoes.model.HomeResponse;
 import ubb.inothershoes.model.SwapRequestResponse;
 import ubb.inothershoes.repository.ConversationRepository;
@@ -510,6 +512,7 @@ class SwapRequestServiceTest {
         User user = new User();
         user.setId(id);
         user.setEmail("user" + id + "@example.com");
+        user.setEmailVerified(true);
         return user;
     }
 
@@ -616,5 +619,28 @@ class SwapRequestServiceTest {
         when(availabilityRepository.findOverlappingPeriods(home.getId(), start, start.plusDays(6)))
                 .thenReturn(List.of(availability));
     }
+
+    @Test
+    void rejectsSwapRequestWhenEmailIsNotVerified() {
+        User unverifiedUser = user(1L);
+        unverifiedUser.setEmailVerified(false);
+
+        UserPrincipal principal = UserPrincipal.create(unverifiedUser);
+
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(
+                    principal, null, principal.getAuthorities()));
+
+        ApiException ex =
+                assertThrows(ApiException.class, () -> service.createSwapRequest(request(myHome, otherHome, start)));
+        assertEquals(HttpStatus.FORBIDDEN.value(), ex.getStatusCode().value());
+        assertEquals(ErrorResponse.CodeEnum.EMAIL_VERIFICATION_REQUIRED, ex.getCode());
+
+        verifyNoInteractions(
+            homeRepository,
+            availabilityRepository,
+            swapRequestRepository,
+            conversationRepository);
+}
 
 }
