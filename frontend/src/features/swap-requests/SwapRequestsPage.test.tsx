@@ -43,14 +43,60 @@ function mockSwap(initial: SwapRequest, direction: "sent" | "received") {
 }
 
 async function openSwap(sectionTitle: string) {
-    const heading = await screen.findByRole("heading", { name: sectionTitle });
-    const section = heading.closest("section")!;
-    fireEvent.click(await within(section).findByRole("button"));
+    const toggle = await screen.findByRole("button", { name: new RegExp(`^${sectionTitle},`) });
+    const section = within(toggle.closest("section")!);
+    fireEvent.click(toggle);
+    fireEvent.click(await section.findByRole("button", { name: /^Your home/ }));
 }
 
 afterEach(() => {
     cleanup();
     vi.unstubAllGlobals();
+});
+
+it("keeps section counts and requests intact while toggling sections independently", async () => {
+    const upcoming = {
+        ...finishedPeriod,
+        startDate: "2099-06-01",
+        endDate: "2099-06-07",
+        completionEligible: false,
+    };
+    const completed = { ...finishedPeriod, id: 2, status: "COMPLETED", completionEligible: false };
+    const fetchMock = vi.fn(async (url: string) => Response.json(url.endsWith("/sent") ? [upcoming] : [completed]));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SwapRequestsPage />);
+
+    const upcomingToggle = await screen.findByRole("button", { name: "Upcoming, 1 request" });
+    const completedToggle = screen.getByRole("button", { name: "Completed, 1 request" });
+    const upcomingSection = within(upcomingToggle.closest("section")!);
+    const completedSection = within(completedToggle.closest("section")!);
+
+    for (const heading of screen.getAllByRole("heading", { level: 2 })) {
+        expect(within(heading).getByRole("button").getAttribute("aria-expanded")).toBe("false");
+    }
+    expect(screen.queryByRole("button", { name: /^Your home/ })).toBeNull();
+    expect(screen.queryByText("No ongoing exchanges yet.")).toBeNull();
+
+    fireEvent.click(within(upcomingToggle).getByText("Upcoming"));
+    expect(upcomingToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(completedToggle.getAttribute("aria-expanded")).toBe("false");
+    expect(upcomingSection.getByRole("button", { name: /^Your home/ })).toBeTruthy();
+
+    fireEvent.click(completedToggle);
+    expect(upcomingToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(completedToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(completedSection.getByRole("button", { name: /^Your home/ })).toBeTruthy();
+
+    fireEvent.click(upcomingToggle);
+    expect(upcomingToggle.getAttribute("aria-expanded")).toBe("false");
+    expect(upcomingSection.queryByRole("button", { name: /^Your home/ })).toBeNull();
+    expect(completedSection.getByRole("button", { name: /^Your home/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Upcoming, 1 request" })).toBe(upcomingToggle);
+    expect(screen.getByRole("button", { name: "Ongoing, 0 requests" })).toBeTruthy();
+
+    fireEvent.click(upcomingToggle);
+    expect(upcomingSection.getByRole("button", { name: /^Your home/ })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
 it("keeps the confirmation action hidden for an ineligible accepted swap", async () => {
@@ -98,6 +144,8 @@ it("moves the swap to Completed after the recipient confirms second", async () =
     expect(await screen.findByText("You confirmed. The other participant confirmed.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Confirm completion" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Back to My Swap Requests" }));
-    const completed = await screen.findByRole("heading", { name: "Completed" });
-    expect(await within(completed.closest("section")!).findByRole("button")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Completed, 1 request" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Awaiting confirmation, 0 requests" })).toBeTruthy();
+    await openSwap("Completed");
+    expect(await screen.findByText("You confirmed. The other participant confirmed.")).toBeTruthy();
 });
