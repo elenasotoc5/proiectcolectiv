@@ -1,5 +1,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import {
     HousePlus,
     Loader2,
@@ -15,6 +17,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import HomeDetailsPage from "@/features/home/HomeDetailsPage";
 import { HomeCover, PhotoManager, PhotoPicker, uploadHomePhotos } from "@/features/home/HomePhotos";
+import { AMENITIES, HOUSING_TYPES, useHomeLabels } from "@/features/home/homeLabels";
 import "./AddHomePage.css";
 import {
     Card,
@@ -46,6 +49,7 @@ import {
     getCountyName,
     isValidCountyId,
 } from "@/features/counties/counties";
+import { apiErrorText, localizeApiError, errorText } from "@/i18n/apiErrors";
 
 const API_URL =
     import.meta.env.VITE_API_URL || "http://localhost:8080";
@@ -64,29 +68,9 @@ interface Home {
     createdAt?: string;
 }
 
-const AMENITIES = [
-    "Wi-Fi",
-    "Kitchen",
-    "Washing Machine",
-    "Air Conditioning",
-    "Heating",
-    "Parking",
-    "Balcony",
-    "Workspace",
-    "TV",
-    "Pet Friendly",
-];
-
-const HOUSING_TYPES = [
-    "Entire Apartment",
-    "Private Room in Shared Apartment",
-    "Studio Apartment",
-    "House / Villa",
-    "Townhouse / Loft",
-    "Suburban Home with Garden",
-];
-
 export default function AddHomePage() {
+    const { t } = useTranslation();
+    const { housingTypeLabel, amenityLabel } = useHomeLabels();
     const availableCounties = useCounties();
 
 
@@ -143,7 +127,7 @@ export default function AddHomePage() {
 
                 if (!response.ok) {
                     throw new Error(
-                        `Failed to load homes (${response.status}).`
+                        i18n.t("myHome.loadFailedWithStatus", { status: response.status })
                     );
                 }
 
@@ -157,7 +141,7 @@ export default function AddHomePage() {
                     setLoadError(
                         err instanceof Error
                             ? err.message
-                            : "Could not load your homes."
+                            : i18n.t("myHome.loadFailed")
                     );
                 }
             } finally {
@@ -237,16 +221,16 @@ export default function AddHomePage() {
 
             if (!response.ok) {
                 const data = await response.json().catch(() => null);
-                throw new Error(data?.message || data?.detail ||
-                    `Failed to withdraw home (${response.status}).`);
+                throw new Error(localizeApiError(apiErrorText(data),
+                    t("myHome.withdrawFailedWithStatus", { status: response.status })));
             }
 
             setHomes((previous) => previous.filter((home) => home.id !== deletingHomeId));
             setDeletingHomeId(null);
             setSelectedHomeId(null);
-            setSuccess("Home withdrawn successfully!");
+            setSuccess(t("myHome.withdrawSuccess"));
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not withdraw home.");
+            setError(errorText(err, t("myHome.withdrawFailed")));
             setDeletingHomeId(null);
         } finally {
             setIsDeleting(false);
@@ -274,12 +258,12 @@ export default function AddHomePage() {
                 !Number.isInteger(Number(guestCapacity)) ||
                 Number(guestCapacity) < 1
             ) {
-                setError("Please complete all required fields.");
+                setError(t("myHome.requiredFields"));
                 return;
             }
 
             if (!isValidCountyId(county)) {
-                setError("Please select a valid Romanian county.");
+                setError(t("myHome.invalidCounty"));
                 return;
             }
         }
@@ -312,7 +296,7 @@ export default function AddHomePage() {
 
                 if (!response.ok) {
                     const data = await response.json().catch(() => null);
-                    throw new Error(data?.message || data?.detail || `Failed to save home (${response.status}).`);
+                    throw new Error(localizeApiError(apiErrorText(data), t("myHome.saveFailedWithStatus", { status: response.status })));
                 }
 
                 const savedHome: Home = await response.json();
@@ -331,8 +315,8 @@ export default function AddHomePage() {
                     });
                 } catch (err) {
                     setEditingHomeId(homeId);
-                    const message = err instanceof Error ? err.message : "Could not upload all photos.";
-                    setError(savingDetails ? `Home details saved. ${message}` : message);
+                    const message = errorText(err, t("myHome.photosUploadFailed"));
+                    setError(savingDetails ? t("myHome.detailsSavedPrefix", { message }) : message);
                     return;
                 } finally {
                     setPhotoUploadVersion((version) => version + 1);
@@ -340,14 +324,14 @@ export default function AddHomePage() {
             }
 
             if (!savingDetails) {
-                setSuccess("Home photos saved successfully!");
+                setSuccess(t("myHome.photosSaved"));
                 return;
             }
 
             handleCancelEdit();
-            setSuccess(editingHomeId === null ? "Your home was added successfully!" : "Home updated successfully!");
+            setSuccess(editingHomeId === null ? t("myHome.added") : t("myHome.updated"));
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not connect to the server.");
+            setError(errorText(err, t("myHome.connectionFailed")));
         } finally {
             setIsSaving(false);
         }
@@ -360,7 +344,7 @@ export default function AddHomePage() {
             <main className="add-home-page add-home-state-page mx-auto w-full max-w-4xl px-6 py-8">
                 <div className="flex items-center gap-3">
                     <Loader2 className="size-5 animate-spin" />
-                    <p>Loading your homes...</p>
+                    <p>{t("myHome.loading")}</p>
                 </div>
             </main>
         );
@@ -371,7 +355,7 @@ export default function AddHomePage() {
         return (
             <main className="add-home-page add-home-state-page mx-auto w-full max-w-4xl px-6 py-8">
                 <h1 className="mb-6 text-3xl font-bold">
-                    My Home
+                    {t("nav.myHome")}
                 </h1>
 
                 <div
@@ -387,7 +371,7 @@ export default function AddHomePage() {
                     variant="outline"
                     onClick={() => window.location.reload()}
                 >
-                    Try Again
+                    {t("myHome.tryAgain")}
                 </Button>
             </main>
         );
@@ -433,17 +417,16 @@ export default function AddHomePage() {
                     <AlertDialogContent>
                         <AlertDialogHeader>
                             <AlertDialogTitle>
-                                Withdraw this home?
+                                {t("myHome.withdrawTitle")}
                             </AlertDialogTitle>
                             <AlertDialogDescription>
-                                "{selectedHome?.title}" will be removed from active listings.
-                                Your swap and review history will be kept.
+                                {t("myHome.withdrawDescription", { title: selectedHome?.title ?? "" })}
                             </AlertDialogDescription>
                         </AlertDialogHeader>
 
                         <AlertDialogFooter>
                             <AlertDialogCancel disabled={isDeleting}>
-                                Cancel
+                                {t("common.cancel")}
                             </AlertDialogCancel>
 
                             <AlertDialogAction
@@ -454,7 +437,7 @@ export default function AddHomePage() {
                                     void handleDelete();
                                 }}
                             >
-                                {isDeleting ? "Withdrawing..." : "Withdraw Home"}
+                                {isDeleting ? t("myHome.withdrawing") : t("myHome.withdraw")}
                             </AlertDialogAction>
                         </AlertDialogFooter>
                     </AlertDialogContent>
@@ -472,10 +455,10 @@ export default function AddHomePage() {
                     <span className="add-home-header-icon"><HousePlus className="size-5" /></span>
                     <div>
                     <h1 className="add-home-page-title text-3xl font-bold tracking-tight">
-                        My Home
+                        {t("nav.myHome")}
                     </h1>
                     <p className="mt-2 text-muted-foreground">
-                        Your spaces, ready for new experiences.
+                        {t("myHome.subtitle")}
                     </p>
                     </div>
                 </div>
@@ -505,11 +488,11 @@ export default function AddHomePage() {
                                 <HomeCover homeId={home.id} />
 
                                 <span className="add-home-listing-badge absolute left-4 top-4 rounded-full bg-background/90 px-3 py-1.5 text-xs font-semibold shadow-sm">
-                                My Listing
+                                {t("myHome.myListing")}
                             </span>
 
                                 <span className="add-home-type-badge absolute bottom-4 right-4 rounded-full bg-background/90 px-3 py-1.5 text-xs font-medium shadow-sm">
-                                {home.housingType}
+                                {housingTypeLabel(home.housingType)}
                             </span>
                             </div>
 
@@ -532,7 +515,7 @@ export default function AddHomePage() {
 
                                 <div className="add-home-amenities flex flex-wrap gap-2">
                                 <span className="add-home-amenity add-home-guest-capacity rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium">
-                                    👥 {home.guestCapacity} guests
+                                    👥 {t("homes.guests", { count: home.guestCapacity })}
                                 </span>
 
                                     {home.amenities?.slice(0, 3).map((amenity) => (
@@ -540,13 +523,13 @@ export default function AddHomePage() {
                                             key={amenity}
                                             className="add-home-amenity rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium"
                                         >
-                                        {amenity}
+                                        {amenityLabel(amenity)}
                                     </span>
                                     ))}
 
                                     {home.amenities?.length > 3 && (
                                         <span className="add-home-amenity add-home-more-amenities rounded-full border bg-muted/50 px-3 py-1.5 text-xs font-medium">
-                                        +{home.amenities.length - 3} more
+                                        {t("homes.moreCount", { count: home.amenities.length - 3 })}
                                     </span>
                                     )}
                                 </div>
@@ -554,7 +537,7 @@ export default function AddHomePage() {
                                 <div className="add-home-listing-actions flex items-center justify-between border-t pt-4">
                                     <div className="flex flex-col gap-1">
                                     <span className="text-xs text-muted-foreground">
-                                        Location
+                                        {t("homes.location")}
                                     </span>
                                         <span className="text-sm font-medium">
                                         {home.city}{home.county ? `, ${getCountyName(home.county)} (${home.county})` : ""}
@@ -569,7 +552,7 @@ export default function AddHomePage() {
                                             className="add-home-view-button"
                                             onClick={() => setSelectedHomeId(home.id)}
                                         >
-                                            View Details
+                                            {t("homes.viewDetails")}
                                         </Button>
 
                                         <Button
@@ -579,7 +562,7 @@ export default function AddHomePage() {
                                             onClick={() => handleEdit(home)}
                                         >
                                             <Pencil className="mr-2 size-4" />
-                                            Edit Home
+                                            {t("myHome.editHome")}
                                         </Button>
 
                                         <Button
@@ -589,7 +572,7 @@ export default function AddHomePage() {
                                             onClick={() => setDeletingHomeId(home.id)}
                                         >
                                             <Trash2 className="mr-2 size-4" />
-                                            Delete
+                                            {t("myHome.delete")}
                                         </Button>
                                     </div>
 
@@ -604,14 +587,13 @@ export default function AddHomePage() {
                             >
                                 <AlertDialogContent>
                                     <AlertDialogHeader>
-                                        <AlertDialogTitle>Withdraw this home?</AlertDialogTitle>
+                                        <AlertDialogTitle>{t("myHome.withdrawTitle")}</AlertDialogTitle>
                                         <AlertDialogDescription>
-                                            "{home.title}" will be removed from active listings.
-                                            Your swap and review history will be kept.
+                                            {t("myHome.withdrawDescription", { title: home.title })}
                                         </AlertDialogDescription>
                                     </AlertDialogHeader>
                                     <AlertDialogFooter>
-                                        <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                                        <AlertDialogCancel disabled={isDeleting}>{t("common.cancel")}</AlertDialogCancel>
                                         <AlertDialogAction
                                             disabled={isDeleting}
                                             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
@@ -620,7 +602,7 @@ export default function AddHomePage() {
                                                 void handleDelete();
                                             }}
                                         >
-                                            {isDeleting ? "Withdrawing..." : "Withdraw Home"}
+                                            {isDeleting ? t("myHome.withdrawing") : t("myHome.withdraw")}
                                         </AlertDialogAction>
                                     </AlertDialogFooter>
                                 </AlertDialogContent>
@@ -641,22 +623,22 @@ export default function AddHomePage() {
                 <span className="add-home-header-icon"><HousePlus className="size-5" /></span>
                 <div>
                 <h1 className="add-home-page-title flex items-center gap-3 text-3xl font-bold">
-                    {editingHomeId !== null ? "Edit Home" : "Add Home"}
+                    {editingHomeId !== null ? t("myHome.editHome") : t("myHome.addHome")}
                 </h1>
 
                 <p className="mt-2 text-muted-foreground">
                     {editingHomeId !== null
-                        ? "Update your home details below."
-                        : "Add your home to LifeSwap and prepare it for future swaps."}
+                        ? t("myHome.editSubtitle")
+                        : t("myHome.addSubtitle")}
                 </p>
                 </div>
             </div>
 
             <Card className="add-home-form-card">
                 <CardHeader className="add-home-form-header">
-                    <CardTitle>Home Details</CardTitle>
+                    <CardTitle>{t("myHome.detailsTitle")}</CardTitle>
                     <CardDescription>
-                        Tell other members about your home.
+                        {t("myHome.detailsDescription")}
                     </CardDescription>
                 </CardHeader>
 
@@ -679,7 +661,7 @@ export default function AddHomePage() {
 
                         <div className="add-home-field space-y-2">
                             <Label htmlFor="title">
-                                Home Title *
+                                {t("myHome.form.title")}
                             </Label>
                             <Input
                                 id="title"
@@ -687,7 +669,7 @@ export default function AddHomePage() {
                                 onChange={(e) =>
                                     setTitle(e.target.value)
                                 }
-                                placeholder="Cozy Apartment in Cluj-Napoca"
+                                placeholder={t("myHome.form.titlePlaceholder")}
                                 maxLength={255}
                                 required
                             />
@@ -696,7 +678,7 @@ export default function AddHomePage() {
                         <div className="add-home-field-grid grid gap-4 sm:grid-cols-2">
                             <div className="add-home-field space-y-2">
                                 <Label htmlFor="county">
-                                    County / Județ *
+                                    {t("myHome.form.county")}
                                 </Label>
                                 <NativeSelect
                                     id="county"
@@ -707,7 +689,7 @@ export default function AddHomePage() {
                                     required
                                 >
                                     <NativeSelectOption value="">
-                                        Select County / Județ
+                                        {t("myHome.form.selectCounty")}
                                     </NativeSelectOption>
                                     {availableCounties.map((c) => (
                                         <NativeSelectOption key={c.id} value={c.id}>
@@ -719,7 +701,7 @@ export default function AddHomePage() {
 
                             <div className="add-home-field space-y-2">
                                 <Label htmlFor="city">
-                                    City *
+                                    {t("myHome.form.city")}
                                 </Label>
                                 <Input
                                     id="city"
@@ -727,7 +709,7 @@ export default function AddHomePage() {
                                     onChange={(e) =>
                                         setCity(e.target.value)
                                     }
-                                    placeholder="Cluj-Napoca"
+                                    placeholder={t("myHome.form.cityPlaceholder")}
                                     maxLength={255}
                                     required
                                 />
@@ -736,7 +718,7 @@ export default function AddHomePage() {
 
                         <div className="add-home-field space-y-2">
                             <Label htmlFor="address">
-                                Address *
+                                {t("myHome.form.address")}
                             </Label>
                             <Input
                                 id="address"
@@ -744,7 +726,7 @@ export default function AddHomePage() {
                                 onChange={(e) =>
                                     setAddress(e.target.value)
                                 }
-                                placeholder="Strada Memorandumului 10"
+                                placeholder={t("myHome.form.addressPlaceholder")}
                                 maxLength={255}
                                 required
                             />
@@ -752,7 +734,7 @@ export default function AddHomePage() {
 
                         <div className="add-home-field space-y-2">
                             <Label htmlFor="description">
-                                Description *
+                                {t("myHome.form.description")}
                             </Label>
                             <Textarea
                                 id="description"
@@ -760,7 +742,7 @@ export default function AddHomePage() {
                                 onChange={(e) =>
                                     setDescription(e.target.value)
                                 }
-                                placeholder="Describe your home..."
+                                placeholder={t("myHome.form.descriptionPlaceholder")}
                                 rows={4}
                                 required
                             />
@@ -769,7 +751,7 @@ export default function AddHomePage() {
                         <div className="add-home-field-grid grid gap-4 sm:grid-cols-2">
                             <div className="add-home-field space-y-2">
                                 <Label htmlFor="housingType">
-                                    Housing Type *
+                                    {t("myHome.form.housingType")}
                                 </Label>
 
                                 <NativeSelect
@@ -781,7 +763,7 @@ export default function AddHomePage() {
                                     required
                                 >
                                     <NativeSelectOption value="">
-                                        Select housing type
+                                        {t("myHome.form.selectHousingType")}
                                     </NativeSelectOption>
 
                                     {HOUSING_TYPES.map((type) => (
@@ -789,7 +771,7 @@ export default function AddHomePage() {
                                             key={type}
                                             value={type}
                                         >
-                                            {type}
+                                            {housingTypeLabel(type)}
                                         </NativeSelectOption>
                                     ))}
                                 </NativeSelect>
@@ -797,7 +779,7 @@ export default function AddHomePage() {
 
                             <div className="add-home-field space-y-2">
                                 <Label htmlFor="guestCapacity">
-                                    Guest Capacity *
+                                    {t("myHome.form.guestCapacity")}
                                 </Label>
                                 <Input
                                     id="guestCapacity"
@@ -814,7 +796,7 @@ export default function AddHomePage() {
                         </div>
 
                         <div className="add-home-field space-y-3">
-                            <Label>Amenities (Optional)</Label>
+                            <Label>{t("myHome.form.amenities")}</Label>
 
                             <div className="add-home-amenity-grid grid gap-3 sm:grid-cols-2">
                                 {AMENITIES.map((amenity) => (
@@ -831,7 +813,7 @@ export default function AddHomePage() {
                                         />
 
                                         <Label htmlFor={`amenity-${amenity}`}>
-                                            {amenity}
+                                            {amenityLabel(amenity)}
                                         </Label>
                                     </div>
                                 ))}
@@ -858,7 +840,7 @@ export default function AddHomePage() {
                         <div className="add-home-form-actions flex justify-end gap-3 border-t pt-5">
                         {editingHomeId !== null && (
                             <Button type="button" variant="outline" onClick={handleCancelEdit} disabled={isSaving || isManagingPhotos}>
-                                Cancel
+                                {t("common.cancel")}
                             </Button>
                         )}
                         <Button
@@ -872,7 +854,7 @@ export default function AddHomePage() {
                                 <HousePlus className="mr-2 size-4" />
                             )}
 
-                            {isSaving ? "Saving..." : editingHomeId !== null ? "Save Changes" : "Add Home"}
+                            {isSaving ? t("common.saving") : editingHomeId !== null ? t("myHome.saveChanges") : t("myHome.addHome")}
                         </Button>
                     </div>
                 </CardContent>

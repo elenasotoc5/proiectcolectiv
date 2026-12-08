@@ -1,4 +1,7 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "i18next";
+import type { Locale } from "date-fns";
 import {
     AlertCircle,
     ArrowUpRight,
@@ -18,9 +21,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import type { DashboardView } from "@/components/layout/DashboardSidebar";
 import { useCounties, getCountyName } from "@/features/counties/counties";
 import { clearStoredAuth } from "@/lib/auth";
+import { useHomeLabels } from "@/features/home/homeLabels";
+import { useDateLocale } from "@/i18n/useDateLocale";
 import { homeImageUrl, type LikedHome } from "@/features/home/homeLikesApi";
 import { getMatches, getMutualMatches, MatchesApiError, type HomeMatch } from "./matchesApi";
 import "./MatchesPage.css";
+import { errorText } from "@/i18n/apiErrors";
 
 interface MatchesPageProps {
     onNavigate: (view: DashboardView) => void;
@@ -28,9 +34,9 @@ interface MatchesPageProps {
     onLogout?: () => void;
 }
 
-function formatDate(value: string): string {
+function formatDate(value: string, locale: Locale): string {
     const date = parseISO(value);
-    return Number.isNaN(date.getTime()) ? value : format(date, "MMM d, yyyy");
+    return Number.isNaN(date.getTime()) ? value : format(date, "PP", { locale });
 }
 
 function MatchCard({
@@ -40,6 +46,9 @@ function MatchCard({
     match: HomeMatch;
     onViewHome: (homeId: number) => void;
 }) {
+    const { t } = useTranslation();
+    const { housingTypeLabel } = useHomeLabels();
+    const dateLocale = useDateLocale();
     const countyName = getCountyName(match.county);
 
     return (
@@ -47,10 +56,10 @@ function MatchCard({
             <CardContent className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
                 <div className="min-w-0 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant="secondary">{match.housingType}</Badge>
+                        <Badge variant="secondary">{housingTypeLabel(match.housingType)}</Badge>
                         <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
                             <UserRound className="size-4" />
-                            {match.ownerName || "Homeowner"}
+                            {match.ownerName || t("homes.homeowner")}
                         </span>
                     </div>
 
@@ -63,7 +72,7 @@ function MatchCard({
                             </span>
                             <span className="flex items-center gap-1.5">
                                 <Users className="size-4 shrink-0" />
-                                Up to {match.guestCapacity} {match.guestCapacity === 1 ? "guest" : "guests"}
+                                {t("homes.upToGuests", { count: match.guestCapacity })}
                             </span>
                         </div>
                     </div>
@@ -71,7 +80,7 @@ function MatchCard({
                     <div className="space-y-2">
                         <p className="flex items-center gap-1.5 text-sm font-medium">
                             <CalendarDays className="size-4 text-primary" />
-                            Compatible dates
+                            {t("matches.compatibleDates")}
                         </p>
                         <div className="flex flex-wrap gap-2">
                             {match.possibleSwapPeriods.map((period) => (
@@ -80,7 +89,7 @@ function MatchCard({
                                     variant="outline"
                                     className="font-normal"
                                 >
-                                    {formatDate(period.startDate)} – {formatDate(period.endDate)}
+                                    {formatDate(period.startDate, dateLocale)} – {formatDate(period.endDate, dateLocale)}
                                 </Badge>
                             ))}
                         </div>
@@ -92,7 +101,7 @@ function MatchCard({
                     className="shrink-0 gap-2 self-start sm:self-center"
                     onClick={() => onViewHome(match.homeId)}
                 >
-                    View home
+                    {t("matches.viewHome")}
                     <ArrowUpRight className="size-4" />
                 </Button>
             </CardContent>
@@ -101,6 +110,7 @@ function MatchCard({
 }
 
 export default function MatchesPage({ onNavigate, onViewHome, onLogout }: MatchesPageProps) {
+    const { t } = useTranslation();
     useCounties();
     const [matches, setMatches] = useState<HomeMatch[]>([]);
     const [mutualMatches, setMutualMatches] = useState<LikedHome[]>([]);
@@ -134,10 +144,10 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
             }
 
             if (compatible.status === "fulfilled") setMatches(compatible.value);
-            else setError(compatible.reason instanceof Error ? compatible.reason.message : "Could not load compatible homes.");
+            else setError(errorText(compatible.reason, i18n.t("matches.loadFailed")));
 
             if (mutual.status === "fulfilled") setMutualMatches(mutual.value);
-            else setMutualError(mutual.reason instanceof Error ? mutual.reason.message : "Could not load mutual matches.");
+            else setMutualError(errorText(mutual.reason, i18n.t("matches.mutualLoadFailed")));
         };
 
         void loadMatches();
@@ -150,10 +160,10 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                 <div>
                     <h1 className="flex items-center gap-2.5 text-3xl font-bold tracking-tight">
                         <HeartHandshake className="size-8 text-primary" />
-                        My Matches
+                        {t("nav.matches")}
                     </h1>
                     <p className="mt-1 text-sm text-muted-foreground">
-                        Mutual likes and homes with compatible exchange dates.
+                        {t("matches.subtitle")}
                     </p>
                 </div>
                 <Button
@@ -166,21 +176,21 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                     {loading
                         ? <Loader2 className="size-3.5 animate-spin" />
                         : <RefreshCw className="size-3.5" />}
-                    Refresh matches
+                    {t("matches.refresh")}
                 </Button>
             </div>
 
             {!loading && (
                 <section aria-labelledby="mutual-matches-heading" className="space-y-3">
-                    <h2 id="mutual-matches-heading" className="text-xl font-semibold">Mutual likes</h2>
+                    <h2 id="mutual-matches-heading" className="text-xl font-semibold">{t("matches.mutual.title")}</h2>
                     {mutualError ? (
                         <Alert variant="destructive" role="alert">
                             <AlertCircle className="size-4" />
-                            <AlertTitle>Could not load mutual likes</AlertTitle>
+                            <AlertTitle>{t("matches.mutual.loadFailedTitle")}</AlertTitle>
                             <AlertDescription>{mutualError}</AlertDescription>
                         </Alert>
                     ) : mutualMatches.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">No mutual likes yet.</p>
+                        <p className="text-sm text-muted-foreground">{t("matches.mutual.empty")}</p>
                     ) : (
                         mutualMatches.map((home) => {
                             const image = homeImageUrl(home.primaryPhotoUrl);
@@ -193,7 +203,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                                             <p className="text-sm text-muted-foreground">{home.city}</p>
                                         </div>
                                         <Button variant="outline" onClick={() => onViewHome(home.id)}>
-                                            View home <ArrowUpRight className="size-4" />
+                                            {t("matches.mutual.viewHome")} <ArrowUpRight className="size-4" />
                                         </Button>
                                     </CardContent>
                                 </Card>
@@ -206,7 +216,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
             {error && (
                 <Alert variant="destructive" role="alert">
                     <AlertCircle className="size-4" />
-                    <AlertTitle>Could not load matches</AlertTitle>
+                    <AlertTitle>{t("matches.errorTitle")}</AlertTitle>
                     <AlertDescription className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <span>{error}</span>
                         <Button
@@ -214,7 +224,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                             size="sm"
                             onClick={() => setReloadKey((key) => key + 1)}
                         >
-                            Try again
+                            {t("common.retry")}
                         </Button>
                     </AlertDescription>
                 </Alert>
@@ -223,7 +233,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
             {loading ? (
                 <div className="matches-loading flex min-h-56 flex-col items-center justify-center gap-3 text-muted-foreground">
                     <Loader2 className="size-8 animate-spin text-primary" />
-                    <p className="text-sm">Finding homes that match your exchange preferences...</p>
+                    <p className="text-sm">{t("matches.loading")}</p>
                 </div>
             ) : !error && matches.length === 0 ? (
                 <Card className="matches-empty-card">
@@ -231,28 +241,27 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                         <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary">
                             <HeartHandshake className="size-8" />
                         </div>
-                        <h2 className="text-xl font-semibold">Looking for Compatible Swap Partners</h2>
+                        <h2 className="text-xl font-semibold">{t("matches.emptyTitle")}</h2>
                         <p className="mt-2 max-w-lg text-sm text-muted-foreground">
-                            No homes currently match your exchange preferences and available dates. As new members join
-                            and home availability changes, compatible swap partners will appear here.
+                            {t("matches.emptyDescription")}
                         </p>
                         <div className="mt-5 flex flex-wrap justify-center gap-2">
                             <Button variant="outline" onClick={() => onNavigate("explore")}>
-                                Browse All Homes
+                                {t("matches.browseAll")}
                             </Button>
                             <Button variant="outline" onClick={() => onNavigate("profile")}>
-                                Update Preferences
+                                {t("matches.updatePreferences")}
                             </Button>
                             <Button variant="ghost" onClick={() => onNavigate("my-home")}>
-                                Manage availability
+                                {t("matches.manageAvailability")}
                             </Button>
                         </div>
                     </CardContent>
                 </Card>
             ) : !error ? (
-                <section aria-label="Compatible homes" className="matches-results space-y-4">
+                <section aria-label={t("matches.compatibleHomesLabel")} className="matches-results space-y-4">
                     <p className="text-sm text-muted-foreground">
-                        {matches.length} compatible {matches.length === 1 ? "home" : "homes"}
+                        {t("matches.count", { count: matches.length })}
                     </p>
                     {matches.map((match) => (
                         <MatchCard key={match.homeId} match={match} onViewHome={onViewHome} />

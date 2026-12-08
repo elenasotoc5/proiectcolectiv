@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "i18next";
+import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
 import {
     House,
     ArrowLeft,
@@ -13,8 +16,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import { setStoredAccessToken, USER_ID_KEY, USER_KEY } from "@/lib/auth";
 import terraceImage from "../../assets/terasa.jpg";
+import { apiErrorText, localizeApiError } from "@/i18n/apiErrors";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
@@ -31,12 +36,13 @@ export default function LoginPage({
                                       onNavigateToEmailVerification,
                                       onLoginSuccess,
                                   }: LoginPageProps) {
+    const { t } = useTranslation();
     const [formData, setFormData] = useState({
         email: "",
         password: "",
     });
-    const [errorMessage, setErrorMessage] = useState("");
-    const [successMessage, setSuccessMessage] = useState("");
+    const [errorMessage, setErrorMessage] = useLocalizedMessage();
+    const [successMessage, setSuccessMessage] = useLocalizedMessage();
     const [isLoading, setIsLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
@@ -45,19 +51,19 @@ export default function LoginPage({
             ...prev,
             [e.target.name]: e.target.value,
         }));
-        setErrorMessage("");
-        setSuccessMessage("");
+        setErrorMessage(null);
+        setSuccessMessage(null);
     };
 
     const validateForm = (): boolean => {
         if (!formData.email.trim() || !formData.password) {
-            setErrorMessage("All fields are required.");
+            setErrorMessage(() => i18n.t("auth.errors.allFieldsRequired"));
             return false;
         }
 
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(formData.email.trim())) {
-            setErrorMessage("Please enter a valid email address.");
+            setErrorMessage(() => i18n.t("auth.errors.invalidEmail"));
             return false;
         }
 
@@ -66,8 +72,8 @@ export default function LoginPage({
 
     const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setErrorMessage("");
-        setSuccessMessage("");
+        setErrorMessage(null);
+        setSuccessMessage(null);
 
         if (!validateForm()) return;
 
@@ -88,11 +94,7 @@ export default function LoginPage({
             const data = await response.json().catch(() => null);
 
             if (!response.ok) {
-                const apiError =
-                    data?.message ||
-                    data?.error ||
-                    "Invalid email or password. Please try again.";
-                setErrorMessage(apiError);
+                setErrorMessage(() => localizeApiError(apiErrorText(data), i18n.t("auth.errors.invalidCredentials")));
                 return;
             }
 
@@ -110,7 +112,7 @@ export default function LoginPage({
             onLoginSuccess();
         } catch (err) {
             console.error("Login request error:", err);
-            setErrorMessage("Something went wrong. Please try again later.");
+            setErrorMessage(() => i18n.t("common.genericError"));
         } finally {
             setIsLoading(false);
         }
@@ -121,7 +123,7 @@ export default function LoginPage({
             <section className="relative min-h-[300px] overflow-hidden bg-emerald-950 sm:min-h-[340px] lg:min-h-screen">
                 <img
                     src={terraceImage}
-                    alt="A welcoming place to stay surrounded by nature"
+                    alt={t("auth.heroImageAlt")}
                     className="absolute inset-0 h-full w-full object-cover"
                 />
                 <div className="absolute inset-0 bg-gradient-to-br from-emerald-950/80 via-emerald-950/35 to-slate-950/55" />
@@ -130,7 +132,7 @@ export default function LoginPage({
                         type="button"
                         onClick={onNavigateBack}
                         className="flex w-fit items-center gap-3 text-white"
-                        aria-label="Back to LifeSwap home"
+                        aria-label={t("auth.backToLifeSwapHome")}
                     >
                         <span className="flex size-11 items-center justify-center rounded-2xl bg-white/15 backdrop-blur">
                             <House className="size-6" />
@@ -141,26 +143,26 @@ export default function LoginPage({
                     <div className="max-w-xl py-6 text-white sm:py-8 lg:pb-8">
                         <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-sm font-medium backdrop-blur">
                             <ShieldCheck className="size-4" />
-                            A more personal way to travel
+                            {t("auth.login.badge")}
                         </span>
                         <h1 className="text-3xl font-semibold leading-tight tracking-tight sm:text-4xl xl:text-6xl">
-                            Feel at home,
-                            <span className="block text-emerald-200">wherever life takes you.</span>
+                            {t("auth.login.titleLine1")}
+                            <span className="block text-emerald-200">{t("auth.login.titleLine2")}</span>
                         </h1>
                         <p className="mt-3 max-w-lg text-sm leading-6 text-white/80 sm:mt-4 sm:text-base sm:leading-7 xl:mt-6 xl:text-lg">
-                            Discover places through the people who call them home.
-                            Your next meaningful exchange starts here.
+                            {t("auth.login.description")}
                         </p>
                     </div>
 
                     <p className="text-xs text-white/65 sm:text-sm">
-                        Discover the feeling of belonging, wherever you go.
+                        {t("auth.footerTagline")}
                     </p>
                 </div>
             </section>
 
             <section className="flex min-h-[60vh] flex-col lg:min-h-screen">
-                <header className="flex items-center justify-between px-6 py-4 sm:px-10 sm:py-5 lg:justify-end lg:px-12">
+                <header className="flex items-center justify-between gap-3 px-6 py-4 sm:px-10 sm:py-5 lg:justify-end lg:px-12">
+                    <LanguageSwitcher />
                     <button
                         type="button"
                         onClick={onNavigateBack}
@@ -171,7 +173,7 @@ export default function LoginPage({
                     </button>
                     <Button variant="ghost" size="sm" onClick={onNavigateBack} className="gap-2 text-slate-600 hover:text-emerald-800">
                         <ArrowLeft className="size-4" />
-                        Back to home
+                        {t("auth.backToHome")}
                     </Button>
                 </header>
 
@@ -179,13 +181,13 @@ export default function LoginPage({
                     <div className="w-full max-w-md">
                         <div className="mb-8">
                             <span className="text-sm font-semibold uppercase tracking-[0.18em] text-emerald-700">
-                                Welcome back
+                                {t("auth.login.eyebrow")}
                             </span>
                             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">
-                                Sign in to LifeSwap
+                                {t("auth.login.title")}
                             </h2>
                             <p className="mt-3 leading-6 text-slate-500">
-                                Pick up where you left off and discover your next place to call home.
+                                {t("auth.login.subtitle")}
                             </p>
                         </div>
 
@@ -204,12 +206,12 @@ export default function LoginPage({
                             )}
 
                             <div className="space-y-2">
-                                <Label htmlFor="email" className="text-sm font-semibold text-slate-700">Email address</Label>
+                                <Label htmlFor="email" className="text-sm font-semibold text-slate-700">{t("auth.emailLabel")}</Label>
                                 <Input
                                     id="email"
                                     name="email"
                                     type="email"
-                                    placeholder="you@example.com"
+                                    placeholder={t("auth.emailPlaceholder")}
                                     value={formData.email}
                                     onChange={handleChange}
                                     disabled={isLoading}
@@ -221,14 +223,14 @@ export default function LoginPage({
 
                             <div className="space-y-2">
                                 <div className="flex items-center justify-between">
-                                    <Label htmlFor="password" className="text-sm font-semibold text-slate-700">Password</Label>
+                                    <Label htmlFor="password" className="text-sm font-semibold text-slate-700">{t("auth.passwordLabel")}</Label>
                                 </div>
                                 <div className="relative">
                                     <Input
                                         id="password"
                                         name="password"
                                         type={showPassword ? "text" : "password"}
-                                        placeholder="Enter your password"
+                                        placeholder={t("auth.login.passwordPlaceholder")}
                                         value={formData.password}
                                         onChange={handleChange}
                                         disabled={isLoading}
@@ -240,7 +242,7 @@ export default function LoginPage({
                                         type="button"
                                         onClick={() => setShowPassword((value) => !value)}
                                         className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-slate-400 transition hover:text-emerald-800"
-                                        aria-label={showPassword ? "Hide password" : "Show password"}
+                                        aria-label={showPassword ? t("auth.hidePassword") : t("auth.showPassword")}
                                     >
                                         {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                     </button>
@@ -251,11 +253,11 @@ export default function LoginPage({
                                 {isLoading ? (
                                     <>
                                         <Loader2 className="mr-2 size-4 animate-spin" />
-                                        Signing in...
+                                        {t("auth.login.submitting")}
                                     </>
                                 ) : (
                                     <>
-                                        Sign In
+                                        {t("auth.login.submit")}
                                         <ArrowRight className="ml-2 size-4" />
                                     </>
                                 )}
@@ -268,24 +270,24 @@ export default function LoginPage({
                                         onClick={() => onNavigateToEmailVerification(formData.email.trim())}
                                         className="text-sm font-medium text-emerald-800 underline-offset-4 hover:underline"
                                     >
-                                        Need to verify your email? Resend verification email
+                                        {t("auth.login.resendVerification")}
                                     </button>
                                 </div>
                             )}
                         </form>
 
                         <div className="mt-8 border-t border-slate-200 pt-6 text-center text-sm text-slate-500">
-                            Don't have an account?{" "}
+                            {t("auth.login.noAccount")}{" "}
                             <button
                                 type="button"
                                 onClick={onNavigateToRegister}
                                 className="font-semibold text-emerald-800 hover:underline"
                             >
-                                Create an account
+                                {t("auth.login.createAccount")}
                             </button>
                         </div>
                         <p className="mt-8 text-center text-xs text-slate-400">
-                            By continuing, you agree to use LifeSwap respectfully and responsibly.
+                            {t("auth.login.disclaimer")}
                         </p>
                     </div>
                 </div>

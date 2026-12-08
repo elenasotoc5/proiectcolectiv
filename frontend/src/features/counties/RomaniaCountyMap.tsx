@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 import countyGeoJsonUrl from "./data/romania-counties.geojson?url";
 import { ROMANIAN_COUNTIES } from "./counties";
+import { errorText } from "@/i18n/apiErrors";
 
 type Coordinates = [number, number];
 type Geometry =
@@ -133,10 +136,10 @@ function loadProjectedCounties(): Promise<ProjectedCounty[]> {
     if (!projectedCountiesPromise) {
         projectedCountiesPromise = (async () => {
             const response = await fetch(countyGeoJsonUrl);
-            if (!response.ok) throw new Error("Could not load the Romania county map.");
+            if (!response.ok) throw new Error(i18n.t("counties.mapLoadFailed"));
             const data: FeatureCollection = await response.json();
             if (data.type !== "FeatureCollection" || !Array.isArray(data.features)) {
-                throw new Error("Invalid county map data.");
+                throw new Error(i18n.t("counties.invalidMapData"));
             }
 
             const mapped = data.features
@@ -144,7 +147,7 @@ function loadProjectedCounties(): Promise<ProjectedCounty[]> {
                 .filter((county): county is MapCounty => county !== null);
 
             if (new Set(mapped.map((county) => county.id)).size !== 42) {
-                throw new Error("County map data does not match all 42 Romanian locations.");
+                throw new Error(i18n.t("counties.mapIncomplete"));
             }
             return projectCounties(mapped);
         })().catch((err) => {
@@ -161,6 +164,7 @@ export default function RomaniaCountyMap({
                                              disabled = false,
                                              className = "",
                                          }: RomaniaCountyMapProps) {
+    const { t } = useTranslation();
     const [projected, setProjected] = useState<ProjectedCounty[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -176,7 +180,7 @@ export default function RomaniaCountyMap({
             })
             .catch((err: unknown) => {
                 if (isMounted) {
-                    setError(err instanceof Error ? err.message : "Could not load the map.");
+                    setError(errorText(err, i18n.t("counties.mapGenericError")));
                 }
             })
             .finally(() => {
@@ -199,24 +203,24 @@ export default function RomaniaCountyMap({
     return (
         <div className={`space-y-3 ${className}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium">Select your preferred Romanian counties</p>
+                <p className="text-sm font-medium">{t("counties.selectPreferred")}</p>
                 <span className="rounded-full border px-3 py-1 text-xs font-medium">
-          {selected.size} selected
+          {t("counties.selectedCount", { count: selected.size })}
         </span>
             </div>
 
-            {loading && <p className="text-sm text-muted-foreground">Loading map...</p>}
+            {loading && <p className="text-sm text-muted-foreground">{t("counties.loadingMap")}</p>}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
             {!loading && !error && (
                 <div className="overflow-hidden rounded-xl border bg-muted/20 p-2 sm:p-4">
                     <p className="min-h-5 px-2 text-sm font-medium" aria-live="polite">
-                        {activeCounty ? `${activeCounty.id} — ${activeCounty.name}` : "Hover or tap for county details."}
+                        {activeCounty ? `${activeCounty.id} — ${activeCounty.name}` : t("counties.hoverHint")}
                     </p>
                     <svg
                         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
                         role="group"
-                        aria-label="Interactive map of Romanian counties"
+                        aria-label={t("counties.mapLabel")}
                         className="h-auto w-full"
                     >
                         {projected.map((county) => {
@@ -259,11 +263,10 @@ export default function RomaniaCountyMap({
             )}
 
             <p className="text-xs text-muted-foreground">
-                Click or tap a county to select or remove it. Changes are not saved automatically.
+                {t("counties.clickHint")}
             </p>
             <p className="text-xs text-muted-foreground">
-                Administrative boundaries: geo-spatial.org (ANCPI / INS), CC BY-SA 4.0.
-                Mirror: National Youth Foundation.
+                {t("counties.attribution")}
             </p>
         </div>
     );

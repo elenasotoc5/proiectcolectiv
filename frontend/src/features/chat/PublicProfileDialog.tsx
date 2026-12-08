@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { UserRound } from "lucide-react";
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getAuthHeaders } from "@/lib/auth";
 import type { Conversation } from "./chatApi";
+import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
@@ -21,8 +24,9 @@ export default function PublicProfileDialog({
     conversation: Conversation;
     onClose: () => void;
 }) {
+    const { t } = useTranslation();
     const [profile, setProfile] = useState<PublicProfile | null>(null);
-    const [error, setError] = useState("");
+    const [error, setError] = useLocalizedMessage();
     const { otherUserId, otherUserName, otherUserAvatarUrl } = conversation;
 
     useEffect(() => {
@@ -32,17 +36,17 @@ export default function PublicProfileDialog({
             signal: controller.signal,
         })
             .then((response) => {
-                if (!response.ok) throw new Error("Could not load the profile");
+                if (!response.ok) throw new Error(i18n.t("chat.loadProfileFailed"));
                 return response.json();
             })
             .then(({ bio, occupation, location }: PublicProfile) => {
                 if (!controller.signal.aborted) setProfile({ bio, occupation, location });
             })
             .catch(() => {
-                if (!controller.signal.aborted) setError("Could not load the profile");
+                if (!controller.signal.aborted) setError(() => i18n.t("chat.loadProfileFailed"));
             });
         return () => controller.abort();
-    }, [otherUserId]);
+    }, [otherUserId, setError]);
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -52,8 +56,8 @@ export default function PublicProfileDialog({
                         <AvatarImage src={otherUserAvatarUrl ?? undefined} alt="" />
                         <AvatarFallback><UserRound className="size-6" /></AvatarFallback>
                     </Avatar>
-                    <DialogTitle>{otherUserName || "Other participant"}</DialogTitle>
-                    <DialogDescription>Public profile</DialogDescription>
+                    <DialogTitle>{otherUserName || t("chat.otherParticipant")}</DialogTitle>
+                    <DialogDescription>{t("chat.publicProfile")}</DialogDescription>
                 </DialogHeader>
                 {profile ? (
                     <div className="space-y-2 break-words text-sm">
@@ -64,7 +68,7 @@ export default function PublicProfileDialog({
                 ) : error ? (
                     <p role="alert" className="text-sm text-destructive">{error}</p>
                 ) : (
-                    <p role="status" className="text-sm text-muted-foreground">Loading profile...</p>
+                    <p role="status" className="text-sm text-muted-foreground">{t("chat.loadingProfile")}</p>
                 )}
             </DialogContent>
         </Dialog>

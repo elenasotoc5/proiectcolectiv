@@ -1,0 +1,53 @@
+const common = {
+    appName: "LifeSwap",
+    logoAlt: "LifeSwap logo",
+    back: "Back",
+    cancel: "Cancel",
+    close: "Close",
+    save: "Save",
+    saving: "Saving...",
+    loading: "Loading...",
+    retry: "Try again",
+    logout: "Log Out",
+    genericError: "Something went wrong. Please try again later.",
+    comingSoon: "This section is coming soon.",
+    dateFormats: {
+        monthDay: "MMM d",
+        weekdayMonthDay: "EEE, MMM d",
+        weekdayMonthDayYear: "EEE, MMM d, yyyy",
+        longWeekdayMonthDay: "EEEE, MMM d",
+        longWeekdayMonthDayYear: "EEEE, MMM d, yyyy",
+    },
+    validation: {
+        valueMissing: "Please fill out this field.",
+        valueMissingSelect: "Please select an option.",
+        valueMissingCheckbox: "Please check this box to continue.",
+        typeMismatchEmail: "Please enter a valid email address.",
+        typeMismatchUrl: "Please enter a valid URL.",
+        typeMismatch: "Please enter a valid value.",
+        tooShort: "Please use at least {{min}} characters (currently {{length}}).",
+        tooLong: "Please use at most {{max}} characters (currently {{length}}).",
+        rangeUnderflow: "The value must be at least {{min}}.",
+        rangeOverflow: "The value must be at most {{max}}.",
+        stepMismatch: "Please enter a valid value.",
+        patternMismatch: "Please match the requested format.",
+        badInput: "Please enter a valid number.",
+    },
+    a11y: {
+        close: "Close",
+        scrollToEnd: "Scroll to end",
+        scrollToStart: "Scroll to start",
+        loading: "Loading",
+        previousSlide: "Previous slide",
+        nextSlide: "Next slide",
+    },
+    language: {
+        label: "Language",
+        names: {
+            en: "English",
+            ro: "Română",
+        },
+    },
+};
+
+export default common;

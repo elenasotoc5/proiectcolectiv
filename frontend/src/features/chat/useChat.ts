@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import i18n from "i18next";
 import { getStoredAccessToken } from "@/lib/auth";
 import {
     CHAT_SOCKET_URL,
@@ -13,6 +14,8 @@ import {
 } from "./chatApi";
 import { lastMessageId, mergeMessages } from "./messageList";
 import { StompClient, type ConnectionState } from "./stompClient";
+import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
+import { errorMessageProducer } from "@/i18n/apiErrors";
 
 export function useChat(chatId: number, fromSwapRequest: boolean, onActivity?: () => void) {
     const target = useMemo<ChatTarget>(
@@ -22,7 +25,7 @@ export function useChat(chatId: number, fromSwapRequest: boolean, onActivity?: (
     const [conversation, setConversation] = useState<Conversation | null>(null);
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [loading, setLoading] = useState(true);
-    const [loadError, setLoadError] = useState("");
+    const [loadError, setLoadError] = useLocalizedMessage();
     const [connection, setConnection] = useState<ConnectionState>("connecting");
     const [connectionError, setConnectionError] = useState("");
     const messagesRef = useRef<ChatMessage[]>([]);
@@ -76,7 +79,7 @@ export function useChat(chatId: number, fromSwapRequest: boolean, onActivity?: (
                 client.activate();
             } catch (err) {
                 if (controller.signal.aborted) return;
-                setLoadError(err instanceof Error ? err.message : "Could not load the conversation");
+                setLoadError(errorMessageProducer(err, () => i18n.t("chat.loadConversationFailed")));
                 setLoading(false);
             }
         })();
@@ -85,7 +88,7 @@ export function useChat(chatId: number, fromSwapRequest: boolean, onActivity?: (
             controller.abort();
             client?.deactivate();
         };
-    }, [target, fromSwapRequest, addMessages, onActivity]);
+    }, [target, fromSwapRequest, addMessages, onActivity, setLoadError]);
 
     const send = useCallback(
         async (content: string) => {

@@ -9,7 +9,9 @@ import {
     UsersRound,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
 import "./HomePage.css";
 import terraceImage from '../../assets/terasa.jpg';
 import aboutImage from '../../assets/cabana.jpg';
@@ -25,41 +27,35 @@ interface HomePageProps {
 const benefits = [
     {
         icon: House,
-        title: "Swap, don't pay",
-        description: "Stay in real homes through meaningful home exchanges.",
+        key: "swap",
     },
     {
         icon: Leaf,
-        title: "Live like a local",
-        description: "Discover local routines and experience each city authentically.",
+        key: "local",
     },
     {
         icon: UsersRound,
-        title: "A trusted community",
-        description: "Connect with people who value thoughtful, respectful exchanges.",
+        key: "community",
     },
-];
+] as const;
 
 const steps = [
     {
         number: "01",
         icon: House,
-        title: "Create your profile",
-        description: "Add your home, share photos and tell the community what makes it special.",
+        key: "profile",
     },
     {
         number: "02",
         icon: ArrowLeftRight,
-        title: "Find a match",
-        description: "Discover homes and connect with people in places you would love to visit.",
+        key: "match",
     },
     {
         number: "03",
         icon: BriefcaseBusiness,
-        title: "Swap and experience",
-        description: "Agree on an exchange and enjoy a new place as if you lived there.",
+        key: "swap",
     },
-];
+] as const;
 
 export default function HomePage({
                                      isLoggedIn = false,
@@ -68,6 +64,7 @@ export default function HomePage({
                                      onProfileClick,
                                      onLogout,
                                  }: HomePageProps) {
+    const { t } = useTranslation();
     const scrollToHowItWorks = () => {
         document.getElementById("how-it-works")?.scrollIntoView({
             behavior: "smooth",
@@ -78,30 +75,31 @@ export default function HomePage({
     return (
         <main className="lifeswap-landing">
             <header className="landing-header">
-                <a className="landing-brand" href="#home" aria-label="LifeSwap home">
+                <a className="landing-brand" href="#home" aria-label={t("landing.homeLinkLabel")}>
                     <House aria-hidden="true" />
                     <span>LifeSwap</span>
                 </a>
 
-                <nav className="landing-nav" aria-label="Main navigation">
-                    <a href="#home">Home</a>
-                    <a href="#how-it-works">How It Works</a>
-                    <a href="#benefits">Benefits</a>
-                    <a href="#about">About</a>
+                <nav className="landing-nav" aria-label={t("landing.mainNavigation")}>
+                    <a href="#home">{t("landing.nav.home")}</a>
+                    <a href="#how-it-works">{t("landing.nav.howItWorks")}</a>
+                    <a href="#benefits">{t("landing.nav.benefits")}</a>
+                    <a href="#about">{t("landing.nav.about")}</a>
                 </nav>
 
                 <div className="landing-auth-actions">
+                    <LanguageSwitcher compact />
                     {isLoggedIn ? (
                         <>
-                            <Button variant="outline" onClick={onProfileClick}>My Profile</Button>
-                            <Button onClick={onLogout}>Log Out</Button>
+                            <Button variant="outline" onClick={onProfileClick}>{t("nav.profile")}</Button>
+                            <Button onClick={onLogout}>{t("common.logout")}</Button>
                         </>
                     ) : (
                         <>
                             <Button className="landing-sign-in" variant="outline" onClick={onSignInClick}>
-                                Sign In
+                                {t("landing.signIn")}
                             </Button>
-                            <Button onClick={onGetStartedClick}>Register</Button>
+                            <Button onClick={onGetStartedClick}>{t("landing.register")}</Button>
                         </>
                     )}
                 </div>
@@ -118,41 +116,40 @@ export default function HomePage({
                 <div className="landing-hero-content">
                     <span className="landing-eyebrow">
                         <House size={16} aria-hidden="true" />
-                        Home exchange made simple
+                        {t("landing.hero.eyebrow")}
                     </span>
                     <h1>
-                        Don't just visit.
-                        <span>Live somewhere new.</span>
+                        {t("landing.hero.titleLine1")}
+                        <span>{t("landing.hero.titleLine2")}</span>
                     </h1>
                     <p>
-                        Exchange homes, discover local routines, and experience everyday life
-                        in a different city. Live like a local, not like a tourist.
+                        {t("landing.hero.description")}
                     </p>
                     <div className="landing-hero-actions">
                         <Button className="landing-primary-cta" onClick={onGetStartedClick}>
-                            Get Started <ArrowRight size={18} aria-hidden="true" />
+                            {t("landing.hero.getStarted")} <ArrowRight size={18} aria-hidden="true" />
                         </Button>
                         <Button className="landing-secondary-cta" variant="outline" onClick={scrollToHowItWorks}>
                             <Compass size={17} aria-hidden="true" />
-                            See How It Works
+                            {t("landing.hero.seeHowItWorks")}
                         </Button>
                     </div>
                 </div>
                 <div className="landing-hero-caption">
                     <ShieldCheck size={17} aria-hidden="true" />
-                    <span>Discover a more personal way to travel</span>
+                    <span>{t("landing.hero.caption")}</span>
                 </div>
             </section>
 
-            <section className="landing-benefits" id="benefits" aria-label="LifeSwap benefits">
-                {benefits.map(({ icon: Icon, title, description }) => (
-                    <article className="landing-benefit" key={title}>
+            <section className="landing-benefits" id="benefits" aria-label={t("landing.benefitsLabel")}>
+                {benefits.map(({ icon: Icon, key }) => (
+                    <article className="landing-benefit" key={key}>
                         <div className="landing-icon-tile">
                             <Icon size={27} aria-hidden="true" />
                         </div>
                         <div>
-                            <h2>{title}</h2>
-                            <p>{description}</p>
+                            <h2>{t(`landing.benefits.${key}.title`)}</h2>
+                            <p>{t(`landing.benefits.${key}.description`)}</p>
                         </div>
                     </article>
                 ))}
@@ -160,27 +157,27 @@ export default function HomePage({
 
             <section className="landing-how" id="how-it-works">
                 <div className="landing-section-heading">
-                    <span className="landing-section-kicker">A simple way to exchange</span>
-                    <h2>How <span>LifeSwap</span> works</h2>
-                    <p>A simple, safe and flexible way to experience somewhere new.</p>
+                    <span className="landing-section-kicker">{t("landing.how.kicker")}</span>
+                    <h2>{t("landing.how.titleBefore")} <span>LifeSwap</span> {t("landing.how.titleAfter")}</h2>
+                    <p>{t("landing.how.description")}</p>
                 </div>
 
                 <div className="landing-steps">
-                    {steps.map(({ number, icon: Icon, title, description }) => (
+                    {steps.map(({ number, icon: Icon, key }) => (
                         <article className="landing-step" key={number}>
                             <div className="landing-step-icon">
                                 <span className="landing-step-number">{number}</span>
                                 <Icon size={31} aria-hidden="true" />
                             </div>
-                            <h3>{title}</h3>
-                            <p>{description}</p>
+                            <h3>{t(`landing.how.steps.${key}.title`)}</h3>
+                            <p>{t(`landing.how.steps.${key}.description`)}</p>
                         </article>
                     ))}
                 </div>
                 <div className="mt-8 text-center">
                     <Button asChild className="min-h-11 rounded-full px-5 text-sm">
                         <Link to="?view=help" state={{ fromHome: true }}>
-                            Learn More <ArrowRight size={18} aria-hidden="true" />
+                            {t("landing.how.learnMore")} <ArrowRight size={18} aria-hidden="true" />
                         </Link>
                     </Button>
                 </div>
@@ -188,21 +185,19 @@ export default function HomePage({
 
             <section className="landing-about" id="about">
                 <div className="landing-about-copy">
-                    <span className="landing-section-kicker">More than a place to stay</span>
-                    <h2>Travel differently. <span>Feel at home.</span></h2>
+                    <span className="landing-section-kicker">{t("landing.about.kicker")}</span>
+                    <h2>{t("landing.about.titleLine1")} <span>{t("landing.about.titleLine2")}</span></h2>
                     <p>
-                        LifeSwap brings people together through their homes. Trade the usual
-                        tourist experience for a chance to discover a destination through the
-                        eyes of someone who calls it home.
+                        {t("landing.about.description")}
                     </p>
                     <Button onClick={onGetStartedClick}>
-                        Join the community <ArrowRight size={18} aria-hidden="true" />
+                        {t("landing.about.join")} <ArrowRight size={18} aria-hidden="true" />
                     </Button>
                 </div>
                 <div
                     className="landing-about-image"
                     role="img"
-                    aria-label="Beautiful alpine cabin by a mountain lake"
+                    aria-label={t("landing.about.imageAlt")}
                     style={{ backgroundImage: `url(${aboutImage})` }}
                 />
             </section>
@@ -212,9 +207,9 @@ export default function HomePage({
                     <House aria-hidden="true" />
                     <span>LifeSwap</span>
                 </a>
-                <p>Discover the feeling of belonging, wherever you go.</p>
+                <p>{t("landing.footer")}</p>
                 <Link to="/terms" className="landing-footer-terms">
-                    Terms and Conditions
+                    {t("terms.link")}
                 </Link>
             </footer>
         </main>

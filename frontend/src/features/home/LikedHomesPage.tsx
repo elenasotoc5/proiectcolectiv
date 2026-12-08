@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import { ArrowUpRight, Heart, Home as House, Loader2, MapPin, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,6 +11,7 @@ import {
     type LikedHome,
 } from "@/features/home/homeLikesApi";
 import "./LikedHomesPage.css";
+import { errorText } from "@/i18n/apiErrors";
 
 type Props = {
     onViewHome?: (homeId: number) => void;
@@ -16,6 +19,7 @@ type Props = {
 };
 
 export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
+    const { t } = useTranslation();
     const [homes, setHomes] = useState<LikedHome[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -29,7 +33,7 @@ export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
             .then((data) => { if (!controller.signal.aborted) setHomes(data); })
             .catch((err: unknown) => {
                 if (!controller.signal.aborted) {
-                    setError(err instanceof Error ? err.message : "Could not load liked homes.");
+                    setError(errorText(err, i18n.t("homes.likes.loadFailed")));
                 }
             })
             .finally(() => { if (!controller.signal.aborted) setLoading(false); });
@@ -43,7 +47,7 @@ export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
             await unlikeHome(homeId);
             setHomes((current) => current.filter((home) => home.id !== homeId));
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Could not remove liked home.");
+            setError(errorText(err, t("homes.likes.unlikeFailed")));
         } finally {
             setRemovingId(null);
         }
@@ -55,26 +59,26 @@ export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
                 <div className="liked-homes-heading">
                     <span className="liked-homes-heading-icon"><Heart className="size-5" /></span>
                     <div>
-                        <h1>Liked Homes</h1>
-                        <p>Homes you've saved while exploring.</p>
+                        <h1>{t("nav.likedHomes")}</h1>
+                        <p>{t("likedHomes.subtitle")}</p>
                     </div>
                 </div>
-                <span className="liked-homes-count"><Heart className="size-4" />{homes.length} saved</span>
+                <span className="liked-homes-count"><Heart className="size-4" />{t("likedHomes.savedCount", { count: homes.length })}</span>
             </header>
 
             {error && <p role="alert" className="liked-homes-error rounded-lg border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
 
             {loading ? (
                 <div className="liked-homes-loading flex items-center gap-2 text-muted-foreground">
-                    <Loader2 className="size-5 animate-spin" /> Loading liked homes...
+                    <Loader2 className="size-5 animate-spin" /> {t("likedHomes.loading")}
                 </div>
             ) : homes.length === 0 ? (
                 <Card className="liked-homes-empty-card">
                     <CardContent className="liked-homes-empty flex flex-col items-center gap-4 py-12 text-center">
                         <span className="liked-homes-empty-icon"><Heart className="size-7" /></span>
-                        <div><p className="font-semibold">You haven't liked any homes yet.</p>
-                        <p className="mt-1 text-sm text-muted-foreground">Explore listings and save the ones you love.</p></div>
-                        {onExplore && <Button onClick={onExplore} className="liked-homes-explore-button">Explore Homes <ArrowUpRight className="size-4" /></Button>}
+                        <div><p className="font-semibold">{t("likedHomes.emptyTitle")}</p>
+                        <p className="mt-1 text-sm text-muted-foreground">{t("likedHomes.emptyDescription")}</p></div>
+                        {onExplore && <Button onClick={onExplore} className="liked-homes-explore-button">{t("nav.explore")} <ArrowUpRight className="size-4" /></Button>}
                     </CardContent>
                 </Card>
             ) : (
@@ -85,7 +89,7 @@ export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
                             <Card key={home.id} className={`liked-home-card overflow-hidden pt-0 ${removingId === home.id ? "is-removing" : ""}`}>
                                 <div className="liked-home-image">
                                     {image ? <img src={image} alt={home.title} /> : (
-                                        <div className="liked-home-no-photo"><House className="size-8" /><span>No photo available</span></div>
+                                        <div className="liked-home-no-photo"><House className="size-8" /><span>{t("homes.noPhoto")}</span></div>
                                     )}
                                     <span className="liked-home-image-heart"><Heart className="size-4 fill-current" /></span>
                                 </div>
@@ -96,13 +100,13 @@ export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
                                     </p>
                                     {home.guestCapacity != null && (
                                         <p className="liked-home-capacity flex items-center gap-2 text-sm text-muted-foreground">
-                                            <Users className="size-4" /> Up to {home.guestCapacity} guests
+                                            <Users className="size-4" /> {t("homes.upToGuests", { count: home.guestCapacity })}
                                         </p>
                                     )}
                                     <div className="liked-home-actions flex gap-2 pt-2">
                                         {onViewHome && (
                                             <Button variant="outline" className="liked-home-view-button flex-1" onClick={() => onViewHome(home.id)}>
-                                                View Details <ArrowUpRight className="size-4" />
+                                                {t("homes.viewDetails")} <ArrowUpRight className="size-4" />
                                             </Button>
                                         )}
                                         <Button
@@ -112,7 +116,7 @@ export default function LikedHomesPage({ onViewHome, onExplore }: Props) {
                                             onClick={() => void removeLike(home.id)}
                                         >
                                             {removingId === home.id ? <Loader2 className="size-4 animate-spin" /> : <Heart className="size-4 fill-current" />}
-                                            Unlike
+                                            {t("likedHomes.unlike")}
                                         </Button>
                                     </div>
                                 </CardContent>

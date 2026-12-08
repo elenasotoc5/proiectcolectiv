@@ -1,4 +1,6 @@
+import i18n from "i18next";
 import { getAuthHeaders } from "@/lib/auth";
+import { apiErrorCode, apiErrorText, LocalizedApiError } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
@@ -41,26 +43,10 @@ export interface AvailabilityPeriod {
 /** Error code the API returns (403) when the user must verify their email before requesting a swap. */
 export const EMAIL_VERIFICATION_REQUIRED = "EMAIL_VERIFICATION_REQUIRED";
 
-export class ApiError extends Error {
-    readonly status: number;
-    /** Machine-readable reason from the error response's `code` field, when the API sends one. */
-    readonly code: string | undefined;
-
-    constructor(message: string, status: number, code?: string) {
-        super(message);
-        this.name = "ApiError";
-        this.status = status;
-        this.code = code;
-    }
-}
-
-async function checkResponse(response: Response, fallback: string): Promise<void> {
+async function checkResponse(response: Response, fallback: () => string): Promise<void> {
     if (response.ok) return;
     const body: unknown = await response.json().catch(() => null);
-    const record = body && typeof body === "object" ? (body as Record<string, unknown>) : {};
-    const message = typeof record.message === "string" ? record.message : fallback;
-    const code = typeof record.code === "string" ? record.code : undefined;
-    throw new ApiError(message, response.status, code);
+    throw new LocalizedApiError(apiErrorText(body), fallback, response.status, apiErrorCode(body));
 }
 
 /** Sends a new verification link to `email` (the API answers the same way whether or not the address exists). */
@@ -70,12 +56,12 @@ export async function resendVerificationEmail(email: string): Promise<void> {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email }),
     });
-    await checkResponse(response, "Could not send a verification email");
+    await checkResponse(response, () => i18n.t("swaps.verification.resendFailed"));
 }
 
 export async function getMyHomes(signal?: AbortSignal): Promise<SwapHome[]> {
     const response = await fetch(`${API_URL}/api/v1/homes/mine`, { headers: getAuthHeaders(), signal });
-    await checkResponse(response, "Could not load your homes");
+    await checkResponse(response, () => i18n.t("swaps.api.loadHomesFailed"));
     const data: unknown = await response.json();
     return Array.isArray(data) ? (data as SwapHome[]) : [];
 }
@@ -85,7 +71,7 @@ export async function getHomeAvailability(homeId: number, signal?: AbortSignal):
         headers: getAuthHeaders(),
         signal,
     });
-    await checkResponse(response, "Could not load availability");
+    await checkResponse(response, () => i18n.t("swaps.api.loadAvailabilityFailed"));
     const data: unknown = await response.json();
     return Array.isArray(data) ? (data as AvailabilityPeriod[]) : [];
 }
@@ -100,7 +86,7 @@ export async function createSwapRequest(body: {
         headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
         body: JSON.stringify(body),
     });
-    await checkResponse(response, "Could not send swap request");
+    await checkResponse(response, () => i18n.t("swaps.api.sendFailed"));
     return (await response.json()) as SwapRequest;
 }
 
@@ -121,21 +107,21 @@ export function coversSwap(periods: AvailabilityPeriod[], start: Date): boolean 
 
 export async function getSentSwapRequests(signal?: AbortSignal): Promise<SwapRequest[]> {
     const response = await fetch(`${API_URL}/api/v1/swap-requests/sent`, { headers: getAuthHeaders(), signal });
-    await checkResponse(response, "Could not load sent swap requests");
+    await checkResponse(response, () => i18n.t("swaps.api.loadSentFailed"));
     const data: unknown = await response.json();
     return Array.isArray(data) ? (data as SwapRequest[]) : [];
 }
 
 export async function getReceivedSwapRequests(signal?: AbortSignal): Promise<SwapRequest[]> {
     const response = await fetch(`${API_URL}/api/v1/swap-requests/received`, { headers: getAuthHeaders(), signal });
-    await checkResponse(response, "Could not load received swap requests");
+    await checkResponse(response, () => i18n.t("swaps.api.loadReceivedFailed"));
     const data: unknown = await response.json();
     return Array.isArray(data) ? (data as SwapRequest[]) : [];
 }
 
 export async function getSwapRequest(id: number, signal?: AbortSignal): Promise<SwapRequest> {
     const response = await fetch(`${API_URL}/api/v1/swap-requests/${id}`, { headers: getAuthHeaders(), signal });
-    await checkResponse(response, "Could not load swap request");
+    await checkResponse(response, () => i18n.t("swaps.api.loadOneFailed"));
     return (await response.json()) as SwapRequest;
 }
 
@@ -144,7 +130,7 @@ export async function acceptSwapRequest(id: number): Promise<SwapRequest> {
         method: "POST",
         headers: getAuthHeaders(),
     });
-    await checkResponse(response, "Could not accept swap request");
+    await checkResponse(response, () => i18n.t("swaps.api.acceptFailed"));
     return (await response.json()) as SwapRequest;
 }
 
@@ -153,7 +139,7 @@ export async function rejectSwapRequest(id: number): Promise<SwapRequest> {
         method: "POST",
         headers: getAuthHeaders(),
     });
-    await checkResponse(response, "Could not reject swap request");
+    await checkResponse(response, () => i18n.t("swaps.api.rejectFailed"));
     return (await response.json()) as SwapRequest;
 }
 
@@ -162,7 +148,7 @@ export async function cancelSwapRequest(id: number): Promise<SwapRequest> {
         method: "POST",
         headers: getAuthHeaders(),
     });
-    await checkResponse(response, "Could not cancel swap request");
+    await checkResponse(response, () => i18n.t("swaps.api.cancelFailed"));
     return (await response.json()) as SwapRequest;
 }
 
@@ -171,6 +157,6 @@ export async function confirmSwapCompletion(id: number): Promise<SwapRequest> {
         method: "POST",
         headers: getAuthHeaders(),
     });
-    await checkResponse(response, "Could not confirm swap completion");
+    await checkResponse(response, () => i18n.t("swaps.api.completeFailed"));
     return (await response.json()) as SwapRequest;
 }

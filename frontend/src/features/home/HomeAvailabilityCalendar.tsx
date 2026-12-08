@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { AlertCircle, Loader2, Trash2 } from "lucide-react";
-import { format, isWithinInterval, parseISO, startOfDay } from "date-fns";
+import { format, isWithinInterval, parseISO, startOfDay, type Locale } from "date-fns";
+import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import type { DateRange } from "react-day-picker";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getAuthHeaders } from "@/lib/auth";
+import { useDateLocale } from "@/i18n/useDateLocale";
+import { apiErrorText, localizeApiError, errorText } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
@@ -31,8 +35,8 @@ interface PeriodLoad<T> {
     error?: string;
 }
 
-function formatDate(date: string): string {
-    return format(parseISO(date), "MMM d, yyyy");
+function formatDate(date: string, locale: Locale): string {
+    return format(parseISO(date), "PP", { locale });
 }
 
 function toIsoDate(date: Date): string {
@@ -43,13 +47,7 @@ function toIsoDate(date: Date): string {
 }
 
 function readErrorMessage(data: unknown, fallback: string): string {
-    if (data && typeof data === "object") {
-        const record = data as Record<string, unknown>;
-        if (typeof record.message === "string") return record.message;
-        if (typeof record.detail === "string") return record.detail;
-        if (typeof record.error === "string") return record.error;
-    }
-    return fallback;
+    return localizeApiError(apiErrorText(data), fallback);
 }
 
 function dateInPeriods(date: Date, periods: Period[]): boolean {
@@ -63,6 +61,8 @@ export default function HomeAvailabilityCalendar(props: HomeAvailabilityCalendar
 }
 
 function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvailabilityCalendarProps) {
+    const { t } = useTranslation();
+    const dateLocale = useDateLocale();
     const baseUrl = `${API_URL}/api/v1/homes/${homeId}/availability`;
     const reservedUrl = `${API_URL}/api/v1/homes/${homeId}/reserved-dates`;
     const [availabilityLoad, setAvailabilityLoad] = useState<PeriodLoad<Availability>>({ loading: true });
@@ -91,7 +91,7 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                 const response = await fetch(url, { headers: getAuthHeaders(), signal });
                 if (!response.ok) {
                     const body = await response.json().catch(() => null);
-                    const failure = `Could not load ${label} (${response.status}).`;
+                    const failure = i18n.t("availability.loadFailedWithStatus", { label, status: response.status });
                     const detail = readErrorMessage(body, "");
                     if (!signal.aborted) {
                         setResult({ loading: false, error: detail ? `${failure} ${detail}` : failure });
@@ -103,12 +103,12 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                     setResult({ periods: Array.isArray(data) ? data as T[] : [], loading: false });
                 }
             } catch {
-                if (!signal.aborted) setResult({ loading: false, error: `Could not load ${label}.` });
+                if (!signal.aborted) setResult({ loading: false, error: i18n.t("availability.loadFailed", { label }) });
             }
         };
 
-        void loadPeriods(baseUrl, "availability", setAvailabilityLoad);
-        void loadPeriods(reservedUrl, "reserved dates", setReservationLoad);
+        void loadPeriods(baseUrl, i18n.t("availability.labelAvailability"), setAvailabilityLoad);
+        void loadPeriods(reservedUrl, i18n.t("availability.labelReserved"), setReservationLoad);
         return () => controller.abort();
     }, [baseUrl, reservedUrl, refresh]);
 
@@ -116,16 +116,16 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
         setSelectionError("");
         setActionError("");
         if (!range?.from || !range.to) {
-            setSelectionError("Select both a start date and an end date.");
+            setSelectionError(t("availability.selectBoth"));
             return;
         }
         if (range.to <= range.from) {
-            setSelectionError("End date must be strictly after start date.");
+            setSelectionError(t("availability.endAfterStart"));
             return;
         }
         for (let date = range.from; date <= range.to; date = new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1)) {
             if (dateInPeriods(date, reserved)) {
-                setSelectionError("The selected range includes reserved dates.");
+                setSelectionError(t("availability.includesReserved"));
                 return;
             }
         }
@@ -138,12 +138,12 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
             });
             if (!response.ok) {
                 const body = await response.json().catch(() => null);
-                throw new Error(readErrorMessage(body, `Could not add availability (${response.status}).`));
+                throw new Error(readErrorMessage(body, t("availability.addFailedWithStatus", { status: response.status })));
             }
             setRange(undefined);
             setRefresh((current) => current + 1);
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : "Could not add availability.");
+            setActionError(errorText(error, t("availability.addFailed")));
         } finally {
             setSaving(false);
         }
@@ -159,14 +159,14 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
             });
             if (!response.ok) {
                 const body = await response.json().catch(() => null);
-                throw new Error(readErrorMessage(body, `Could not remove availability (${response.status}).`));
+                throw new Error(readErrorMessage(body, t("availability.removeFailedWithStatus", { status: response.status })));
             }
             setAvailabilityLoad((current) => ({
                 ...current,
                 periods: current.periods?.filter((period) => period.id !== id),
             }));
         } catch (error) {
-            setActionError(error instanceof Error ? error.message : "Could not remove availability.");
+            setActionError(errorText(error, t("availability.removeFailed")));
         } finally {
             setDeletingId(null);
         }
@@ -184,7 +184,7 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
     return (
         <Card className="mb-6">
             <CardHeader>
-                <CardTitle>Availability</CardTitle>
+                <CardTitle>{t("availability.title")}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-5">
                 {actionError && (
@@ -195,7 +195,7 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                 )}
                 {availabilityLoad.loading && reservationLoad.loading && !availabilityLoad.periods && !reservationLoad.periods ? (
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <Loader2 className="size-4 animate-spin" /> Loading availability...
+                        <Loader2 className="size-4 animate-spin" /> {t("availability.loading")}
                     </div>
                 ) : (
                     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(220px,0.65fr)]">
@@ -203,6 +203,7 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                             {readOnly ? (
                                 <Calendar
                                     mode="single"
+                                    locale={dateLocale}
                                     numberOfMonths={1}
                                     modifiers={modifiers}
                                     modifiersClassNames={modifiersClassNames}
@@ -211,6 +212,7 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                             ) : (
                                 <Calendar
                                     mode="range"
+                                    locale={dateLocale}
                                     selected={range}
                                     onSelect={(nextRange) => {
                                         setRange(nextRange);
@@ -224,40 +226,40 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                                 />
                             )}
                             <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
-                                <span><span className="mr-1 inline-block size-3 rounded-sm bg-emerald-200 align-middle" />Available</span>
-                                <span><span className="mr-1 inline-block size-3 rounded-sm bg-red-200 align-middle" />Reserved</span>
+                                <span><span className="mr-1 inline-block size-3 rounded-sm bg-emerald-200 align-middle" />{t("availability.legendAvailable")}</span>
+                                <span><span className="mr-1 inline-block size-3 rounded-sm bg-red-200 align-middle" />{t("availability.legendReserved")}</span>
                             </div>
                         </div>
                         <div className="space-y-4">
                             {!readOnly && (
                                 <div className="space-y-3">
-                                    <p className="text-sm font-medium">Selected dates</p>
+                                    <p className="text-sm font-medium">{t("availability.selectedDates")}</p>
                                     <p className="text-sm text-muted-foreground">
                                         {range?.from
                                             ? range.to
-                                                ? `${format(range.from, "MMM d, yyyy")} - ${format(range.to, "MMM d, yyyy")}`
-                                                : `${format(range.from, "MMM d, yyyy")} - Select end date`
-                                            : "Select a start and end date"}
+                                                ? `${format(range.from, "PP", { locale: dateLocale })} - ${format(range.to, "PP", { locale: dateLocale })}`
+                                                : t("availability.selectEndDate", { from: format(range.from, "PP", { locale: dateLocale }) })
+                                            : t("availability.selectStartAndEnd")}
                                     </p>
                                     {selectionError && <p role="alert" className="text-sm text-destructive">{selectionError}</p>}
                                     <Button type="button" className="w-full" disabled={saving || availabilityLoad.loading || deletingId !== null} onClick={() => void addAvailability()}>
                                         {saving && <Loader2 className="mr-2 size-4 animate-spin" />}
-                                        Add Availability
+                                        {t("availability.add")}
                                     </Button>
                                 </div>
                             )}
                             <div className="border-t pt-4">
-                                <p className="mb-2 text-sm font-medium">Available periods</p>
+                                <p className="mb-2 text-sm font-medium">{t("availability.availablePeriods")}</p>
                                 {availabilityLoad.error && <p role="alert" className="text-sm text-destructive">{availabilityLoad.error}</p>}
-                                {availabilityLoad.loading && <p className="text-sm text-muted-foreground">Loading available periods...</p>}
+                                {availabilityLoad.loading && <p className="text-sm text-muted-foreground">{t("availability.loadingAvailable")}</p>}
                                 {availabilityLoad.periods?.length === 0 && !availabilityLoad.loading && (
-                                    <p className="text-sm text-muted-foreground">No available dates.</p>
+                                    <p className="text-sm text-muted-foreground">{t("availability.noneAvailable")}</p>
                                 )}
                                 {availability.length > 0 && (
                                     <div className="space-y-2">
                                         {[...availability].sort((a, b) => a.startDate.localeCompare(b.startDate)).map((period) => (
                                             <div key={period.id} className="flex items-center justify-between gap-3 rounded-md border p-2.5">
-                                                <span className="text-sm">{formatDate(period.startDate)} - {formatDate(period.endDate)}</span>
+                                                <span className="text-sm">{formatDate(period.startDate, dateLocale)} - {formatDate(period.endDate, dateLocale)}</span>
                                                 {!readOnly && (
                                                     <Button
                                                         type="button"
@@ -265,7 +267,7 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                                                         size="icon"
                                                         disabled={deletingId === period.id || saving || availabilityLoad.loading}
                                                         onClick={() => void deleteAvailability(period.id)}
-                                                        aria-label={`Remove availability from ${formatDate(period.startDate)} to ${formatDate(period.endDate)}`}
+                                                        aria-label={t("availability.removeLabel", { from: formatDate(period.startDate, dateLocale), to: formatDate(period.endDate, dateLocale) })}
                                                     >
                                                         {deletingId === period.id ? <Loader2 className="size-4 animate-spin" /> : <Trash2 className="size-4 text-destructive" />}
                                                     </Button>
@@ -277,12 +279,12 @@ function HomeAvailabilityCalendarContent({ homeId, readOnly = false }: HomeAvail
                             </div>
                             {(reserved.length > 0 || reservationLoad.loading || reservationLoad.error) && (
                                 <div className="border-t pt-4 space-y-2">
-                                    <p className="text-sm font-medium">Reserved periods</p>
+                                    <p className="text-sm font-medium">{t("availability.reservedPeriods")}</p>
                                     {reservationLoad.error && <p role="alert" className="text-sm text-destructive">{reservationLoad.error}</p>}
-                                    {reservationLoad.loading && <p className="text-sm text-muted-foreground">Loading reserved periods...</p>}
+                                    {reservationLoad.loading && <p className="text-sm text-muted-foreground">{t("availability.loadingReserved")}</p>}
                                     {reserved.map((period, index) => (
                                         <p key={`${period.startDate}-${period.endDate}-${index}`} className="rounded-md border p-2.5 text-sm text-muted-foreground">
-                                            {formatDate(period.startDate)} - {formatDate(period.endDate)}
+                                            {formatDate(period.startDate, dateLocale)} - {formatDate(period.endDate, dateLocale)}
                                         </p>
                                     ))}
                                 </div>

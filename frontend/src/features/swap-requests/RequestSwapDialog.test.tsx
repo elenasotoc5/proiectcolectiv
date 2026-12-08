@@ -1,6 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
+import i18n from "@/i18n";
+import ro from "@/i18n/locales/ro";
 import { USER_KEY } from "@/lib/auth";
 import RequestSwapDialog from "./RequestSwapDialog";
 import type { SwapHome } from "./swapRequestsApi";
@@ -30,22 +32,23 @@ function mockApi(swapError: { status: number; body: unknown }) {
     return fetchMock;
 }
 
-async function sendRequest() {
+async function sendRequest(sendLabel = "Send request") {
     render(<RequestSwapDialog open onOpenChange={vi.fn()} targetHome={targetHome} />);
     const grid = await screen.findByRole("grid");
     const day = within(grid)
         .getAllByRole("button")
         .find((button) => !button.hasAttribute("disabled"));
     fireEvent.click(day!);
-    const send = screen.getByRole("button", { name: "Send request" });
+    const send = screen.getByRole("button", { name: sendLabel });
     await waitFor(() => expect(send.hasAttribute("disabled")).toBe(false));
     fireEvent.click(send);
 }
 
-afterEach(() => {
+afterEach(async () => {
     cleanup();
     vi.unstubAllGlobals();
     localStorage.clear();
+    await act(() => i18n.changeLanguage("en"));
 });
 
 it("explains email verification and resends the email when the API returns EMAIL_VERIFICATION_REQUIRED", async () => {
@@ -74,4 +77,16 @@ it("shows other 403 errors as plain errors even if they mention email", async ()
     expect(await screen.findByText(/You can only offer a home that you own/)).toBeTruthy();
     expect(screen.queryByText("Your email address needs to be verified")).toBeNull();
     expect(screen.queryByRole("button", { name: "Resend verification email" })).toBeNull();
+});
+
+it("shows the email verification panel in Romanian", async () => {
+    mockApi({
+        status: 403,
+        body: { errorCode: 403, code: "EMAIL_VERIFICATION_REQUIRED", message: "You must verify your email before creating swap requests" },
+    });
+    await act(() => i18n.changeLanguage("ro"));
+    await sendRequest(ro.swaps.dialog.send);
+
+    expect(await screen.findByText(ro.swaps.verification.title)).toBeTruthy();
+    expect(screen.getByRole("button", { name: ro.swaps.verification.resend })).toBeTruthy();
 });

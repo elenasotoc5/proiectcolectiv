@@ -1,4 +1,6 @@
+import i18n from "i18next";
 import { getAuthHeaders } from "@/lib/auth";
+import { localizeApiError } from "@/i18n/apiErrors";
 import { isLikedHome, type LikedHome } from "@/features/home/homeLikesApi";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
@@ -54,13 +56,11 @@ function isHomeMatch(value: unknown): value is HomeMatch {
         && value.possibleSwapPeriods.every(isSwapPeriod);
 }
 
-async function checkResponse(response: Response, fallback = "Could not load compatible homes"): Promise<void> {
+async function checkResponse(response: Response, fallback: () => string = () => i18n.t("matches.loadFailed")): Promise<void> {
     if (response.ok) return;
 
     const body: unknown = await response.json().catch(() => null);
-    const message = isRecord(body) && typeof body.message === "string"
-        ? body.message
-        : fallback;
+    const message = localizeApiError(isRecord(body) ? body.message : undefined, fallback());
     throw new MatchesApiError(`${message} (${response.status})`, response.status);
 }
 
@@ -73,7 +73,7 @@ export async function getMatches(signal?: AbortSignal): Promise<HomeMatch[]> {
 
     const data: unknown = await response.json();
     if (!Array.isArray(data) || !data.every(isHomeMatch)) {
-        throw new Error("Invalid matches response");
+        throw new Error(i18n.t("matches.invalidResponse"));
     }
 
     return data;
@@ -84,10 +84,10 @@ export async function getMutualMatches(signal?: AbortSignal): Promise<LikedHome[
         headers: getAuthHeaders(),
         signal,
     });
-    await checkResponse(response, "Could not load mutual matches");
+    await checkResponse(response, () => i18n.t("matches.mutualLoadFailed"));
     const data: unknown = await response.json();
     if (!Array.isArray(data) || !data.every(isLikedHome)) {
-        throw new Error("Invalid mutual matches response");
+        throw new Error(i18n.t("matches.invalidMutualResponse"));
     }
     return data;
 }
