@@ -25,7 +25,9 @@ import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
 import ubb.inothershoes.entity.SwapRequestStatus;
 import ubb.inothershoes.entity.User;
+import ubb.inothershoes.exception.ApiException;
 import ubb.inothershoes.model.CreateSwapRequestRequest;
+import ubb.inothershoes.model.ErrorResponse;
 import ubb.inothershoes.model.HomeResponse;
 import ubb.inothershoes.model.SwapRequestResponse;
 import ubb.inothershoes.repository.ConversationRepository;
@@ -629,9 +631,10 @@ class SwapRequestServiceTest {
             new UsernamePasswordAuthenticationToken(
                     principal, null, principal.getAuthorities()));
 
-        assertStatus(
-            HttpStatus.FORBIDDEN,
-            request(myHome, otherHome, start));
+        ApiException ex =
+                assertThrows(ApiException.class, () -> service.createSwapRequest(request(myHome, otherHome, start)));
+        assertEquals(HttpStatus.FORBIDDEN.value(), ex.getStatusCode().value());
+        assertEquals(ErrorResponse.CodeEnum.EMAIL_VERIFICATION_REQUIRED, ex.getCode());
 
         verifyNoInteractions(
             homeRepository,
