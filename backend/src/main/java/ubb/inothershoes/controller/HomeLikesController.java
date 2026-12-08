@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 import ubb.inothershoes.api.HomeLikesApi;
+import ubb.inothershoes.model.HomeLikeResult;
 import ubb.inothershoes.model.HomeResponse;
 import ubb.inothershoes.service.HomeLikeService;
 
@@ -22,10 +23,10 @@ public class HomeLikesController implements HomeLikesApi {
   }
 
   @Override
-  public ResponseEntity<Void> likeHome(Long homeId) {
+  public ResponseEntity<HomeLikeResult> likeHome(Long homeId) {
     return homeLikeService.likeHome(homeId)
-        ? ResponseEntity.status(HttpStatus.CREATED).build()
-        : ResponseEntity.noContent().build();
+        .map(result -> ResponseEntity.status(HttpStatus.CREATED).body(result))
+        .orElseGet(() -> ResponseEntity.noContent().build());
   }
 
   @Override
