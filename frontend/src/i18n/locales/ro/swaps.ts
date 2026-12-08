@@ -14,6 +14,15 @@ const swaps: Messages<typeof en> = {
         cancelFailed: "Nu am putut anula cererea de schimb",
         completeFailed: "Nu am putut confirma finalizarea schimbului",
     },
+    verification: {
+        title: "Adresa ta de email trebuie verificată",
+        description: "Deschide linkul de verificare trimis pe email. După ce emailul este verificat, poți trimite această cerere de schimb. Dacă nu ai primit emailul sau linkul a expirat, cere unul nou.",
+        resend: "Retrimite emailul de verificare",
+        resent: "Am trimis un nou email de verificare. Verifică-ți căsuța de email.",
+        resendFailed: "Nu am putut trimite emailul de verificare",
+        noEmail: "Nu am găsit adresa ta de email. Deconectează-te și folosește „Retrimite emailul de verificare” din pagina de autentificare.",
+        retry: "Mi-am verificat emailul — încearcă din nou",
+    },
     dialog: {
         chooseHome: "Alege o locuință",
         loadDataFailed: "Nu am putut încărca datele",

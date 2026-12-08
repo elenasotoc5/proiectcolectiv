@@ -27,6 +27,7 @@ const EXACT: Record<string, ApiErrorKey> = {
     "You already have a pending request for this home": "duplicatePendingRequest",
     "Only accepted swaps past their end date can be confirmed": "completionNotAllowed",
     "Only swap participants can perform this action": "participantsOnly",
+    "You must verify your email before creating swap requests": "emailVerificationRequired",
     "Only the requester can cancel a swap request": "requesterOnlyCancel",
     "Only pending swap requests can be cancelled": "onlyPendingCancel",
     "Only the recipient can respond to a swap request": "recipientOnlyRespond",
@@ -102,6 +103,13 @@ export function localizeApiError(message: unknown, fallback: string): string {
     return language === "en" ? message.trim() : fallback;
 }
 
+/** Reads the machine-readable `code` of an API error body, if any. */
+export function apiErrorCode(body: unknown): string | undefined {
+    if (!body || typeof body !== "object") return undefined;
+    const code = (body as Record<string, unknown>).code;
+    return typeof code === "string" ? code : undefined;
+}
+
 /** Reads the `message`/`detail`/`error` text of an API error body. */
 export function apiErrorText(body: unknown): string | undefined {
     if (!body || typeof body !== "object") return undefined;
@@ -119,14 +127,17 @@ export function apiErrorText(body: unknown): string | undefined {
 export class LocalizedApiError extends Error {
     readonly status: number;
     readonly apiMessage: string | undefined;
+    /** Machine-readable reason from the error response's `code` field, when the API sends one. */
+    readonly code: string | undefined;
     private readonly fallback: () => string;
 
-    constructor(apiMessage: string | undefined, fallback: () => string, status: number) {
+    constructor(apiMessage: string | undefined, fallback: () => string, status: number, code?: string) {
         super();
         this.name = "LocalizedApiError";
         this.apiMessage = apiMessage;
         this.fallback = fallback;
         this.status = status;
+        this.code = code;
     }
 
     override get message(): string {

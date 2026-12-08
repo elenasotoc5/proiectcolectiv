@@ -13,7 +13,9 @@ import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
 import ubb.inothershoes.entity.SwapRequestStatus;
+import ubb.inothershoes.exception.ApiException;
 import ubb.inothershoes.model.CreateSwapRequestRequest;
+import ubb.inothershoes.model.ErrorResponse;
 import ubb.inothershoes.model.SwapRequestResponse;
 import ubb.inothershoes.repository.ConversationRepository;
 import ubb.inothershoes.repository.HomeAvailabilityRepository;
@@ -78,6 +80,7 @@ public class SwapRequestService {
     @Transactional
     public SwapRequestResponse createSwapRequest(CreateSwapRequestRequest request) {
         Long userId = authenticatedUserId();
+        requireVerifiedEmail();
         LocalDate startDate = request.getStartDate();
         LocalDate endDate = startDate.plusDays(SwapRequest.SWAP_DAYS - 1L);
 
@@ -322,6 +325,20 @@ public class SwapRequestService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
         }
         return principal.getId();
+    }
+    private void requireVerifiedEmail() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null
+                || !(auth.getPrincipal() instanceof UserPrincipal principal)
+                || principal.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        if (!principal.isEmailVerified()) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    ErrorResponse.CodeEnum.EMAIL_VERIFICATION_REQUIRED,
+                    "You must verify your email before creating swap requests");
+        }
     }
 
     private SwapRequestResponse toResponse(SwapRequest swapRequest) {

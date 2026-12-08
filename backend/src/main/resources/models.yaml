@@ -91,6 +91,15 @@ components:
         message:
           type: string
           example: "Email is already registered"
+        code:
+          type: string
+          description: >
+            Machine-readable reason for the error, present only for errors clients are expected to
+            handle specifically. EMAIL_VERIFICATION_REQUIRED: the user must verify their email address
+            before performing the action (returned with 403 by POST /api/v1/swap-requests).
+          enum:
+            - EMAIL_VERIFICATION_REQUIRED
+          example: "EMAIL_VERIFICATION_REQUIRED"
 
     LoginRequest:
       type: object

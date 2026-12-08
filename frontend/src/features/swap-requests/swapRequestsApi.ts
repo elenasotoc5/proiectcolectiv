@@ -1,6 +1,6 @@
 import i18n from "i18next";
 import { getAuthHeaders } from "@/lib/auth";
-import { apiErrorText, LocalizedApiError } from "@/i18n/apiErrors";
+import { apiErrorCode, apiErrorText, LocalizedApiError } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
@@ -40,10 +40,23 @@ export interface AvailabilityPeriod {
     endDate: string;
 }
 
+/** Error code the API returns (403) when the user must verify their email before requesting a swap. */
+export const EMAIL_VERIFICATION_REQUIRED = "EMAIL_VERIFICATION_REQUIRED";
+
 async function checkResponse(response: Response, fallback: () => string): Promise<void> {
     if (response.ok) return;
     const body: unknown = await response.json().catch(() => null);
-    throw new LocalizedApiError(apiErrorText(body), fallback, response.status);
+    throw new LocalizedApiError(apiErrorText(body), fallback, response.status, apiErrorCode(body));
+}
+
+/** Sends a new verification link to `email` (the API answers the same way whether or not the address exists). */
+export async function resendVerificationEmail(email: string): Promise<void> {
+    const response = await fetch(`${API_URL}/api/v1/auth/resend-verification`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+    });
+    await checkResponse(response, () => i18n.t("swaps.verification.resendFailed"));
 }
 
 export async function getMyHomes(signal?: AbortSignal): Promise<SwapHome[]> {

@@ -11,6 +11,15 @@ const swaps = {
         cancelFailed: "Could not cancel swap request",
         completeFailed: "Could not confirm swap completion",
     },
+    verification: {
+        title: "Your email address needs to be verified",
+        description: "Please open the verification link sent to your email. Once your email is verified, you can send this swap request. If you did not receive the email or the link has expired, request a new one.",
+        resend: "Resend verification email",
+        resent: "A new verification email has been sent. Check your inbox.",
+        resendFailed: "Could not send a verification email",
+        noEmail: "We could not find your email address. Sign out and use \"Resend verification email\" on the login page.",
+        retry: "I verified my email — try again",
+    },
     dialog: {
         chooseHome: "Choose a home",
         loadDataFailed: "Could not load data",

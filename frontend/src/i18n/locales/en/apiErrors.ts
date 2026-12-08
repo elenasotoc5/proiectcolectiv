@@ -18,6 +18,7 @@ const apiErrors = {
     tooManyPending: "You can have at most {{max}} pending swap requests at a time.",
     completionNotAllowed: "Only accepted swaps past their end date can be confirmed.",
     participantsOnly: "Only swap participants can perform this action.",
+    emailVerificationRequired: "You must verify your email before creating swap requests.",
     requesterOnlyCancel: "Only the requester can cancel a swap request.",
     onlyPendingCancel: "Only pending swap requests can be cancelled.",
     recipientOnlyRespond: "Only the recipient can respond to a swap request.",

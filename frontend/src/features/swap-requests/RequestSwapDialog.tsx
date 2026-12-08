@@ -14,22 +14,25 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { USER_KEY } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { useDateLocale } from "@/i18n/useDateLocale";
 import "./RequestSwapDialog.css";
 import {
+    EMAIL_VERIFICATION_REQUIRED,
     SWAP_DAYS,
     coversSwap,
     createSwapRequest,
     getHomeAvailability,
     getMyHomes,
+    resendVerificationEmail,
     toIsoDate,
     type AvailabilityPeriod,
     type SwapHome,
     type SwapRequest,
 } from "./swapRequestsApi";
 import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
-import { errorMessageProducer } from "@/i18n/apiErrors";
+import { errorMessageProducer, LocalizedApiError } from "@/i18n/apiErrors";
 
 interface RequestSwapDialogProps {
     open: boolean;
@@ -55,6 +58,21 @@ function HomeSummary({ label, home }: { label: string; home?: SwapHome }) {
     );
 }
 
+/** The signed-in user's email, as saved at login. */
+function storedUserEmail(): string | null {
+    try {
+        const user: unknown = JSON.parse(localStorage.getItem(USER_KEY) ?? "null");
+        if (user && typeof user === "object" && "email" in user && typeof user.email === "string") {
+            return user.email;
+        }
+    } catch {
+        // Ignore invalid stored user data.
+    }
+    return null;
+}
+
+type ResendState = { status: "idle" | "sending" | "sent" | "noEmail" } | { status: "error"; message: () => string };
+
 export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSent }: RequestSwapDialogProps) {
     const { t } = useTranslation();
     const dateLocale = useDateLocale();
@@ -66,6 +84,8 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useLocalizedMessage();
+    const [emailVerificationRequired, setEmailVerificationRequired] = useState(false);
+    const [resend, setResend] = useState<ResendState>({ status: "idle" });
     const [sent, setSent] = useState(false);
 
     // Reload the user's homes and the target home's availability every time the dialog opens.
@@ -74,6 +94,8 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
         const controller = new AbortController();
         setLoading(true);
         setError(null);
+        setEmailVerificationRequired(false);
+        setResend({ status: "idle" });
         setSent(false);
         setStartDate(undefined);
 
@@ -124,9 +146,28 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
     const endDate = startDate ? addDays(startDate, SWAP_DAYS - 1) : undefined;
     const canSubmit = Boolean(myHome && startDate && isValidStart(startDate)) && !submitting;
 
+    const handleResendVerification = async () => {
+        const email = storedUserEmail();
+        if (!email) {
+            setResend({ status: "noEmail" });
+            return;
+        }
+        setResend({ status: "sending" });
+        try {
+            await resendVerificationEmail(email);
+            setResend({ status: "sent" });
+        } catch (err) {
+            setResend({
+                status: "error",
+                message: errorMessageProducer(err, () => i18n.t("swaps.verification.resendFailed")),
+            });
+        }
+    };
+
     const handleSubmit = async () => {
         if (!myHome || !startDate) return;
         setSubmitting(true);
+        setEmailVerificationRequired(false);
         setError(null);
         try {
             const created = await createSwapRequest({
@@ -137,7 +178,11 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
             setSent(true);
             onSent?.(created);
         } catch (err) {
-            setError(errorMessageProducer(err, () => i18n.t("swaps.api.sendFailed")));
+            if (err instanceof LocalizedApiError && err.code === EMAIL_VERIFICATION_REQUIRED) {
+                setEmailVerificationRequired(true);
+            } else {
+                setError(errorMessageProducer(err, () => i18n.t("swaps.api.sendFailed")));
+            }
         } finally {
             setSubmitting(false);
         }
@@ -245,6 +290,43 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                     >
                         <AlertCircle className="size-4 shrink-0" />
                         {error}
+                    </div>
+                )}
+
+                {emailVerificationRequired && (
+                    <div
+                        role="alert"
+                        className="space-y-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm"
+                    >
+                        <p className="font-medium">{t("swaps.verification.title")}</p>
+                        <p className="text-muted-foreground">
+                            {t("swaps.verification.description")}
+                        </p>
+
+                        {resend.status === "sent" && (
+                            <p className="text-sm text-emerald-700 dark:text-emerald-400">
+                                {t("swaps.verification.resent")}
+                            </p>
+                        )}
+                        {resend.status === "error" && <p className="text-sm text-destructive">{resend.message()}</p>}
+                        {resend.status === "noEmail" && (
+                            <p className="text-sm text-destructive">{t("swaps.verification.noEmail")}</p>
+                        )}
+
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                variant="outline"
+                                onClick={() => void handleResendVerification()}
+                                disabled={resend.status === "sending"}
+                            >
+                                {resend.status === "sending" && <Loader2 className="mr-2 size-4 animate-spin" />}
+                                {t("swaps.verification.resend")}
+                            </Button>
+                            <Button variant="outline" onClick={() => void handleSubmit()} disabled={submitting}>
+                                {submitting && <Loader2 className="mr-2 size-4 animate-spin" />}
+                                {t("swaps.verification.retry")}
+                            </Button>
+                        </div>
                     </div>
                 )}
 

@@ -21,6 +21,7 @@ const apiErrors: Messages<typeof en> = {
     tooManyPending: "Poți avea cel mult {{max}} cereri de schimb în așteptare în același timp.",
     completionNotAllowed: "Doar schimburile acceptate, după data de final, pot fi confirmate.",
     participantsOnly: "Doar participanții la schimb pot efectua această acțiune.",
+    emailVerificationRequired: "Trebuie să îți verifici emailul înainte de a trimite cereri de schimb.",
     requesterOnlyCancel: "Doar solicitantul poate anula o cerere de schimb.",
     onlyPendingCancel: "Doar cererile de schimb în așteptare pot fi anulate.",
     recipientOnlyRespond: "Doar destinatarul poate răspunde la o cerere de schimb.",
