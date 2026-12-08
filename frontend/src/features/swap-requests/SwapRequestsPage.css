@@ -23,11 +23,14 @@
 .swap-requests-explore-button:hover { transform: translateY(-2px); background: #105d40; box-shadow: 0 9px 20px rgb(22 116 81 / 24%); }
 .swap-requests-section { display: grid; gap: .85rem; padding: 1.15rem; border: 1px solid #e8eee9; border-radius: 1.2rem; background: rgb(255 255 255 / 72%); box-shadow: 0 5px 18px rgb(27 55 38 / 3%); }
 .swap-requests-section + .swap-requests-section { margin-top: 1rem; }
-.swap-requests-section-heading { display: flex; align-items: center; gap: .7rem; }
+.swap-requests-section-heading { margin: 0; }
+.swap-requests-section-trigger { display: flex; width: 100%; height: auto; justify-content: flex-start; gap: .7rem; padding: 0; color: #2a3b30; font-size: 1.05rem; font-weight: 720; letter-spacing: -.02em; text-align: left; white-space: normal; cursor: pointer; }
+.swap-requests-section-trigger:focus-visible { outline: 2px solid var(--swap-green); outline-offset: 3px; }
 .swap-requests-section-icon { display: grid; width: 2.3rem; height: 2.3rem; flex: 0 0 auto; place-items: center; border: 1px solid #dce9df; border-radius: .75rem; background: #f3f8f4; color: #39805a; }
 .swap-requests-section-icon svg { width: 1.05rem; height: 1.05rem; }
-.swap-requests-section-heading h2 { margin: 0; color: #2a3b30; font-size: 1.05rem; font-weight: 720; letter-spacing: -.02em; }
-.swap-requests-section-count { display: grid; min-width: 1.65rem; height: 1.65rem; place-items: center; margin-left: auto; padding-inline: .35rem; border-radius: 999px; background: #f1f5f2; color: #6c7d72; font-size: .7rem; font-weight: 700; }
+.swap-requests-section-chevron { color: var(--swap-muted); transition: transform 180ms ease; }
+.swap-requests-section-trigger[data-state="open"] .swap-requests-section-chevron { transform: rotate(180deg); }
+.swap-requests-section-count { display: grid; min-width: 1.65rem; height: 1.65rem; flex: 0 0 auto; place-items: center; margin-left: auto; padding-inline: .35rem; border-radius: 999px; background: #f1f5f2; color: #6c7d72; font-size: .7rem; font-weight: 700; }
 .swap-requests-section-empty { display: flex; min-height: 6rem; align-items: center; gap: .8rem; padding: .8rem 1rem; border: 1px dashed #e2eae4; border-radius: .9rem; background: #fafcfa; color: #79877e; font-size: .8rem; }
 .swap-requests-section-empty-icon { display: grid; width: 2.15rem; height: 2.15rem; flex: 0 0 auto; place-items: center; border-radius: .7rem; background: #f0f5f1; color: #81968a; }
 .swap-requests-section-empty-icon svg { width: 1rem; height: 1rem; }
@@ -82,7 +85,7 @@
   .swap-requests-header h1 { font-size: 1.65rem; }
   .swap-requests-header p { font-size: .8rem; line-height: 1.5; }
   .swap-requests-section { gap: .65rem; padding: .8rem; border-radius: 1rem; }
-  .swap-requests-section-heading h2 { font-size: .96rem; }
+  .swap-requests-section-trigger { font-size: .96rem; }
   .swap-requests-section-empty { flex-wrap: wrap; gap: .6rem; padding: .7rem; }
   .swap-requests-section-empty .swap-requests-explore-button { width: 100%; margin-left: 0; }
   .swap-request-card-open { padding: .7rem; }
