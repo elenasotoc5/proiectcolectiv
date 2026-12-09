@@ -3,7 +3,6 @@ import { format, parseISO } from "date-fns";
 import { AlertCircle, Loader2, MessageSquareText, Star } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
-import { clearStoredAuth, getAuthHeaders } from "@/lib/auth";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
@@ -15,9 +14,15 @@ export interface UserReview {
     createdAt: string;
 }
 
+interface UserReviewsSummary {
+    userId: number;
+    averageRating: number;
+    reviewCount: number;
+    reviews: UserReview[];
+}
+
 interface UserReviewsSectionProps {
     userId: number;
-    onLogout?: () => void;
 }
 
 function parseReviews(data: unknown): UserReview[] {
@@ -55,6 +60,41 @@ function parseReviews(data: unknown): UserReview[] {
     });
 }
 
+function parseReviewsSummary(data: unknown, userId: number): UserReviewsSummary {
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+        throw new Error("Invalid reviews response.");
+    }
+
+    const summary = data as Record<string, unknown>;
+    if (
+        typeof summary.userId !== "number" ||
+        summary.userId !== userId ||
+        typeof summary.averageRating !== "number" ||
+        !Number.isFinite(summary.averageRating) ||
+        typeof summary.reviewCount !== "number" ||
+        !Number.isInteger(summary.reviewCount) ||
+        summary.reviewCount < 0
+    ) {
+        throw new Error("Invalid reviews response.");
+    }
+
+    const reviews = parseReviews(summary.reviews);
+    if (
+        summary.reviewCount !== reviews.length ||
+        (summary.reviewCount === 0 && summary.averageRating !== 0) ||
+        (summary.reviewCount > 0 && (summary.averageRating < 1 || summary.averageRating > 5))
+    ) {
+        throw new Error("Invalid reviews response.");
+    }
+
+    return {
+        userId: summary.userId,
+        averageRating: summary.averageRating,
+        reviewCount: summary.reviewCount,
+        reviews,
+    };
+}
+
 function RatingStars({ rating }: { rating: number }) {
     return (
         <span className="inline-flex items-center gap-0.5" aria-label={`${rating} out of 5 stars`}>
@@ -69,8 +109,8 @@ function RatingStars({ rating }: { rating: number }) {
     );
 }
 
-export default function UserReviewsSection({ userId, onLogout }: UserReviewsSectionProps) {
-    const [reviews, setReviews] = useState<UserReview[]>([]);
+export default function UserReviewsSection({ userId }: UserReviewsSectionProps) {
+    const [summary, setSummary] = useState<UserReviewsSummary | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
@@ -80,22 +120,16 @@ export default function UserReviewsSection({ userId, onLogout }: UserReviewsSect
         const loadReviews = async () => {
             try {
                 const response = await fetch(`${API_URL}/api/v1/users/${userId}/reviews`, {
-                    headers: getAuthHeaders(),
                     signal: controller.signal,
                 });
 
-                if (response.status === 401) {
-                    clearStoredAuth();
-                    onLogout?.();
-                    throw new Error("Your session has expired. Please sign in again.");
-                }
                 if (!response.ok) {
                     throw new Error(`Could not load reviews (${response.status}).`);
                 }
 
                 const data: unknown = await response.json();
                 if (!controller.signal.aborted) {
-                    setReviews(parseReviews(data));
+                    setSummary(parseReviewsSummary(data, userId));
                 }
             } catch (err) {
                 if (!controller.signal.aborted) {
@@ -110,11 +144,7 @@ export default function UserReviewsSection({ userId, onLogout }: UserReviewsSect
 
         void loadReviews();
         return () => controller.abort();
-    }, [userId, onLogout]);
-
-    const averageRating = reviews.length
-        ? reviews.reduce((total, review) => total + review.rating, 0) / reviews.length
-        : null;
+    }, [userId]);
 
     return (
         <section aria-labelledby="user-reviews-heading" className="space-y-4">
@@ -128,13 +158,13 @@ export default function UserReviewsSection({ userId, onLogout }: UserReviewsSect
                     </p>
                 </div>
 
-                {!loading && !error && averageRating !== null && (
+                {!loading && !error && summary && summary.reviewCount > 0 && (
                     <div className="flex items-center gap-2 rounded-xl border bg-card px-4 py-2.5">
                         <Star aria-hidden="true" className="size-5 fill-amber-400 text-amber-400" />
-                        <span className="text-lg font-semibold">{averageRating.toFixed(1)}</span>
+                        <span className="text-lg font-semibold">{summary.averageRating.toFixed(1)}</span>
                         <span className="text-sm text-muted-foreground">/ 5</span>
                         <span className="text-sm text-muted-foreground">
-                            ({reviews.length} {reviews.length === 1 ? "review" : "reviews"})
+                            ({summary.reviewCount} {summary.reviewCount === 1 ? "review" : "reviews"})
                         </span>
                     </div>
                 )}
@@ -150,7 +180,7 @@ export default function UserReviewsSection({ userId, onLogout }: UserReviewsSect
                     <AlertCircle className="size-4 shrink-0" />
                     {error}
                 </div>
-            ) : reviews.length === 0 ? (
+            ) : summary?.reviewCount === 0 ? (
                 <Card className="border-dashed">
                     <CardContent className="flex flex-col items-center gap-2 py-10 text-center">
                         <MessageSquareText className="size-8 text-muted-foreground" />
@@ -162,7 +192,7 @@ export default function UserReviewsSection({ userId, onLogout }: UserReviewsSect
                 </Card>
             ) : (
                 <div className="space-y-3">
-                    {reviews.map((review) => (
+                    {summary?.reviews.map((review) => (
                         <Card key={review.id}>
                             <CardContent className="space-y-3 p-5">
                                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">

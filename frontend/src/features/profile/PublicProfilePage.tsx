@@ -149,7 +149,7 @@ export default function PublicProfilePage({ userId, onBack, onLogout }: PublicPr
                         </CardContent>
                     </Card>
 
-                    <UserReviewsSection userId={profile.userId} onLogout={onLogout} />
+                    <UserReviewsSection userId={profile.userId} />
                 </>
             ) : null}
         </main>

@@ -224,6 +224,7 @@ function App() {
                             isOwner={false}
                             backLabel={t("nav.backToMatches")}
                             onBack={() => setSelectedMatchHomeId(null)}
+                            onLogout={handleLogout}
                             onOpenConversation={handleOpenConversation}
                         />
                     ) : (
