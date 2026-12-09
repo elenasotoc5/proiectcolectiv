@@ -243,7 +243,7 @@ function HomeDetailCard({
                         onClick={() => onViewProfile(home.ownerId)}
                     >
                         <UserRound className="mr-2 size-4" />
-                        View profile
+                        {t("profile.publicProfile.viewProfile")}
                     </Button>
                 )}
             </CardContent>

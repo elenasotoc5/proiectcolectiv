@@ -386,7 +386,7 @@ export default function HomeDetailsPage({
                                         onClick={() => setPublicProfileUserId(home.ownerId)}
                                     >
                                         <UserRound className="mr-2 size-4" />
-                                        View profile
+                                        {t("profile.publicProfile.viewProfile")}
                                     </Button>
                                     <Button
                                         className="w-full rounded-xl h-11 font-semibold text-sm"
