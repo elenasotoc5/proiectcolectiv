@@ -212,6 +212,72 @@ paths:
               schema:
                 $ref: "./models.yaml#/components/schemas/ErrorResponse"
 
+  /api/v1/users/{userId}/profile/photo:
+    parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    post:
+      tags:
+        - Profile
+      operationId: uploadProfilePhoto
+      summary: Upload or replace the authenticated user's profile photo
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG or WebP image up to 5 MB
+      responses:
+        "200":
+          description: Profile photo saved
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ProfilePhotoResponse"
+        "400":
+          description: Invalid image
+        "401":
+          description: Authentication required
+        "403":
+          description: Only the profile owner can upload a photo
+        "404":
+          description: Profile not found
+        "413":
+          description: Image exceeds the upload limit
+        "502":
+          description: Image storage failed
+    delete:
+      tags:
+        - Profile
+      operationId: deleteProfilePhoto
+      summary: Remove the authenticated user's profile photo
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Profile photo removed
+        "401":
+          description: Authentication required
+        "403":
+          description: Only the profile owner can remove a photo
+        "404":
+          description: Profile not found
+        "502":
+          description: Image deletion failed
+
   /api/v1/homes:
     get:
       summary: Discover homes with optional county filters (excludes authenticated user's own homes)
@@ -336,7 +402,7 @@ paths:
       tags:
         - Homes
       operationId: deleteHome
-      summary: Delete an existing home
+      summary: Withdraw a home from active listings and preserve its swap and review history
       security:
         - bearerAuth: []
       parameters:
@@ -348,7 +414,7 @@ paths:
             format: int64
       responses:
         "204":
-          description: Home deleted successfully
+          description: Home withdrawn successfully
         "401":
           description: Authentication required
         "403":
@@ -742,8 +808,14 @@ paths:
       responses:
         '201':
           description: Home liked
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/HomeLikeResult'
         '204':
           description: Home was already liked
+        '400':
+          description: Cannot like your own home
         '401':
           description: Unauthorized
         '404':
@@ -781,6 +853,26 @@ paths:
         '401':
           description: Unauthorized
 
+  /api/v1/matches/mutual:
+    get:
+      tags:
+        - Matches
+      operationId: getMutualMatches
+      summary: Get the active homes with a mutual like
+      security:
+        - bearerAuth: [ ]
+      responses:
+        '200':
+          description: Mutually liked homes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './models.yaml#/components/schemas/HomeResponse'
+        '401':
+          description: Unauthorized
+
   /api/v1/swap-requests:
     post:
       tags:
@@ -811,11 +903,20 @@ paths:
         '401':
           description: Unauthorized
         '403':
-          description: The offered home does not belong to the user
+          description: >
+            The offered home does not belong to the user, or the user's email address is not verified
+            (code EMAIL_VERIFICATION_REQUIRED)
           content:
             application/json:
               schema:
                 $ref: './models.yaml#/components/schemas/ErrorResponse'
+              examples:
+                emailVerificationRequired:
+                  summary: Email address not verified
+                  value:
+                    errorCode: 403
+                    code: EMAIL_VERIFICATION_REQUIRED
+                    message: You must verify your email before creating swap requests
         '404':
           description: Home not found
           content:
@@ -899,6 +1000,144 @@ paths:
             application/json:
               schema:
                 $ref: './models.yaml#/components/schemas/ErrorResponse'
+
+  /api/v1/conversations:
+    get:
+      tags:
+        - Messages
+      operationId: listConversations
+      summary: List the current user's conversations by most recent activity
+      security:
+        - bearerAuth: [ ]
+      responses:
+        '200':
+          description: Conversations with the other participant and the latest message
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './models.yaml#/components/schemas/ConversationResponse'
+        '401':
+          description: Unauthorized
+
+  /api/v1/conversations/with/{otherUserId}:
+    post:
+      tags:
+        - Messages
+      operationId: openConversation
+      summary: Open or create the conversation with another user
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: otherUserId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Conversation details
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ConversationResponse'
+        '400':
+          description: Users cannot message themselves
+        '401':
+          description: Unauthorized
+        '404':
+          description: User not found
+
+  /api/v1/conversations/{conversationId}:
+    get:
+      tags:
+        - Messages
+      operationId: getDirectConversation
+      summary: Get the conversation details as a participant
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: conversationId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Conversation details
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ConversationResponse'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Conversation not found or the user is not a participant
+
+  /api/v1/conversations/{conversationId}/messages:
+    parameters:
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags:
+        - Messages
+      operationId: getDirectMessages
+      summary: Get conversation history as a participant
+      security:
+        - bearerAuth: [ ]
+      parameters:
+        - name: afterId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Messages in chronological order
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: './models.yaml#/components/schemas/MessageResponse'
+        '401':
+          description: Unauthorized
+        '404':
+          description: Conversation not found or the user is not a participant
+    post:
+      tags:
+        - Messages
+      operationId: sendDirectMessage
+      summary: Send a text message as a conversation participant
+      security:
+        - bearerAuth: [ ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './models.yaml#/components/schemas/SendMessageRequest'
+      responses:
+        '201':
+          description: Message saved
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/MessageResponse'
+        '400':
+          description: Message is empty or longer than 2000 characters
+        '401':
+          description: Unauthorized
+        '404':
+          description: Conversation not found or the user is not a participant
 
   /api/v1/swap-requests/{swapRequestId}/conversation:
     get:
@@ -1080,6 +1319,80 @@ paths:
         '409':
           description: Only pending swap requests can be rejected
 
+  /api/v1/users/{userId}/reviews:
+    get:
+      tags:
+        - Reviews
+      operationId: getUserReviews
+      summary: Get reviews and rating summary for a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: User reviews retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ReviewSummaryResponse'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ErrorResponse'
+
+  /api/v1/swap-requests/{swapRequestId}/reviews:
+    post:
+      tags:
+        - Reviews
+      operationId: createReview
+      summary: Create a review for a completed swap
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: swapRequestId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: './models.yaml#/components/schemas/CreateReviewRequest'
+      responses:
+        '201':
+          description: Review created successfully
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ReviewResponse'
+        '400':
+          description: Invalid rating or comment
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ErrorResponse'
+        '401':
+          description: Authentication required
+        '403':
+          description: User is not a participant in this swap
+        '404':
+          description: Swap request not found
+        '409':
+          description: Swap is not completed or review already exists
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/ErrorResponse'
+
   /api/v1/swap-requests/{swapRequestId}/cancel:
     post:
       tags:
@@ -1110,6 +1423,38 @@ paths:
           description: Swap request not found
         '409':
           description: Only pending swap requests can be cancelled
+
+  /api/v1/swap-requests/{swapRequestId}/complete:
+    post:
+      tags:
+        - SwapRequests
+      operationId: confirmSwapCompletion
+      summary: Confirm completion as a swap participant
+      description: An accepted swap becomes eligible on the day after its agreed end date. Each participant can confirm independently. The second confirmation completes the swap. Repeated confirmations return the current swap state.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: swapRequestId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Current swap status and confirmation progress
+          content:
+            application/json:
+              schema:
+                $ref: './models.yaml#/components/schemas/SwapRequestResponse'
+        '401':
+          description: Unauthorized
+        '403':
+          description: Only swap participants may confirm completion
+        '404':
+          description: Swap request not found
+        '409':
+          description: The swap is ineligible for completion
 
 components:
   securitySchemes:

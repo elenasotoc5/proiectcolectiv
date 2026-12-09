@@ -20,13 +20,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
-import ubb.inothershoes.entity.Conversation;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
 import ubb.inothershoes.entity.SwapRequestStatus;
 import ubb.inothershoes.entity.User;
+import ubb.inothershoes.exception.ApiException;
 import ubb.inothershoes.model.CreateSwapRequestRequest;
+import ubb.inothershoes.model.ErrorResponse;
 import ubb.inothershoes.model.HomeResponse;
 import ubb.inothershoes.model.SwapRequestResponse;
 import ubb.inothershoes.repository.ConversationRepository;
@@ -69,7 +70,7 @@ class SwapRequestServiceTest {
 
     @Test
     void createsPendingSevenDayRequest() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start.minusDays(1), start.plusDays(10));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
@@ -85,34 +86,33 @@ class SwapRequestServiceTest {
 
     @Test
     void createsConversationWithTheRequest() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
 
         service.createSwapRequest(request(myHome, otherHome, start));
 
-        verify(conversationRepository)
-                .save(argThat((Conversation c) -> c.getSwapRequest().getTargetHome() == otherHome));
+        verify(conversationRepository).insertIfMissing(myHome.getOwner().getId(), otherHome.getOwner().getId());
     }
 
     @Test
     void rejectsOfferingSomeoneElsesHome() {
-        stubHomes();
+        stubHomeLocks();
         assertStatus(HttpStatus.FORBIDDEN, request(otherHome, myHome, start));
     }
 
     @Test
     void rejectsSwapWithOwnHome() {
         Home mySecondHome = home(101L, myHome.getOwner());
-        when(homeRepository.findById(100L)).thenReturn(Optional.of(myHome));
-        when(homeRepository.findById(101L)).thenReturn(Optional.of(mySecondHome));
+        when(homeRepository.findActiveByIdForUpdate(100L)).thenReturn(Optional.of(myHome));
+        when(homeRepository.findActiveByIdForUpdate(101L)).thenReturn(Optional.of(mySecondHome));
         assertStatus(HttpStatus.BAD_REQUEST, request(myHome, mySecondHome, start));
     }
 
     @Test
     void rejectsMissingHome() {
-        when(homeRepository.findById(anyLong())).thenReturn(Optional.empty());
+        when(homeRepository.findActiveByIdForUpdate(anyLong())).thenReturn(Optional.empty());
         assertStatus(HttpStatus.NOT_FOUND, request(myHome, otherHome, start));
     }
 
@@ -123,7 +123,7 @@ class SwapRequestServiceTest {
 
     @Test
     void rejectsWhenTargetHomeIsNotAvailableForAllSevenDays() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(5));
         assertStatus(HttpStatus.BAD_REQUEST, request(myHome, otherHome, start));
@@ -131,14 +131,14 @@ class SwapRequestServiceTest {
 
     @Test
     void rejectsWhenOwnHomeIsNotAvailable() {
-        stubHomes();
+        stubHomeLocks();
         when(availabilityRepository.findByHome_IdOrderByStartDateAsc(100L)).thenReturn(List.of());
         assertStatus(HttpStatus.BAD_REQUEST, request(myHome, otherHome, start));
     }
 
     @Test
     void rejectsSecondPendingRequestForSameHomePair() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.existsByRequesterHome_IdAndTargetHome_IdAndStatus(
@@ -151,10 +151,10 @@ class SwapRequestServiceTest {
 
     @Test
     void rejectsWhenPendingLimitReached() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
-        when(swapRequestRepository.countByRequesterHome_Owner_IdAndStatus(1L, SwapRequestStatus.PENDING))
+        when(swapRequestRepository.countActiveByRequesterAndStatus(1L, SwapRequestStatus.PENDING))
                 .thenReturn((long) SwapRequestService.MAX_PENDING_REQUESTS);
 
         assertStatus(HttpStatus.CONFLICT, request(myHome, otherHome, start));
@@ -163,10 +163,10 @@ class SwapRequestServiceTest {
 
     @Test
     void allowsRequestJustBelowPendingLimit() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
-        when(swapRequestRepository.countByRequesterHome_Owner_IdAndStatus(1L, SwapRequestStatus.PENDING))
+        when(swapRequestRepository.countActiveByRequesterAndStatus(1L, SwapRequestStatus.PENDING))
                 .thenReturn((long) SwapRequestService.MAX_PENDING_REQUESTS - 1);
         when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
 
@@ -177,7 +177,7 @@ class SwapRequestServiceTest {
     void doesNotRequireAMatch() {
         myHome.setCounty("Cluj");
         otherHome.setCounty("Constanta");
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
@@ -283,8 +283,8 @@ class SwapRequestServiceTest {
         stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
-        when(swapRequestRepository.existsConflictingAcceptedSwap(
-                eq(List.of(100L, 200L)), eq(start), eq(start.plusDays(6)), eq(SwapRequestStatus.ACCEPTED)))
+        when(swapRequestRepository.existsConflictingReservation(
+                eq(List.of(100L, 200L)), eq(start), eq(start.plusDays(6)), eq(SwapRequestStatus.RESERVED_STATUSES)))
                 .thenReturn(true);
         assertResponseStatus(HttpStatus.CONFLICT, () -> service.acceptSwapRequest(10L));
         verify(swapRequestRepository, never()).saveAndFlush(any());
@@ -305,6 +305,17 @@ class SwapRequestServiceTest {
         assertEquals(SwapRequestStatus.ACCEPTED, request.getStatus());
         assertEquals(SwapRequestResponse.StatusEnum.ACCEPTED, result.getStatus());
         verify(swapRequestRepository).saveAndFlush(request);
+    }
+
+    @Test
+    void cannotAcceptPendingRequestForWithdrawnHome() {
+        authenticateAs(2L);
+        stubRequestForResponse();
+        when(homeRepository.findActiveByIdForUpdate(100L)).thenReturn(Optional.of(myHome));
+        when(homeRepository.findActiveByIdForUpdate(200L)).thenReturn(Optional.empty());
+
+        assertResponseStatus(HttpStatus.CONFLICT, () -> service.acceptSwapRequest(10L));
+        verify(swapRequestRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -363,15 +374,82 @@ class SwapRequestServiceTest {
 
     @Test
     void cannotCreateSwapRequestForReservedDates() {
-        stubHomes();
+        stubHomeLocks();
         stubAvailability(myHome, start, start.plusDays(6));
         stubAvailability(otherHome, start, start.plusDays(6));
-        when(swapRequestRepository.existsConflictingAcceptedSwap(
-                eq(List.of(100L, 200L)), eq(start), eq(start.plusDays(6)), eq(SwapRequestStatus.ACCEPTED)))
+        when(swapRequestRepository.existsConflictingReservation(
+                eq(List.of(100L, 200L)), eq(start), eq(start.plusDays(6)), eq(SwapRequestStatus.RESERVED_STATUSES)))
                 .thenReturn(true);
 
         assertStatus(HttpStatus.CONFLICT, request(myHome, otherHome, start));
         verify(swapRequestRepository, never()).save(any());
+    }
+
+    @Test
+    void onlySwapParticipantsCanConfirmCompletion() {
+        stubAcceptedSwapEndingOn(LocalDate.now().minusDays(1));
+        authenticateAs(3L);
+
+        assertResponseStatus(HttpStatus.FORBIDDEN, () -> service.confirmSwapCompletion(10L));
+
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void cannotConfirmOnOrBeforeTheAgreedEndDate() {
+        LocalDate today = LocalDate.now();
+        SwapRequest request = stubAcceptedSwapEndingOn(today);
+
+        assertResponseStatus(HttpStatus.CONFLICT, () -> service.confirmSwapCompletion(10L));
+        request.setEndDate(today.plusDays(1));
+        assertResponseStatus(HttpStatus.CONFLICT, () -> service.confirmSwapCompletion(10L));
+
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void cannotConfirmPendingRejectedOrCancelledSwap() {
+        SwapRequest request = stubAcceptedSwapEndingOn(LocalDate.now().minusDays(1));
+
+        for (SwapRequestStatus status : List.of(
+                SwapRequestStatus.PENDING, SwapRequestStatus.REJECTED, SwapRequestStatus.CANCELLED)) {
+            request.setStatus(status);
+            assertResponseStatus(HttpStatus.CONFLICT, () -> service.confirmSwapCompletion(10L));
+        }
+
+        verify(swapRequestRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void repeatedConfirmationOnlySavesOnceAndTheOtherParticipantCompletesTheSwap() {
+        SwapRequest request = stubAcceptedSwapEndingOn(LocalDate.now().minusDays(1));
+        when(swapRequestRepository.saveAndFlush(request)).thenReturn(request);
+
+        SwapRequestResponse first = service.confirmSwapCompletion(10L);
+        assertEquals(SwapRequestResponse.StatusEnum.ACCEPTED, first.getStatus());
+        assertTrue(first.getCompletionEligible());
+        assertTrue(first.getRequesterConfirmedCompletion());
+        assertFalse(first.getTargetConfirmedCompletion());
+
+        assertEquals(first, service.confirmSwapCompletion(10L));
+        verify(swapRequestRepository).saveAndFlush(request);
+
+        authenticateAs(2L);
+        SwapRequestResponse completed = service.confirmSwapCompletion(10L);
+        assertEquals(SwapRequestResponse.StatusEnum.COMPLETED, completed.getStatus());
+        assertFalse(completed.getCompletionEligible());
+        assertTrue(completed.getRequesterConfirmedCompletion());
+        assertTrue(completed.getTargetConfirmedCompletion());
+        assertEquals(completed, service.confirmSwapCompletion(10L));
+        verify(swapRequestRepository, times(2)).saveAndFlush(request);
+    }
+
+    private SwapRequest stubAcceptedSwapEndingOn(LocalDate endDate) {
+        SwapRequest request = stubRequestForResponse();
+        request.setStartDate(endDate.minusDays(6));
+        request.setEndDate(endDate);
+        request.setStatus(SwapRequestStatus.ACCEPTED);
+        return request;
     }
 
     private void authenticateAs(Long userId) {
@@ -388,8 +466,8 @@ class SwapRequestServiceTest {
     }
 
     private void stubHomeLocks() {
-        when(homeRepository.findByIdForUpdate(100L)).thenReturn(Optional.of(myHome));
-        when(homeRepository.findByIdForUpdate(200L)).thenReturn(Optional.of(otherHome));
+        when(homeRepository.findActiveByIdForUpdate(100L)).thenReturn(Optional.of(myHome));
+        when(homeRepository.findActiveByIdForUpdate(200L)).thenReturn(Optional.of(otherHome));
     }
 
     private void assertResponseStatus(HttpStatus expected, Runnable action) {
@@ -414,11 +492,6 @@ class SwapRequestServiceTest {
         assertEquals(expected.value(), ex.getStatusCode().value());
     }
 
-    private void stubHomes() {
-        when(homeRepository.findById(100L)).thenReturn(Optional.of(myHome));
-        when(homeRepository.findById(200L)).thenReturn(Optional.of(otherHome));
-    }
-
     private void stubAvailability(Home home, LocalDate from, LocalDate to) {
         HomeAvailability availability = new HomeAvailability();
         availability.setHome(home);
@@ -439,6 +512,7 @@ class SwapRequestServiceTest {
         User user = new User();
         user.setId(id);
         user.setEmail("user" + id + "@example.com");
+        user.setEmailVerified(true);
         return user;
     }
 
@@ -545,5 +619,28 @@ class SwapRequestServiceTest {
         when(availabilityRepository.findOverlappingPeriods(home.getId(), start, start.plusDays(6)))
                 .thenReturn(List.of(availability));
     }
+
+    @Test
+    void rejectsSwapRequestWhenEmailIsNotVerified() {
+        User unverifiedUser = user(1L);
+        unverifiedUser.setEmailVerified(false);
+
+        UserPrincipal principal = UserPrincipal.create(unverifiedUser);
+
+        SecurityContextHolder.getContext().setAuthentication(
+            new UsernamePasswordAuthenticationToken(
+                    principal, null, principal.getAuthorities()));
+
+        ApiException ex =
+                assertThrows(ApiException.class, () -> service.createSwapRequest(request(myHome, otherHome, start)));
+        assertEquals(HttpStatus.FORBIDDEN.value(), ex.getStatusCode().value());
+        assertEquals(ErrorResponse.CodeEnum.EMAIL_VERIFICATION_REQUIRED, ex.getCode());
+
+        verifyNoInteractions(
+            homeRepository,
+            availabilityRepository,
+            swapRequestRepository,
+            conversationRepository);
+}
 
 }

@@ -1,5 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import HomePage from "@/features/homepage/HomePage";
+import HelpFaqPage from "@/features/help/HelpFaqPage";
 import RegisterPage from "@/features/auth/RegisterPage";
 import LoginPage from "@/features/auth/LoginPage";
 import EmailVerificationPage from "@/features/auth/EmailVerificationPage";
@@ -11,18 +14,30 @@ import ExploreHomesPage from "@/features/home/ExploreHomesPage";
 import LikedHomesPage from "@/features/home/LikedHomesPage";
 import HomeDetailsPage from "@/features/home/HomeDetailsPage";
 import SwapRequestsPage from "@/features/swap-requests/SwapRequestsPage";
+import MessagesPage from "@/features/chat/MessagesPage";
 import DashboardSidebar, {
     type DashboardView,
 } from "@/components/layout/DashboardSidebar";
 import { isUserAuthenticated, clearStoredAuth } from "@/lib/auth";
+import TermsAndConditionsPage from "@/features/terms/TermsAndConditionsPage";
+import "./App.css";
 
-type AppView = "home" | "login" | "register" | "email-verification" | DashboardView;
+type AppView = "home" | "login" | "register" | "email-verification" | Exclude<DashboardView, "help">;
 
 function App() {
+    const { t } = useTranslation();
+    const location = useLocation();
+    const navigate = useNavigate();
+    const searchParams = new URLSearchParams(location.search);
+    const hasVerificationToken = searchParams.has("token");
+    const isPublicHelp = !hasVerificationToken && searchParams.get("view") === "help";
     const [selectedLikedHomeId, setSelectedLikedHomeId] = useState<number | null>(null);
+    const [selectedMatchHomeId, setSelectedMatchHomeId] = useState<number | null>(null);
+    const [initialConversationId, setInitialConversationId] = useState<number | null>(null);
     const [verificationEmail, setVerificationEmail] = useState("");
+    const [showDashboardHelp, setShowDashboardHelp] = useState(false);
     const [currentView, setCurrentView] = useState<AppView>(() => {
-        if (new URLSearchParams(window.location.search).has("token")) {
+        if (hasVerificationToken) {
             return "email-verification";
         }
 
@@ -40,6 +55,7 @@ function App() {
             "liked-homes",
             "matches",
             "swap-requests",
+            "messages",
             "my-home",
             "profile",
         ];
@@ -52,14 +68,26 @@ function App() {
     });
 
     useEffect(() => {
-        sessionStorage.setItem("currentView", currentView);
-    }, [currentView]);
+        if (!isPublicHelp) {
+            sessionStorage.setItem("currentView", currentView);
+        }
+    }, [currentView, isPublicHelp]);
 
-    const handleLogout = () => {
+    // Stable across renders: pages list `onLogout` in their data-loading effects, so a new
+    // function on every App render (e.g. after a language switch) would reload their data
+    // and overwrite unsaved changes.
+    const handleLogout = useCallback(() => {
         clearStoredAuth();
         sessionStorage.removeItem("currentView");
+        setShowDashboardHelp(false);
+        setInitialConversationId(null);
         setCurrentView("home");
-    };
+    }, []);
+
+    // Keep this route after all hooks so hook order stays consistent.
+    if (location.pathname === "/terms") {
+        return <TermsAndConditionsPage onNavigateBack={() => navigate("/")} />;
+    }
 
     const navigateToProtectedPage = (view: DashboardView) => {
         if (!isUserAuthenticated()) {
@@ -67,9 +95,36 @@ function App() {
             return;
         }
 
+        if (view === "help") {
+            setShowDashboardHelp(true);
+            return;
+        }
+
+        setShowDashboardHelp(false);
+        setInitialConversationId(null);
         setSelectedLikedHomeId(null);
+        setSelectedMatchHomeId(null);
         setCurrentView(view);
     };
+
+    const handleOpenConversation = (conversationId: number) => {
+        navigateToProtectedPage("messages");
+        setInitialConversationId(conversationId);
+    };
+
+    if (isPublicHelp) {
+        return (
+            <HelpFaqPage onNavigateBack={() => {
+                setCurrentView("home");
+                if (location.state?.fromHome === true) {
+                    navigate(-1);
+                } else {
+                    searchParams.delete("view");
+                    navigate({ pathname: location.pathname, search: searchParams.toString() }, { replace: true });
+                }
+            }} />
+        );
+    }
 
     if (currentView === "register") {
         return (
@@ -132,25 +187,30 @@ function App() {
         );
     }
 
-    const pageTitles: Record<Exclude<DashboardView, "profile">, string> = {
-        dashboard: "Dashboard",
-        explore: "Explore Homes",
-        matches: "My Matches",
-        "swap-requests": "My Swap Requests",
-        "my-home": "My Home",
-        "liked-homes": "Liked Homes",
+    const pageTitles: Record<Exclude<DashboardView, "profile" | "help">, string> = {
+        dashboard: t("nav.dashboard"),
+        explore: t("nav.explore"),
+        matches: t("nav.matches"),
+        "swap-requests": t("nav.swapRequests"),
+        messages: t("nav.messages"),
+        "my-home": t("nav.myHome"),
+        "liked-homes": t("nav.likedHomes"),
     };
 
     return (
-        <div className="flex min-h-screen bg-background">
+        <div className="lifeswap-app-shell flex min-h-screen bg-background">
             <DashboardSidebar
-                currentView={currentView}
+                currentView={showDashboardHelp ? "help" : currentView}
                 onNavigate={navigateToProtectedPage}
                 onLogout={handleLogout}
             />
 
-            <div className="min-w-0 flex-1">
-                {currentView === "profile" ? (
+            <div className="lifeswap-app-content min-w-0 flex-1">
+                {showDashboardHelp ? (
+                    <div className="pt-8 md:pt-0">
+                        <HelpFaqPage backLabel={t("common.back")} onNavigateBack={() => setShowDashboardHelp(false)} />
+                    </div>
+                ) : currentView === "profile" ? (
                     <ProfilePage
                         onLogout={handleLogout}
                         onNavigate={navigateToProtectedPage}
@@ -158,17 +218,33 @@ function App() {
                 ) : currentView === "my-home" ? (
                     <AddHomePage />
                 ) : currentView === "matches" ? (
-                    <MatchesPage
-                        onNavigate={navigateToProtectedPage}
-                        onLogout={handleLogout}
-                    />
+                    selectedMatchHomeId !== null ? (
+                        <HomeDetailsPage
+                            homeId={selectedMatchHomeId}
+                            isOwner={false}
+                            backLabel={t("nav.backToMatches")}
+                            onBack={() => setSelectedMatchHomeId(null)}
+                            onOpenConversation={handleOpenConversation}
+                        />
+                    ) : (
+                        <MatchesPage
+                            onNavigate={navigateToProtectedPage}
+                            onViewHome={setSelectedMatchHomeId}
+                            onLogout={handleLogout}
+                        />
+                    )
                 ) : currentView === "dashboard" ? (
                     <DashboardPage
                         onNavigate={navigateToProtectedPage}
                         onLogout={handleLogout}
                     />
                 ) : currentView === "explore" ? (
-                    <ExploreHomesPage onLogout={handleLogout} />
+                    <ExploreHomesPage
+                        onLogout={handleLogout}
+                        onOpenConversation={handleOpenConversation}
+                    />
+                ) : currentView === "messages" ? (
+                    <MessagesPage initialConversationId={initialConversationId} />
                 ) : currentView === "swap-requests" ? (
                     <SwapRequestsPage
                         onExplore={() => navigateToProtectedPage("explore")}
@@ -181,6 +257,7 @@ function App() {
                             isOwner={false}
                             onBack={() => setSelectedLikedHomeId(null)}
                             onLogout={handleLogout}
+                            onOpenConversation={handleOpenConversation}
                         />
                     ) : (
                         <LikedHomesPage
@@ -194,7 +271,7 @@ function App() {
                             {pageTitles[currentView]}
                         </h1>
                         <p className="mt-3 text-muted-foreground">
-                            This section is coming soon.
+                            {t("common.comingSoon")}
                         </p>
                     </main>
                 )}

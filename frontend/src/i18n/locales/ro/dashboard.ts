@@ -1,0 +1,50 @@
+import type en from "../en/dashboard";
+import type { Messages } from "../types";
+
+const dashboard: Messages<typeof en> = {
+    welcome: "Bine ai revenit!",
+    welcomeNamed: "Bine ai revenit, {{name}}!",
+    subtitle: "Gestionează-ți locuința și preferințele și descoperă parteneri de schimb în comunitatea LifeSwap.",
+    loading: "Se încarcă panoul...",
+    readyTitle: "Potrivirea este activă",
+    statusTitle: "Starea potrivirii Life Swap",
+    readyBadge: "Pregătit pentru schimb",
+    incompleteBadge: "Cerințe incomplete",
+    readyDescription: "Locuința, preferințele și activitățile tale sunt setate. Ești vizibil în lista de potriviri Life Swap!",
+    missingDescription: "Nu poți primi potriviri deoarece nu ai adăugat: {{missing}}.",
+    lockedTitle: "Potrivirea este momentan blocată",
+    lockedDescription: "Nu poți primi potriviri deoarece nu ai adăugat: {{missing}}. Completează aceste cerințe pentru a activa potrivirea.",
+    missingItems: {
+        home: "locuința",
+        preferences: "preferințele",
+        activities: "activitățile de gazdă",
+    },
+    listSeparator: ", ",
+    homeListing: "Anunțul locuinței",
+    missing: "Lipsește",
+    homeReady: "Locuință adăugată și pregătită",
+    addHomeListing: "Adaugă anunțul locuinței tale",
+    addHome: "Adaugă locuință",
+    preferences: "Preferințe",
+    preferencesSelected_one: "{{count}} preferință selectată",
+    preferencesSelected_few: "{{count}} preferințe selectate",
+    preferencesSelected_other: "{{count}} de preferințe selectate",
+    needPreferences: "Sunt necesare cel puțin 3 preferințe",
+    setPreferences: "Setează preferințele",
+    hostActivities: "Activități de gazdă",
+    activitiesAdded_one: "{{count}} activitate adăugată",
+    activitiesAdded_few: "{{count}} activități adăugate",
+    activitiesAdded_other: "{{count}} de activități adăugate",
+    needActivity: "Este necesară cel puțin o activitate",
+    addActivity: "Adaugă activitate",
+    goToMatches: "Mergi la Potrivirile mele",
+    checkChecklist: "Verifică cerințele de potrivire",
+    cards: {
+        myHome: "Gestionează detaliile locuinței, facilitățile și galeria foto.",
+        matches: "Vezi locuințele, proprietarii și datele care se potrivesc preferințelor tale de schimb.",
+        profile: "Actualizează descrierea, preferințele și experiențele de gazdă.",
+        explore: "Răsfoiește anunțurile de schimb disponibile în alte orașe.",
+    },
+};
+
+export default dashboard;

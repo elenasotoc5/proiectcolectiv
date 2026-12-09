@@ -9,12 +9,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import ubb.inothershoes.entity.Conversation;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
 import ubb.inothershoes.entity.SwapRequestStatus;
+import ubb.inothershoes.exception.ApiException;
 import ubb.inothershoes.model.CreateSwapRequestRequest;
+import ubb.inothershoes.model.ErrorResponse;
 import ubb.inothershoes.model.SwapRequestResponse;
 import ubb.inothershoes.repository.ConversationRepository;
 import ubb.inothershoes.repository.HomeAvailabilityRepository;
@@ -79,6 +80,7 @@ public class SwapRequestService {
     @Transactional
     public SwapRequestResponse createSwapRequest(CreateSwapRequestRequest request) {
         Long userId = authenticatedUserId();
+        requireVerifiedEmail();
         LocalDate startDate = request.getStartDate();
         LocalDate endDate = startDate.plusDays(SwapRequest.SWAP_DAYS - 1L);
 
@@ -86,8 +88,13 @@ public class SwapRequestService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start date cannot be in the past");
         }
 
-        Home requesterHome = findHome(request.getRequesterHomeId());
-        Home targetHome = findHome(request.getTargetHomeId());
+        Long requesterHomeId = request.getRequesterHomeId();
+        Long targetHomeId = request.getTargetHomeId();
+        boolean requesterFirst = requesterHomeId <= targetHomeId;
+        Home firstHome = findActiveHomeForUpdate(requesterFirst ? requesterHomeId : targetHomeId);
+        Home secondHome = findActiveHomeForUpdate(requesterFirst ? targetHomeId : requesterHomeId);
+        Home requesterHome = requesterFirst ? firstHome : secondHome;
+        Home targetHome = requesterFirst ? secondHome : firstHome;
 
         if (!requesterHome.getOwner().getId().equals(userId)) {
             throw new ResponseStatusException(
@@ -105,11 +112,11 @@ public class SwapRequestService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "The requested home is not available for the selected period");
         }
-        if (swapRequestRepository.existsConflictingAcceptedSwap(
+        if (swapRequestRepository.existsConflictingReservation(
                 List.of(requesterHome.getId(), targetHome.getId()),
                 startDate,
                 endDate,
-                SwapRequestStatus.ACCEPTED)) {
+                SwapRequestStatus.RESERVED_STATUSES)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "One of the homes is already reserved for these dates");
         }
@@ -119,7 +126,7 @@ public class SwapRequestService {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT, "You already have a pending request for this home");
         }
-        if (swapRequestRepository.countByRequesterHome_Owner_IdAndStatus(
+        if (swapRequestRepository.countActiveByRequesterAndStatus(
                 userId, SwapRequestStatus.PENDING)
                 >= MAX_PENDING_REQUESTS) {
             throw new ResponseStatusException(
@@ -136,9 +143,7 @@ public class SwapRequestService {
 
         SwapRequest saved = swapRequestRepository.save(swapRequest);
 
-        Conversation conversation = new Conversation();
-        conversation.setSwapRequest(saved);
-        conversationRepository.save(conversation);
+        conversationRepository.insertIfMissing(userId, targetHome.getOwner().getId());
 
         return toResponse(saved);
     }
@@ -154,10 +159,57 @@ public class SwapRequestService {
     }
 
     @Transactional
+    public SwapRequestResponse confirmSwapCompletion(Long requestId) {
+        Long userId = authenticatedUserId();
+        SwapRequest request = findSwapForUpdate(requestId);
+        boolean requester = isRequester(request, userId);
+
+        if (request.getStatus() == SwapRequestStatus.COMPLETED) {
+            return toResponse(request);
+        }
+        if (!isCompletionEligible(request)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT, "Only accepted swaps past their end date can be confirmed");
+        }
+        if (requester ? request.isRequesterConfirmedCompletion() : request.isTargetConfirmedCompletion()) {
+            return toResponse(request);
+        }
+
+        if (requester) {
+            request.setRequesterConfirmedCompletion(true);
+        } else {
+            request.setTargetConfirmedCompletion(true);
+        }
+        if (request.isRequesterConfirmedCompletion() && request.isTargetConfirmedCompletion()) {
+            request.setStatus(SwapRequestStatus.COMPLETED);
+        }
+        return toResponse(swapRequestRepository.saveAndFlush(request));
+    }
+
+    private SwapRequest findSwapForUpdate(Long requestId) {
+        return swapRequestRepository.findByIdForUpdate(requestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Swap request not found"));
+    }
+
+    private boolean isRequester(SwapRequest request, Long userId) {
+        if (request.getRequesterHome().getOwner().getId().equals(userId)) {
+            return true;
+        }
+        if (request.getTargetHome().getOwner().getId().equals(userId)) {
+            return false;
+        }
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only swap participants can perform this action");
+    }
+
+    private boolean isCompletionEligible(SwapRequest request) {
+        return request.getStatus() == SwapRequestStatus.ACCEPTED
+                && request.getEndDate().isBefore(LocalDate.now());
+    }
+
+    @Transactional
     public SwapRequestResponse cancelSwapRequest(Long requestId) {
         Long userId = authenticatedUserId();
-        SwapRequest request = swapRequestRepository.findByIdForUpdate(requestId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Swap request not found"));
+        SwapRequest request = findSwapForUpdate(requestId);
 
         if (!request.getRequesterHome().getOwner().getId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the requester can cancel a swap request");
@@ -173,8 +225,7 @@ public class SwapRequestService {
 
     private SwapRequestResponse respondToSwapRequest(Long requestId, boolean accept) {
         Long userId = authenticatedUserId();
-        SwapRequest request = swapRequestRepository.findByIdForUpdate(requestId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Swap request not found"));
+        SwapRequest request = findSwapForUpdate(requestId);
 
         if (!request.getTargetHome().getOwner().getId().equals(userId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the recipient can respond to a swap request");
@@ -192,8 +243,9 @@ public class SwapRequestService {
                     .toList();
 
             for (Long homeId : homeIds) {
-                homeRepository.findByIdForUpdate(homeId)
-                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
+                homeRepository.findActiveByIdForUpdate(homeId)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.CONFLICT, "One of the homes is no longer listed"));
             }
 
             if (request.getStartDate().isBefore(LocalDate.now())) {
@@ -206,11 +258,11 @@ public class SwapRequestService {
                 }
             }
 
-            if (swapRequestRepository.existsConflictingAcceptedSwap(
+            if (swapRequestRepository.existsConflictingReservation(
                     homeIds,
                     request.getStartDate(),
                     request.getEndDate(),
-                    SwapRequestStatus.ACCEPTED)) {
+                    SwapRequestStatus.RESERVED_STATUSES)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "One of the homes is already reserved for these dates");
             }
 
@@ -259,9 +311,9 @@ public class SwapRequestService {
                 .anyMatch(p -> !p.getStartDate().isAfter(startDate) && !p.getEndDate().isBefore(endDate));
     }
 
-    private Home findHome(Long homeId) {
+    private Home findActiveHomeForUpdate(Long homeId) {
         return homeRepository
-                .findById(homeId)
+                .findActiveByIdForUpdate(homeId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Home not found"));
     }
 
@@ -274,6 +326,20 @@ public class SwapRequestService {
         }
         return principal.getId();
     }
+    private void requireVerifiedEmail() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null
+                || !(auth.getPrincipal() instanceof UserPrincipal principal)
+                || principal.getId() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        }
+        if (!principal.isEmailVerified()) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    ErrorResponse.CodeEnum.EMAIL_VERIFICATION_REQUIRED,
+                    "You must verify your email before creating swap requests");
+        }
+    }
 
     private SwapRequestResponse toResponse(SwapRequest swapRequest) {
         return new SwapRequestResponse()
@@ -285,6 +351,9 @@ public class SwapRequestService {
                 .startDate(swapRequest.getStartDate())
                 .endDate(swapRequest.getEndDate())
                 .status(SwapRequestResponse.StatusEnum.fromValue(swapRequest.getStatus().name()))
+                .completionEligible(isCompletionEligible(swapRequest))
+                .requesterConfirmedCompletion(swapRequest.isRequesterConfirmedCompletion())
+                .targetConfirmedCompletion(swapRequest.isTargetConfirmedCompletion())
                 .createdAt(swapRequest.getCreatedAt());
     }
 }

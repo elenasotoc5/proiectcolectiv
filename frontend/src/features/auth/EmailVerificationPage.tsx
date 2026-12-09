@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
     AlertCircle,
     ArrowLeft,
@@ -21,6 +22,9 @@ import {
     CardTitle,
 } from "@/components/ui/card";
 import { getAuthHeaders, USER_KEY } from "@/lib/auth";
+import LanguageSwitcher from "@/components/common/LanguageSwitcher";
+import i18n from "@/i18n";
+import { apiErrorText, localizeApiError, errorText } from "@/i18n/apiErrors";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -55,26 +59,18 @@ function getInitialEmail(initialEmail?: string): string {
 
 async function getApiError(response: Response, action: "verify" | "resend"): Promise<string> {
     if (response.status === 404 || response.status === 405) {
-        return "Email verification is not available yet. Please try again later.";
+        return i18n.t("auth.verification.unavailable");
     }
 
     if (action === "verify" && [400, 401, 410].includes(response.status)) {
-        return "This verification link is invalid or has expired. Request a new verification email below.";
+        return i18n.t("auth.verification.invalidLink");
     }
 
     const body: unknown = await response.json().catch(() => null);
-    if (body && typeof body === "object") {
-        const record = body as Record<string, unknown>;
-        for (const key of ["message", "detail", "error"]) {
-            if (typeof record[key] === "string") {
-                return record[key];
-            }
-        }
-    }
-
-    return action === "verify"
-        ? `Could not verify this email (${response.status}).`
-        : `Could not send a verification email (${response.status}).`;
+    const fallback = action === "verify"
+        ? i18n.t("auth.verification.verifyFailedWithStatus", { status: response.status })
+        : i18n.t("auth.verification.resendFailedWithStatus", { status: response.status });
+    return localizeApiError(apiErrorText(body), fallback);
 }
 
 export default function EmailVerificationPage({
@@ -82,6 +78,7 @@ export default function EmailVerificationPage({
     onNavigateToLogin,
     initialEmail,
 }: EmailVerificationPageProps) {
+    const { t } = useTranslation();
     const [verificationLink] = useState(() => {
         const query = new URLSearchParams(window.location.search);
         return {
@@ -118,7 +115,7 @@ export default function EmailVerificationPage({
             const trimmedToken = token.trim();
             if (!trimmedToken) {
                 setVerificationState("error");
-                setVerificationError("The verification link does not contain a valid token.");
+                setVerificationError(i18n.t("auth.verification.missingToken"));
                 return;
             }
 
@@ -143,7 +140,7 @@ export default function EmailVerificationPage({
             } catch (error) {
                 if (controller.signal.aborted) return;
                 setVerificationState("error");
-                setVerificationError(error instanceof Error ? error.message : "Could not verify this email.");
+                setVerificationError(errorText(error, i18n.t("auth.verification.verifyFailed")));
             }
         };
 
@@ -158,11 +155,11 @@ export default function EmailVerificationPage({
 
         const trimmedEmail = email.trim();
         if (!trimmedEmail) {
-            setResendError("Enter your email address.");
+            setResendError(t("auth.verification.enterEmail"));
             return;
         }
         if (!EMAIL_PATTERN.test(trimmedEmail)) {
-            setResendError("Please enter a valid email address.");
+            setResendError(t("auth.errors.invalidEmail"));
             return;
         }
 
@@ -181,9 +178,9 @@ export default function EmailVerificationPage({
                 throw new Error(await getApiError(response, "resend"));
             }
 
-            setResendSuccess("If an account exists for this address, a verification email has been sent.");
+            setResendSuccess(t("auth.verification.resendSuccess"));
         } catch (error) {
-            setResendError(error instanceof Error ? error.message : "Could not send a verification email.");
+            setResendError(errorText(error, t("auth.verification.resendFailed")));
         } finally {
             setResendLoading(false);
         }
@@ -197,9 +194,12 @@ export default function EmailVerificationPage({
                         <House className="size-6 text-primary" />
                         <span className="text-xl font-bold">LifeSwap</span>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={onNavigateBack} className="gap-2">
-                        <ArrowLeft className="size-4" /> Back
-                    </Button>
+                    <div className="flex items-center gap-2">
+                        <LanguageSwitcher />
+                        <Button variant="ghost" size="sm" onClick={onNavigateBack} className="gap-2">
+                            <ArrowLeft className="size-4" /> {t("common.back")}
+                        </Button>
+                    </div>
                 </div>
             </header>
 
@@ -207,21 +207,21 @@ export default function EmailVerificationPage({
                 {hasTokenParameter && (
                     <Card className="w-full max-w-md shadow-md">
                         <CardHeader className="text-center">
-                            <CardTitle className="text-2xl font-bold">Verify your email</CardTitle>
+                            <CardTitle className="text-2xl font-bold">{t("auth.verification.title")}</CardTitle>
                             <CardDescription>
-                                Confirming the email address linked to your verification link.
+                                {t("auth.verification.description")}
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
                             {verificationState === "loading" ? (
                                 <div role="status" className="flex items-center justify-center gap-2 py-3 text-sm text-muted-foreground">
                                     <Loader2 className="size-5 animate-spin text-primary" />
-                                    Verifying your email...
+                                    {t("auth.verification.verifying")}
                                 </div>
                             ) : verificationState === "success" ? (
                                 <div role="status" className="flex items-center gap-2 rounded-md bg-emerald-500/15 p-3 text-sm font-medium text-emerald-600 dark:text-emerald-400">
                                     <CheckCircle2 className="size-4 shrink-0" />
-                                    <span>Your email has been verified successfully.</span>
+                                    <span>{t("auth.verification.verified")}</span>
                                 </div>
                             ) : (
                                 <div role="alert" className="flex items-center gap-2 rounded-md bg-destructive/15 p-3 text-sm font-medium text-destructive">
@@ -232,14 +232,14 @@ export default function EmailVerificationPage({
                         </CardContent>
                         {verificationState === "success" ? (
                             <CardFooter>
-                                <Button className="w-full" onClick={onNavigateToLogin}>Go to Login</Button>
+                                <Button className="w-full" onClick={onNavigateToLogin}>{t("auth.verification.goToLogin")}</Button>
                             </CardFooter>
                         ) : verificationState === "error" ? (
                             <CardFooter className="flex flex-col gap-3">
                                 <Button variant="outline" className="w-full" onClick={() => setVerificationAttempt((attempt) => attempt + 1)}>
-                                    Try Again
+                                    {t("auth.verification.tryAgain")}
                                 </Button>
-                                <Button className="w-full" onClick={onNavigateToLogin}>Go to Login</Button>
+                                <Button className="w-full" onClick={onNavigateToLogin}>{t("auth.verification.goToLogin")}</Button>
                             </CardFooter>
                         ) : null}
                     </Card>
@@ -250,9 +250,9 @@ export default function EmailVerificationPage({
                         <div className="mx-auto mb-2 flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                             {resendSuccess ? <MailCheck className="size-6" /> : <Mail className="size-6" />}
                         </div>
-                        <CardTitle className="text-2xl font-bold">Resend verification email</CardTitle>
+                        <CardTitle className="text-2xl font-bold">{t("auth.verification.resendTitle")}</CardTitle>
                         <CardDescription>
-                            Enter the email address used for your account and we’ll send a new verification link.
+                            {t("auth.verification.resendDescription")}
                         </CardDescription>
                     </CardHeader>
                     <form onSubmit={handleResend}>
@@ -270,12 +270,12 @@ export default function EmailVerificationPage({
                                 </div>
                             )}
                             <div className="space-y-2">
-                                <Label htmlFor="verification-email">Email</Label>
+                                <Label htmlFor="verification-email">{t("auth.verification.emailLabel")}</Label>
                                 <Input
                                     id="verification-email"
                                     name="email"
                                     type="email"
-                                    placeholder="name@lifeswap.com"
+                                    placeholder={t("auth.verification.emailPlaceholder")}
                                     autoComplete="email"
                                     value={email}
                                     onChange={(event) => {
@@ -293,10 +293,10 @@ export default function EmailVerificationPage({
                                 {resendLoading ? (
                                     <>
                                         <Loader2 className="mr-2 size-4 animate-spin" />
-                                        Sending...
+                                        {t("auth.verification.sending")}
                                     </>
                                 ) : (
-                                    "Send verification email"
+                                    t("auth.verification.send")
                                 )}
                             </Button>
                             <button
@@ -304,7 +304,7 @@ export default function EmailVerificationPage({
                                 onClick={onNavigateToLogin}
                                 className="text-xs font-semibold text-primary hover:underline"
                             >
-                                Back to Login
+                                {t("auth.verification.backToLogin")}
                             </button>
                         </CardFooter>
                     </form>

@@ -55,4 +55,9 @@ public class SwapRequestController implements SwapRequestsApi {
     public ResponseEntity<SwapRequestResponse> getSwapRequestById(Long swapRequestId) {
         return ResponseEntity.ok(swapRequestService.getSwapRequestById(swapRequestId));
     }
+
+    @Override
+    public ResponseEntity<SwapRequestResponse> confirmSwapCompletion(Long swapRequestId) {
+        return ResponseEntity.ok(swapRequestService.confirmSwapCompletion(swapRequestId));
+    }
 }

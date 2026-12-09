@@ -27,6 +27,7 @@ components:
         - lastName
         - email
         - password
+        - termsAccepted
       properties:
         firstName:
           type: string
@@ -49,6 +50,10 @@ components:
           minLength: 8
           maxLength: 72
           example: "SecretPassword123!"
+        termsAccepted:
+          type: boolean
+          description: Whether the user explicitly accepted the current Terms and Conditions.
+          example: true
 
     UserResponse:
       type: object
@@ -86,6 +91,15 @@ components:
         message:
           type: string
           example: "Email is already registered"
+        code:
+          type: string
+          description: >
+            Machine-readable reason for the error, present only for errors clients are expected to
+            handle specifically. EMAIL_VERIFICATION_REQUIRED: the user must verify their email address
+            before performing the action (returned with 403 by POST /api/v1/swap-requests).
+          enum:
+            - EMAIL_VERIFICATION_REQUIRED
+          example: "EMAIL_VERIFICATION_REQUIRED"
 
     LoginRequest:
       type: object
@@ -192,6 +206,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ActivityDto"
+
+    ProfilePhotoResponse:
+      type: object
+      required:
+        - avatarUrl
+      properties:
+        avatarUrl:
+          type: string
 
     UserProfileResponse:
       type: object
@@ -386,8 +408,27 @@ components:
           format: date
           example: "2026-12-07"
 
+    MutualHomeMatch:
+      type: object
+      required:
+        - yourHome
+        - matchedHome
+      properties:
+        yourHome:
+          $ref: '#/components/schemas/HomeResponse'
+        matchedHome:
+          $ref: '#/components/schemas/HomeResponse'
+
+    HomeLikeResult:
+      type: object
+      properties:
+        match:
+          $ref: '#/components/schemas/MutualHomeMatch'
+
     MatchResponse:
       type: object
+      required:
+        - ownerName
       properties:
         homeId:
           type: integer
@@ -397,6 +438,9 @@ components:
           type: integer
           format: int64
           example: 3
+        ownerName:
+          type: string
+          example: "John Doe"
         title:
           type: string
         city:
@@ -437,6 +481,10 @@ components:
 
     SwapRequestResponse:
       type: object
+      required:
+        - completionEligible
+        - requesterConfirmedCompletion
+        - targetConfirmedCompletion
       properties:
         id:
           type: integer
@@ -464,8 +512,17 @@ components:
           example: "2026-12-07"
         status:
           type: string
-          enum: [PENDING, ACCEPTED, REJECTED, CANCELLED]
+          enum: [PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED]
           example: PENDING
+        completionEligible:
+          type: boolean
+          description: The swap is accepted and the agreed end date has passed
+        requesterConfirmedCompletion:
+          type: boolean
+          description: The requester confirmed completion
+        targetConfirmedCompletion:
+          type: boolean
+          description: The recipient confirmed completion
         createdAt:
           type: string
           format: date-time
@@ -483,8 +540,17 @@ components:
           example: 1
         readOnly:
           type: boolean
-          description: True when the swap request was rejected or cancelled; no new messages can be sent
+          description: True when accessed from a rejected or cancelled swap request
           example: false
+        otherUserId:
+          type: integer
+          format: int64
+        otherUserName:
+          type: string
+        otherUserAvatarUrl:
+          type: string
+        latestMessage:
+          $ref: '#/components/schemas/MessageResponse'
         createdAt:
           type: string
           format: date-time
@@ -524,3 +590,63 @@ components:
           minLength: 1
           maxLength: 2000
           example: "Hi! Is the parking spot included?"
+
+    CreateReviewRequest:
+      type: object
+      required:
+        - rating
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+          example: 5
+        comment:
+          type: string
+          nullable: true
+          maxLength: 1000
+          example: "Great experience! The apartment was exactly as described."
+
+    ReviewResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        swapRequestId:
+          type: integer
+          format: int64
+        reviewerId:
+          type: integer
+          format: int64
+        reviewerName:
+          type: string
+          example: "John Doe"
+        rating:
+          type: integer
+          example: 5
+        comment:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    ReviewSummaryResponse:
+      type: object
+      properties:
+        userId:
+          type: integer
+          format: int64
+        averageRating:
+          type: number
+          format: double
+          example: 4.7
+        reviewCount:
+          type: integer
+          format: int64
+          example: 12
+        reviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewResponse"
