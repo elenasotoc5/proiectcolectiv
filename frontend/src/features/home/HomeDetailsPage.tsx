@@ -15,6 +15,7 @@ import {
     ShieldCheck,
     ArrowLeftRight,
     Clock,
+    UserRound,
     MessageCircle,
 } from "lucide-react";
 
@@ -29,6 +30,7 @@ import HomeAvailabilityCalendar from "@/features/home/HomeAvailabilityCalendar";
 import { useCounties, getCountyName } from "@/features/counties/counties";
 import RequestSwapDialog from "@/features/swap-requests/RequestSwapDialog";
 import { getSentSwapRequests, type SwapRequest } from "@/features/swap-requests/swapRequestsApi";
+import PublicProfilePage from "@/features/profile/PublicProfilePage";
 import { format, parseISO } from "date-fns";
 import { useHomeLabels } from "@/features/home/homeLabels";
 import { useDateLocale } from "@/i18n/useDateLocale";
@@ -57,6 +59,7 @@ interface HomeDetailsPageProps {
     backLabel?: string;
     onEdit?: () => void;
     onDelete?: () => void;
+    onLogout?: () => void;
     onOpenConversation?: (conversationId: number) => void;
 }
 
@@ -67,6 +70,7 @@ export default function HomeDetailsPage({
                                             backLabel,
                                             onEdit,
                                             onDelete,
+                                            onLogout,
                                             onOpenConversation,
                                         }: HomeDetailsPageProps) {
     const { t } = useTranslation();
@@ -75,6 +79,7 @@ export default function HomeDetailsPage({
     const resolvedBackLabel = backLabel ?? t("homeDetails.backToExplore");
     useCounties();
     const [home, setHome] = useState<Home | null>(null);
+    const [publicProfileUserId, setPublicProfileUserId] = useState<number | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
     const [swapDialogOpen, setSwapDialogOpen] = useState(false);
@@ -162,6 +167,16 @@ export default function HomeDetailsPage({
 
         return () => controller.abort();
     }, [homeId, setConversationError]);
+
+    if (publicProfileUserId !== null) {
+        return (
+            <PublicProfilePage
+                userId={publicProfileUserId}
+                onBack={() => setPublicProfileUserId(null)}
+                onLogout={onLogout}
+            />
+        );
+    }
 
     if (loading) {
         return (
@@ -364,6 +379,15 @@ export default function HomeDetailsPage({
                                             {conversationError && <p role="alert" className="text-sm text-destructive">{conversationError}</p>}
                                         </>
                                     )}
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="w-full rounded-xl"
+                                        onClick={() => setPublicProfileUserId(home.ownerId)}
+                                    >
+                                        <UserRound className="mr-2 size-4" />
+                                        {t("profile.publicProfile.viewProfile")}
+                                    </Button>
                                     <Button
                                         className="w-full rounded-xl h-11 font-semibold text-sm"
                                         onClick={() => setSwapDialogOpen(true)}

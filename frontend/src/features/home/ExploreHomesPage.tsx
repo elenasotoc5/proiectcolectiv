@@ -388,8 +388,10 @@ function MutualMatchDialog({ match, onClose, onViewHome }: {
 }
 
 export default function ExploreHomesPage({
+    onLogout,
     onOpenConversation,
 }: {
+    onLogout?: () => void;
     onOpenConversation?: (conversationId: number) => void;
 }) {
     const { t } = useTranslation();
@@ -520,6 +522,7 @@ export default function ExploreHomesPage({
             <HomeDetailsPage
                 homeId={selectedHomeId}
                 isOwner={false}
+                onLogout={onLogout}
                 onOpenConversation={onOpenConversation}
                 onBack={() => {
                     setSelectedHomeId(null);
