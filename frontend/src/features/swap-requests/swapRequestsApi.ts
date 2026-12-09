@@ -34,6 +34,20 @@ export interface SwapRequest {
     createdAt?: string;
 }
 
+export interface SwapReview {
+    id: number;
+    swapRequestId: number;
+    reviewerId: number;
+    reviewerName: string;
+    rating: number;
+    comment: string | null;
+    createdAt: string;
+}
+
+interface ReviewSummary {
+    reviews: SwapReview[];
+}
+
 export interface AvailabilityPeriod {
     id: number;
     startDate: string;
@@ -159,4 +173,53 @@ export async function confirmSwapCompletion(id: number): Promise<SwapRequest> {
     });
     await checkResponse(response, () => i18n.t("swaps.api.completeFailed"));
     return (await response.json()) as SwapRequest;
+}
+
+function isSwapReview(value: unknown): value is SwapReview {
+    return typeof value === "object" && value !== null
+        && "id" in value && typeof value.id === "number"
+        && "swapRequestId" in value && typeof value.swapRequestId === "number"
+        && "reviewerId" in value && typeof value.reviewerId === "number"
+        && "reviewerName" in value && typeof value.reviewerName === "string"
+        && "rating" in value && typeof value.rating === "number"
+        && "comment" in value && (typeof value.comment === "string" || value.comment === null)
+        && "createdAt" in value && typeof value.createdAt === "string";
+}
+
+function isReviewSummary(value: unknown): value is ReviewSummary {
+    return typeof value === "object" && value !== null
+        && "reviews" in value && Array.isArray(value.reviews) && value.reviews.every(isSwapReview);
+}
+
+export async function getUserReviews(userId: number, signal?: AbortSignal): Promise<SwapReview[]> {
+    const response = await fetch(`${API_URL}/api/v1/users/${userId}/reviews`, {
+        headers: getAuthHeaders(),
+        signal,
+    });
+    await checkResponse(response, () => i18n.t("swaps.api.loadReviewsFailed"));
+
+    const data: unknown = await response.json();
+    if (!isReviewSummary(data)) {
+        throw new Error(i18n.t("swaps.api.loadReviewsFailed"));
+    }
+
+    return data.reviews;
+}
+
+export async function createSwapReview(
+    swapRequestId: number,
+    body: { rating: number; comment: string },
+): Promise<SwapReview> {
+    const response = await fetch(`${API_URL}/api/v1/swap-requests/${swapRequestId}/reviews`, {
+        method: "POST",
+        headers: { ...getAuthHeaders(), "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+    });
+    await checkResponse(response, () => i18n.t("swaps.api.submitReviewFailed"));
+
+    const data: unknown = await response.json();
+    if (!isSwapReview(data)) {
+        throw new Error(i18n.t("swaps.api.submitReviewFailed"));
+    }
+    return data;
 }

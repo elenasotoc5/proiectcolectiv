@@ -15,6 +15,7 @@ import {
     Loader2,
     MapPin,
     Send,
+    Star,
     Users,
 } from "lucide-react";
 
@@ -42,6 +43,7 @@ import {
 import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
 import { errorMessageProducer } from "@/i18n/apiErrors";
 import "./SwapRequestsPage.css";
+import ReviewForm from "./ReviewForm";
 
 type Direction = "sent" | "received";
 
@@ -176,6 +178,12 @@ function RequestCard({
                     <div className="mt-3">
                         <CompletionProgress {...completionProgress(request, direction)} />
                     </div>
+                )}
+                {sectionKey === "completed" && (
+                    <span className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-primary">
+                        <Star aria-hidden="true" className="size-4" />
+                        {t("swaps.review.openHint")}
+                    </span>
                 )}
             </button>
             {direction === "sent" && request.status === "PENDING" && onCancel && (
@@ -364,6 +372,13 @@ function RequestDetails({
                             )}
                         </section>
                     )}
+                    {request.status === "COMPLETED" && homes.theirs ? (
+                        <ReviewForm key={`review-${request.id}`} swapRequestId={request.id} reviewedUserId={homes.theirs.ownerId} />
+                    ) : request.status === "COMPLETED" ? (
+                        <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
+                            {t("swaps.review.partnerUnavailable")}
+                        </p>
+                    ) : null}
                     {actionError && (
                         <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
                             {actionError}
