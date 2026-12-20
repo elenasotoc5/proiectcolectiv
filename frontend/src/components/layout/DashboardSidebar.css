@@ -22,8 +22,8 @@
 .lifeswap-nav-item.is-active svg { color: #1d805a; }
 .lifeswap-nav-item:focus-visible { outline: 3px solid rgb(22 116 81 / 20%); outline-offset: 2px; }
 .lifeswap-sidebar-logout { border-color: #edf1ed; }
-.lifeswap-sidebar-logout button { border-radius: .8rem; color: #64736a; transition: color 200ms ease, background-color 200ms ease; }
-.lifeswap-sidebar-logout button:hover { background: #fff4f2; color: #a64b44; }
+.lifeswap-sidebar-logout > button { border-radius: .8rem; color: #64736a; transition: color 200ms ease, background-color 200ms ease; }
+.lifeswap-sidebar-logout > button:hover { background: #fff4f2; color: #a64b44; }
 .lifeswap-mobile-nav { background: rgb(15 29 20 / 44%); backdrop-filter: blur(4px); }
 .lifeswap-mobile-sidebar { border-right: 1px solid #e2ebe4; box-shadow: 18px 0 55px rgb(12 32 19 / 18%); animation: lifeswap-sidebar-enter 220ms ease both; }
 .lifeswap-mobile-sidebar nav { display: flex; flex-direction: column; gap: .35rem; }
