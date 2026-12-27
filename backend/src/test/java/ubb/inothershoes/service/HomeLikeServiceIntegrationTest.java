@@ -64,6 +64,14 @@ class HomeLikeServiceIntegrationTest {
                 .andExpect(jsonPath("$.match.matchedHome.id").value(first.id()))
                 .andExpect(jsonPath("$.match.matchedHome.address").doesNotExist());
         like(second, first).andExpect(status().isNoContent());
+        for (TestHome recipient : List.of(first, second)) {
+            mvc.perform(get("/api/v1/notifications").header("Authorization", authorization(recipient)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.unreadCount").value(2))
+                    .andExpect(jsonPath("$.items[0].type").value("MUTUAL_MATCH"))
+                    .andExpect(jsonPath("$.items[1].type").value("HOME_LIKED"))
+                    .andExpect(jsonPath("$.items[1].targetId").value(recipient.id()));
+        }
         matches(first).andExpect(jsonPath("$[0].id").value(second.id())).andExpect(jsonPath("$.length()").value(1));
         matches(second).andExpect(jsonPath("$[0].id").value(first.id())).andExpect(jsonPath("$.length()").value(1));
         matches(outsider).andExpect(jsonPath("$").isEmpty());

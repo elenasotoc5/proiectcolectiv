@@ -1,0 +1,39 @@
+.notification-dot {
+    position: absolute;
+    top: -.05rem;
+    right: 0;
+    width: .5rem;
+    height: .5rem;
+    border-radius: 50%;
+    background: #dc3545;
+    box-shadow: 0 0 0 2px white;
+}
+
+.notification-panel {
+    z-index: 60;
+    width: min(23rem, calc(100vw - 24px));
+    max-height: min(32rem, var(--radix-popover-content-available-height));
+    gap: 0;
+    overflow: hidden;
+    padding: 0;
+    border-radius: 1rem;
+    color: #1e3b2b;
+    background: white;
+    box-shadow: 0 12px 40px rgb(27 55 38 / 16%);
+}
+
+.notification-row {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #edf1ed;
+    overflow-wrap: anywhere;
+}
+
+.notification-row[data-unread="true"] {
+    background: #edf7f0;
+    box-shadow: inset 3px 0 #21865d;
+}
+
+.notification-row:hover {
+    background: #e4f2e9;
+}

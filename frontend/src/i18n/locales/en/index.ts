@@ -14,6 +14,7 @@ import likedHomes from "./likedHomes";
 import matches from "./matches";
 import myHome from "./myHome";
 import nav from "./nav";
+import notifications from "./notifications";
 import photos from "./photos";
 import profile from "./profile";
 import swaps from "./swaps";
@@ -36,6 +37,7 @@ const en = {
     matches,
     myHome,
     nav,
+    notifications,
     photos,
     profile,
     swaps,

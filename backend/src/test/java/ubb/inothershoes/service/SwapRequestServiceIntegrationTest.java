@@ -123,6 +123,10 @@ class SwapRequestServiceIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.conversationId").value(conversationId))
                 .andExpect(jsonPath("$.senderId").value(requester.ownerId()));
+        mvc.perform(get("/api/v1/notifications").header("Authorization", authorization(target)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].type").value("MESSAGE_RECEIVED"))
+                .andExpect(jsonPath("$.items[0].targetId").value(conversationId));
 
         mvc.perform(get("/api/v1/conversations").header("Authorization", authorization(requester)))
                 .andExpect(status().isOk())

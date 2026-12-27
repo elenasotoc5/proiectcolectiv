@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeLike;
+import ubb.inothershoes.entity.NotificationType;
 import ubb.inothershoes.model.HomeLikeResult;
 import ubb.inothershoes.model.HomeResponse;
 import ubb.inothershoes.model.MutualHomeMatch;
@@ -25,9 +26,11 @@ public class HomeLikeService {
     private final HomeRepository homeRepository;
     private final UserRepository userRepository;
     private final HomeService homeService;
+    private final NotificationService notifications;
 
     public HomeLikeService(HomeLikeRepository homeLikeRepository, HomeRepository homeRepository,
-                           UserRepository userRepository, HomeService homeService) {
+                           UserRepository userRepository, HomeService homeService, NotificationService notifications) {
+        this.notifications = notifications;
         this.homeLikeRepository = homeLikeRepository;
         this.homeRepository = homeRepository;
         this.userRepository = userRepository;
@@ -62,10 +65,18 @@ public class HomeLikeService {
         like.setUser(userRepository.getReferenceById(userId));
         like.setHome(home);
         homeLikeRepository.saveAndFlush(like);
+        notifications.create(ownerId, NotificationType.HOME_LIKED, like.getId().toString(), homeId, home.getTitle());
 
         HomeLikeResult result = new HomeLikeResult();
         for (HomeLike reciprocal : homeLikeRepository.findByUser_IdAndHome_Owner_IdAndHome_ArchivedFalseOrderById(ownerId, userId)) {
-            if (homeLikeRepository.insertMutualMatch(like.getId(), reciprocal.getId()) == 1 && result.getMatch() == null) {
+            if (homeLikeRepository.insertMutualMatch(like.getId(), reciprocal.getId()) != 1) {
+                continue;
+            }
+            String pair = Math.min(like.getId(), reciprocal.getId()) + ":" + Math.max(like.getId(), reciprocal.getId());
+            Home otherHome = reciprocal.getHome();
+            notifications.create(userId, NotificationType.MUTUAL_MATCH, pair, homeId, home.getTitle());
+            notifications.create(ownerId, NotificationType.MUTUAL_MATCH, pair, otherHome.getId(), otherHome.getTitle());
+            if (result.getMatch() == null) {
                 result.setMatch(new MutualHomeMatch()
                         .yourHome(homeService.getHomeById(reciprocal.getHome().getId()))
                         .matchedHome(homeService.getHomeById(homeId)));

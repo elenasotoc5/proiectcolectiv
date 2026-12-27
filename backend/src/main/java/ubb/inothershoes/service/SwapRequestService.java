@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.HomeAvailability;
 import ubb.inothershoes.entity.SwapRequest;
+import ubb.inothershoes.entity.NotificationType;
 import ubb.inothershoes.entity.SwapRequestStatus;
 import ubb.inothershoes.exception.ApiException;
 import ubb.inothershoes.model.CreateSwapRequestRequest;
@@ -33,13 +34,16 @@ public class SwapRequestService {
     private final HomeAvailabilityRepository availabilityRepository;
     private final HomeService homeService;
     private final ConversationRepository conversationRepository;
+    private final NotificationService notifications;
 
     public SwapRequestService(
             SwapRequestRepository swapRequestRepository,
             HomeRepository homeRepository,
             HomeAvailabilityRepository availabilityRepository,
             HomeService homeService,
-            ConversationRepository conversationRepository) {
+            ConversationRepository conversationRepository,
+            NotificationService notifications) {
+        this.notifications = notifications;
         this.swapRequestRepository = swapRequestRepository;
         this.homeRepository = homeRepository;
         this.availabilityRepository = availabilityRepository;
@@ -144,6 +148,8 @@ public class SwapRequestService {
         SwapRequest saved = swapRequestRepository.save(swapRequest);
 
         conversationRepository.insertIfMissing(userId, targetHome.getOwner().getId());
+        notifications.create(targetHome.getOwner().getId(), NotificationType.SWAP_RECEIVED,
+                String.valueOf(saved.getId()), saved.getId(), targetHome.getTitle());
 
         return toResponse(saved);
     }
@@ -273,7 +279,11 @@ public class SwapRequestService {
             request.setStatus(SwapRequestStatus.REJECTED);
         }
 
-        return toResponse(swapRequestRepository.saveAndFlush(request));
+        SwapRequest saved = swapRequestRepository.saveAndFlush(request);
+        notifications.create(request.getRequesterHome().getOwner().getId(),
+                accept ? NotificationType.SWAP_ACCEPTED : NotificationType.SWAP_REJECTED,
+                requestId.toString(), requestId, request.getTargetHome().getTitle());
+        return toResponse(saved);
     }
 
     private void reserveHomeAvailability(Home home, LocalDate startDate, LocalDate endDate) {

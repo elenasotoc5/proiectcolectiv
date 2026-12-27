@@ -19,6 +19,9 @@ import {
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import LanguageSwitcher from "@/components/common/LanguageSwitcher";
+import NotificationBell from "@/features/notifications/NotificationBell";
+import type { NotificationItem } from "@/features/notifications/notificationsApi";
+import { useNotifications } from "@/features/notifications/useNotifications";
 import "./DashboardSidebar.css";
 
 export type DashboardView =
@@ -36,6 +39,7 @@ interface DashboardSidebarProps {
     currentView: DashboardView;
     onNavigate: (view: DashboardView) => void;
     onLogout: () => void;
+    onNotification: (item: NotificationItem) => void;
 }
 
 const menuItems = [
@@ -53,11 +57,18 @@ const menuItems = [
 export default function DashboardSidebar({
                                              currentView,
                                              onNavigate,
+                                             onNotification,
                                              onLogout,
                                          }: DashboardSidebarProps) {
     const { t } = useTranslation();
     const [isMobileOpen, setIsMobileOpen] = useState(false);
     const [isCollapsed, setIsCollapsed] = useState(false);
+    const inbox = useNotifications();
+
+    const selectNotification = (item: NotificationItem) => {
+        setIsMobileOpen(false);
+        onNotification(item);
+    };
 
     const navigate = (view: DashboardView) => {
         onNavigate(view);
@@ -70,7 +81,7 @@ export default function DashboardSidebar({
                 className={`lifeswap-sidebar-brand-row flex h-20 items-center border-b ${
                     collapsed
                         ? "justify-center px-2"
-                        : "justify-between px-5"
+                        : "px-4"
                 }`}
             >
                 {!collapsed && (
@@ -85,6 +96,7 @@ export default function DashboardSidebar({
                 )}
                 {collapsed && <img src="/life-swap.png" alt="LifeSwap" className="lifeswap-sidebar-brand-mark size-9" />}
 
+                <NotificationBell inbox={inbox} onSelect={selectNotification} />
                 <Button
                     variant="ghost"
                     size="icon"
@@ -196,7 +208,7 @@ export default function DashboardSidebar({
                     />
 
                     <aside className="lifeswap-mobile-sidebar relative flex h-full w-64 max-w-[85vw] flex-col bg-card shadow-xl">
-                        <div className="flex h-20 items-center justify-between border-b px-5">
+                        <div className="lifeswap-sidebar-brand-row flex h-20 items-center border-b px-4">
                             <div className="lifeswap-sidebar-brand flex items-center gap-2.5">
                                 <img
                                     src="/life-swap.png"
@@ -205,6 +217,7 @@ export default function DashboardSidebar({
                                 />
                                 <h2 className="text-xl font-bold tracking-tight">LifeSwap</h2>
                             </div>
+                            <NotificationBell inbox={inbox} onSelect={selectNotification} />
                             <Button
                                 variant="ghost"
                                 size="icon"

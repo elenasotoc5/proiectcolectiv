@@ -7,7 +7,8 @@
 }
 
 .lifeswap-sidebar { z-index: 20; transition: width 280ms cubic-bezier(.2, .7, .2, 1), box-shadow 220ms ease; }
-.lifeswap-sidebar-brand-row { min-height: 5rem; border-color: #edf1ed; }
+.lifeswap-sidebar-brand-row { min-height: 5rem; gap: .35rem; border-color: #edf1ed; }
+.lifeswap-sidebar-brand-row .lifeswap-sidebar-brand { margin-right: auto; }
 .lifeswap-sidebar.w-16 .lifeswap-sidebar-brand-row { height: auto; min-height: 5rem; flex-direction: column; gap: .3rem; padding-top: .45rem; padding-bottom: .45rem; }
 .lifeswap-sidebar-brand { display: flex; min-width: 0; align-items: center; gap: .7rem; }
 .lifeswap-sidebar-brand-mark { display: block; width: 2.35rem; height: 2.35rem; flex: 0 0 auto; border: 0; border-radius: 50%; background: transparent; object-fit: contain; box-shadow: none; }

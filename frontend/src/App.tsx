@@ -15,6 +15,7 @@ import LikedHomesPage from "@/features/home/LikedHomesPage";
 import HomeDetailsPage from "@/features/home/HomeDetailsPage";
 import SwapRequestsPage from "@/features/swap-requests/SwapRequestsPage";
 import MessagesPage from "@/features/chat/MessagesPage";
+import type { NotificationItem } from "@/features/notifications/notificationsApi";
 import DashboardSidebar, {
     type DashboardView,
 } from "@/components/layout/DashboardSidebar";
@@ -34,6 +35,8 @@ function App() {
     const [selectedLikedHomeId, setSelectedLikedHomeId] = useState<number | null>(null);
     const [selectedMatchHomeId, setSelectedMatchHomeId] = useState<number | null>(null);
     const [initialConversationId, setInitialConversationId] = useState<number | null>(null);
+    const [initialRequest, setInitialRequest] = useState<{ id: number; direction: "sent" | "received" } | null>(null);
+    const [notificationVisit, setNotificationVisit] = useState(0);
     const [verificationEmail, setVerificationEmail] = useState("");
     const [showDashboardHelp, setShowDashboardHelp] = useState(false);
     const [currentView, setCurrentView] = useState<AppView>(() => {
@@ -81,6 +84,7 @@ function App() {
         sessionStorage.removeItem("currentView");
         setShowDashboardHelp(false);
         setInitialConversationId(null);
+        setInitialRequest(null);
         setCurrentView("home");
     }, []);
 
@@ -102,6 +106,7 @@ function App() {
 
         setShowDashboardHelp(false);
         setInitialConversationId(null);
+        setInitialRequest(null);
         setSelectedLikedHomeId(null);
         setSelectedMatchHomeId(null);
         setCurrentView(view);
@@ -110,6 +115,28 @@ function App() {
     const handleOpenConversation = (conversationId: number) => {
         navigateToProtectedPage("messages");
         setInitialConversationId(conversationId);
+    };
+
+    const handleNotification = ({ type, targetId }: NotificationItem) => {
+        setNotificationVisit(value => value + 1);
+        switch (type) {
+            case "MESSAGE_RECEIVED":
+                handleOpenConversation(targetId);
+                break;
+            case "HOME_LIKED":
+                navigateToProtectedPage("my-home");
+                break;
+            case "MUTUAL_MATCH":
+                navigateToProtectedPage("matches");
+                setSelectedMatchHomeId(targetId);
+                break;
+            case "SWAP_RECEIVED":
+            case "SWAP_ACCEPTED":
+            case "SWAP_REJECTED":
+                navigateToProtectedPage("swap-requests");
+                setInitialRequest({ id: targetId, direction: type === "SWAP_RECEIVED" ? "received" : "sent" });
+                break;
+        }
     };
 
     if (isPublicHelp) {
@@ -200,6 +227,7 @@ function App() {
     return (
         <div className="lifeswap-app-shell flex min-h-screen bg-background">
             <DashboardSidebar
+                onNotification={handleNotification}
                 currentView={showDashboardHelp ? "help" : currentView}
                 onNavigate={navigateToProtectedPage}
                 onLogout={handleLogout}
@@ -241,9 +269,11 @@ function App() {
                 ) : currentView === "explore" ? (
                     <ExploreHomesPage onOpenConversation={handleOpenConversation} />
                 ) : currentView === "messages" ? (
-                    <MessagesPage initialConversationId={initialConversationId} />
+                    <MessagesPage key={notificationVisit} initialConversationId={initialConversationId} />
                 ) : currentView === "swap-requests" ? (
                     <SwapRequestsPage
+                        key={notificationVisit}
+                        initialRequest={initialRequest}
                         onExplore={() => navigateToProtectedPage("explore")}
                     />
                 ) : currentView === "liked-homes" ? (
