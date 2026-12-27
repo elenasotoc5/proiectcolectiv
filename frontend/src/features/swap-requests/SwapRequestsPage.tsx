@@ -16,6 +16,7 @@ import {
     MapPin,
     Send,
     Users,
+    UserRound,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -24,6 +25,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import ChatPanel from "@/features/chat/ChatPanel";
 import { homeImageUrl } from "@/features/home/homeLikesApi";
+import PublicProfilePage from "@/features/profile/PublicProfilePage";
 import { cn } from "@/lib/utils";
 import { useHomeLabels } from "@/features/home/homeLabels";
 import { useDateLocale } from "@/i18n/useDateLocale";
@@ -48,6 +50,7 @@ type Direction = "sent" | "received";
 interface SwapRequestsPageProps {
     initialRequest?: { id: number; direction: Direction } | null;
     onExplore?: () => void;
+    onLogout?: () => void;
 }
 
 const STATUS_STYLES: Record<SwapRequestStatus, string> = {
@@ -201,7 +204,15 @@ function RequestCard({
     );
 }
 
-function HomeDetailCard({ label, home }: { label: string; home?: SwapHome }) {
+function HomeDetailCard({
+    label,
+    home,
+    onViewProfile,
+}: {
+    label: string;
+    home?: SwapHome;
+    onViewProfile?: (userId: number) => void;
+}) {
     const { t } = useTranslation();
     const { housingTypeLabel } = useHomeLabels();
     return (
@@ -224,6 +235,18 @@ function HomeDetailCard({ label, home }: { label: string; home?: SwapHome }) {
                         </p>
                     )}
                 </div>
+                {home && onViewProfile && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        onClick={() => onViewProfile(home.ownerId)}
+                    >
+                        <UserRound className="mr-2 size-4" />
+                        {t("profile.publicProfile.viewProfile")}
+                    </Button>
+                )}
             </CardContent>
         </Card>
     );
@@ -233,10 +256,12 @@ function RequestDetails({
                             requestId,
                             direction,
                             onBack,
+                            onViewProfile,
                         }: {
     requestId: number;
     direction: Direction;
     onBack: () => void;
+    onViewProfile: (userId: number) => void;
 }) {
     const { t } = useTranslation();
     const dateLocale = useDateLocale();
@@ -322,7 +347,11 @@ function RequestDetails({
                     <div className="flex flex-col items-stretch gap-4 sm:flex-row">
                         <HomeDetailCard label={t("swaps.yourHome")} home={homes.mine} />
                         <ArrowLeftRight className="size-5 shrink-0 self-center text-muted-foreground" />
-                        <HomeDetailCard label={t("swaps.theirHome")} home={homes.theirs} />
+                        <HomeDetailCard
+                            label={t("swaps.theirHome")}
+                            home={homes.theirs}
+                            onViewProfile={onViewProfile}
+                        />
                     </div>
 
                     {request.status === "PENDING" && (
@@ -387,7 +416,7 @@ function RequestDetails({
     );
 }
 
-export default function SwapRequestsPage({ onExplore, initialRequest }: SwapRequestsPageProps) {
+export default function SwapRequestsPage({ onExplore, onLogout, initialRequest }: SwapRequestsPageProps) {
     const { t } = useTranslation();
     const [sent, setSent] = useState<SwapRequest[]>([]);
     const [received, setReceived] = useState<SwapRequest[]>([]);
@@ -397,6 +426,7 @@ export default function SwapRequestsPage({ onExplore, initialRequest }: SwapRequ
     const [tab, setTab] = useState<Direction>(initialRequest?.direction ?? "sent");
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
     const [openRequestId, setOpenRequestId] = useState<number | null>(initialRequest?.id ?? null);
+    const [publicProfileUserId, setPublicProfileUserId] = useState<number | null>(null);
     const [cancellingId, setCancellingId] = useState<number | null>(null);
     const [cancelErrors, setCancelErrors] = useState<Record<number, (() => string) | undefined>>({});
     const cancellationLock = useRef<number | null>(null);
@@ -438,6 +468,16 @@ export default function SwapRequestsPage({ onExplore, initialRequest }: SwapRequ
         return () => controller.abort();
     }, [reloadKey, setError]);
 
+    if (publicProfileUserId !== null) {
+        return (
+            <PublicProfilePage
+                userId={publicProfileUserId}
+                onBack={() => setPublicProfileUserId(null)}
+                onLogout={onLogout}
+            />
+        );
+    }
+
     if (openRequestId != null) {
         return (
             <RequestDetails
@@ -447,6 +487,7 @@ export default function SwapRequestsPage({ onExplore, initialRequest }: SwapRequ
                     setOpenRequestId(null);
                     setReloadKey((value) => value + 1);
                 }}
+                onViewProfile={setPublicProfileUserId}
             />
         );
     }

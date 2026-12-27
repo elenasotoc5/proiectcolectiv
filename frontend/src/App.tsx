@@ -252,6 +252,7 @@ function App() {
                             isOwner={false}
                             backLabel={t("nav.backToMatches")}
                             onBack={() => setSelectedMatchHomeId(null)}
+                            onLogout={handleLogout}
                             onOpenConversation={handleOpenConversation}
                         />
                     ) : (
@@ -267,7 +268,10 @@ function App() {
                         onLogout={handleLogout}
                     />
                 ) : currentView === "explore" ? (
-                    <ExploreHomesPage onOpenConversation={handleOpenConversation} />
+                    <ExploreHomesPage
+                        onLogout={handleLogout}
+                        onOpenConversation={handleOpenConversation}
+                    />
                 ) : currentView === "messages" ? (
                     <MessagesPage key={notificationVisit} initialConversationId={initialConversationId} />
                 ) : currentView === "swap-requests" ? (
@@ -275,6 +279,7 @@ function App() {
                         key={notificationVisit}
                         initialRequest={initialRequest}
                         onExplore={() => navigateToProtectedPage("explore")}
+                        onLogout={handleLogout}
                     />
                 ) : currentView === "liked-homes" ? (
                     selectedLikedHomeId !== null ? (
@@ -282,6 +287,7 @@ function App() {
                             homeId={selectedLikedHomeId}
                             isOwner={false}
                             onBack={() => setSelectedLikedHomeId(null)}
+                            onLogout={handleLogout}
                             onOpenConversation={handleOpenConversation}
                         />
                     ) : (
