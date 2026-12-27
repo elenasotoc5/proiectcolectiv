@@ -24,6 +24,7 @@ function mockSwap(initial: SwapRequest, direction: "sent" | "received") {
         if (url.endsWith("/sent") || url.endsWith("/received")) {
             return Response.json(url.endsWith(`/${direction}`) ? [request] : []);
         }
+        if (url.endsWith("/users/22/reviews")) return Response.json({ reviews: [] });
         if (url.endsWith("/1/complete") && options?.method === "POST") {
             const requesterConfirmedCompletion = direction === "sent" || request.requesterConfirmedCompletion;
             const targetConfirmedCompletion = direction === "received" || request.targetConfirmedCompletion;
@@ -148,4 +149,96 @@ it("moves the swap to Completed after the recipient confirms second", async () =
     expect(screen.getByRole("button", { name: "Awaiting confirmation, 0 requests" })).toBeTruthy();
     await openSwap("Completed");
     expect(await screen.findByText("You confirmed. The other participant confirmed.")).toBeTruthy();
+});
+
+const completedSwap: SwapRequest = {
+    ...finishedPeriod,
+    status: "COMPLETED",
+    completionEligible: false,
+    requesterHome: { id: 10, ownerId: 11, title: "Your home", city: "Cluj" },
+    targetHome: { id: 20, ownerId: 22, title: "Their home", city: "Brașov" },
+};
+
+function mockCompletedSwap(reviews: unknown[] = [], submitResponse?: Response) {
+    const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
+        if (url.endsWith("/sent")) return Response.json([completedSwap]);
+        if (url.endsWith("/received")) return Response.json([]);
+        if (url.endsWith("/users/22/reviews")) return Response.json({ reviews });
+        if (url.endsWith("/1/reviews") && options?.method === "POST") {
+            return submitResponse ?? Response.json({
+                id: 30,
+                swapRequestId: 1,
+                reviewerId: 11,
+                reviewerName: "Reviewer",
+                rating: 4,
+                comment: "Great exchange",
+                createdAt: "2026-12-01T10:00:00Z",
+            }, { status: 201 });
+        }
+        return Response.json(completedSwap);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    localStorage.setItem("lifeSwapUserId", "11");
+    return fetchMock;
+}
+
+it("submits a required star rating and comment from a completed swap", async () => {
+    const fetchMock = mockCompletedSwap();
+    render(<SwapRequestsPage />);
+    await openSwap("Completed");
+
+    expect(await screen.findByRole("heading", { name: "Review your exchange partner" })).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Submit review" }));
+    expect(await screen.findByText("Select a rating from 1 to 5 stars.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "4 stars" }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Comment (optional)" }), {
+        target: { value: "Great exchange" },
+    });
+    const submitButton = screen.getByRole("button", { name: "Submit review" });
+    fireEvent.click(submitButton);
+    fireEvent.click(submitButton);
+
+    expect(await screen.findByText("Thank you! Your review has been submitted.")).toBeTruthy();
+    expect(screen.getByText("Each completed exchange allows one review. Your review has been recorded, so this form is now locked.")).toBeTruthy();
+    expect(fetchMock.mock.calls.filter(([url, options]) =>
+        url.endsWith("/api/v1/swap-requests/1/reviews") && options?.method === "POST",
+    )).toHaveLength(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+        expect.stringContaining("/api/v1/swap-requests/1/reviews"),
+        expect.objectContaining({
+            method: "POST",
+            body: JSON.stringify({ rating: 4, comment: "Great exchange" }),
+        }),
+    );
+});
+
+it("marks a previously reviewed completed swap and displays backend submission errors", async () => {
+    const existingReview = {
+        id: 31,
+        swapRequestId: 1,
+        reviewerId: 11,
+        reviewerName: "Reviewer",
+        rating: 5,
+        comment: null,
+        createdAt: "2026-12-01T10:00:00Z",
+    };
+    mockCompletedSwap([existingReview]);
+    render(<SwapRequestsPage />);
+    await openSwap("Completed");
+
+    expect(await screen.findByText("You have already reviewed this exchange.")).toBeTruthy();
+    expect(screen.getByLabelText("You have already reviewed this exchange.")).toBeTruthy();
+    expect(screen.getByText("Each completed exchange allows one review. Your review has been recorded, so this form is now locked.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Submit review" })).toBeNull();
+});
+
+it("shows errors returned by the review endpoint", async () => {
+    mockCompletedSwap([], Response.json({ message: "Only swap participants can leave reviews" }, { status: 403 }));
+    render(<SwapRequestsPage />);
+    await openSwap("Completed");
+
+    fireEvent.click(await screen.findByRole("button", { name: "5 stars" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit review" }));
+    expect(await screen.findByText("Only swap participants can perform this action.")).toBeTruthy();
 });

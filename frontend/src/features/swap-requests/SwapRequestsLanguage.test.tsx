@@ -31,6 +31,15 @@ const pending: SwapRequest = {
     targetConfirmedCompletion: false,
 };
 
+const completed: SwapRequest = {
+    ...pending,
+    status: "COMPLETED",
+    requesterConfirmedCompletion: true,
+    targetConfirmedCompletion: true,
+    requesterHome: { id: 10, ownerId: 11, title: "Reviewer home", city: "Cluj-Napoca" },
+    targetHome: { id: 20, ownerId: 22, title: "Partner home", city: "Brașov" },
+};
+
 function mockApi(cancelError?: string) {
     const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
         if (url.endsWith("/sent")) return Response.json([pending]);
@@ -83,4 +92,42 @@ it("shows swap request API errors in the selected language and re-translates the
     await act(() => i18n.changeLanguage("en"));
 
     expect(screen.getByRole("alert").textContent).toBe(en.apiErrors.onlyPendingCancel);
+});
+
+it("keeps a single reviewed-swap panel while the language changes", async () => {
+    localStorage.setItem("lifeSwapUserId", "11");
+    const fetchMock = vi.fn(async (url: string) => {
+        if (url.endsWith("/sent")) return Response.json([completed]);
+        if (url.endsWith("/received")) return Response.json([]);
+        if (url.endsWith("/users/22/reviews")) {
+            return Response.json({
+                reviews: [{
+                    id: 30,
+                    swapRequestId: 1,
+                    reviewerId: 11,
+                    reviewerName: "Local Reviewer",
+                    rating: 5,
+                    comment: null,
+                    createdAt: "2026-12-01T10:00:00Z",
+                }],
+            });
+        }
+        return Response.json(completed);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SwapRequestsPage />);
+
+    fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${en.swaps.sections.completed},`) }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Your home/ }));
+    expect(await screen.findByText(en.swaps.review.alreadyReviewed)).toBeTruthy();
+
+    for (const language of ["ro", "en", "ro"] as const) {
+        await act(() => i18n.changeLanguage(language));
+        const title = language === "ro" ? ro.swaps.review.title : en.swaps.review.title;
+        const oneReviewMessage = language === "ro" ? ro.swaps.review.onePerExchange : en.swaps.review.onePerExchange;
+        expect(screen.getAllByRole("region", { name: title })).toHaveLength(1);
+        expect(screen.getByText(oneReviewMessage)).toBeTruthy();
+    }
+
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith("/swap-requests/1"))).toHaveLength(1);
 });
