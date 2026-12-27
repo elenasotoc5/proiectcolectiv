@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { useHomeLabels } from "@/features/home/homeLabels";
 import {
     Compass,
+    ArrowLeft,
     Loader2,
     AlertCircle,
     MapPin,
@@ -24,7 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCounties, getCountyName } from "@/features/counties/counties";
 import { getAuthHeaders } from "@/lib/auth";
 import HomeDetailsPage from "./HomeDetailsPage";
-import { getLikedHomes, homeImageUrl, likeHome, type MutualHomeMatch } from "./homeLikesApi";
+import { getLikedHomes, homeImageUrl, likeHome, unlikeHome, type MutualHomeMatch } from "./homeLikesApi";
 import "./ExploreHomesPage.css";
 import { errorText } from "@/i18n/apiErrors";
 
@@ -88,6 +89,9 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
 
     const startPosRef = useRef<{ x: number; y: number } | null>(null);
     const hasMovedRef = useRef(false);
+    const swipeTimeoutRef = useRef<number | undefined>(undefined);
+
+    useEffect(() => () => window.clearTimeout(swipeTimeoutRef.current), []);
 
     useEffect(() => {
         setCurrentPhotoIdx(0);
@@ -130,7 +134,7 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
         if (exitDirection || disabled) return;
         setExitDirection(direction);
         setDragOffset({ x: direction === "right" ? 520 : -520, y: 25 });
-        window.setTimeout(() => {
+        swipeTimeoutRef.current = window.setTimeout(() => {
             onSwipe(direction, home);
         }, 220);
     };
@@ -398,11 +402,14 @@ export default function ExploreHomesPage({
     const [currentIndex, setCurrentIndex] = useState<number>(0);
     const [likedIds, setLikedIds] = useState<number[]>([]);
     const [likesLoading, setLikesLoading] = useState(true);
-    const [savingLike, setSavingLike] = useState(false);
-    const savingLikeRef = useRef(false);
+    const [savingDecision, setSavingDecision] = useState(false);
+    const savingDecisionRef = useRef(false);
     const [swipeResetToken, setSwipeResetToken] = useState(0);
     const [passedIds, setPassedIds] = useState<number[]>([]);
+    const [history, setHistory] = useState<{ homeId: number; index: number }[]>([]);
+    const revisitedHomeIds = useRef(new Set<number>());
     const deckRevisionRef = useRef(0);
+    const homesRequestRef = useRef(0);
     const [selectedCounty, setSelectedCounty] = useState<string>("");
     const [searchTerm, setSearchTerm] = useState<string>("");
     const [loading, setLoading] = useState<boolean>(true);
@@ -411,6 +418,7 @@ export default function ExploreHomesPage({
     const [mutualMatch, setMutualMatch] = useState<MutualHomeMatch | null>(null);
 
     const fetchHomes = async (countyFilter: string = "") => {
+        const requestId = ++homesRequestRef.current;
         try {
             setLoading(true);
             setError(null);
@@ -428,6 +436,7 @@ export default function ExploreHomesPage({
             }
 
             const data: HomeResponse[] = await response.json();
+            if (requestId !== homesRequestRef.current) return;
             const filtered = countyFilter
                 ? data.filter((h) => h.county?.toUpperCase() === countyFilter.toUpperCase())
                 : data;
@@ -435,9 +444,11 @@ export default function ExploreHomesPage({
             setHomes(filtered);
             setCurrentIndex(0);
         } catch (err) {
-            setError(errorText(err, t("explore.unknownError")));
+            if (requestId === homesRequestRef.current) {
+                setError(errorText(err, t("explore.unknownError")));
+            }
         } finally {
-            setLoading(false);
+            if (requestId === homesRequestRef.current) setLoading(false);
         }
     };
 
@@ -461,7 +472,10 @@ export default function ExploreHomesPage({
 
     const resetDeckForFilterChange = () => {
         deckRevisionRef.current += 1;
+        revisitedHomeIds.current.clear();
+        setHistory([]);
         setCurrentIndex(0);
+        setSwipeResetToken((prev) => prev + 1);
     };
 
     const handleCountyChange = (countyId: string) => {
@@ -477,41 +491,64 @@ export default function ExploreHomesPage({
         fetchHomes("");
     };
 
-    const handleSwipe = async (direction: "left" | "right", home: HomeResponse) => {
-        if (likesLoading || savingLikeRef.current) return;
+    const handleBack = () => {
+        const previous = history.at(-1);
+        if (!previous || savingDecisionRef.current || loading || likesLoading) return;
 
+        revisitedHomeIds.current.add(previous.homeId);
+        setHistory((prev) => prev.slice(0, -1));
+        setPassedIds((prev) => prev.filter((id) => id !== previous.homeId));
+        setCurrentIndex(previous.index);
+        setError(null);
+    };
+
+    const advanceDeck = (direction: "left" | "right", homeId: number) => {
+        setHistory((prev) => [...prev, { homeId, index: currentIndex }]);
         if (direction === "left") {
-            setPassedIds((prev) => prev.includes(home.id) ? prev : [...prev, home.id]);
+            setPassedIds((prev) => [...prev, homeId]);
+        } else {
+            setCurrentIndex(currentIndex + 1);
+        }
+    };
+
+    const handleSwipe = async (direction: "left" | "right", home: HomeResponse) => {
+        if (loading || likesLoading || savingDecisionRef.current) return;
+
+        const isLiked = likedIds.includes(home.id);
+        const shouldSave = direction === "right" ? !isLiked : isLiked && revisitedHomeIds.current.has(home.id);
+        if (!shouldSave) {
+            advanceDeck(direction, home.id);
             return;
         }
 
-        if (likedIds.includes(home.id)) {
-            setCurrentIndex((prev) => prev + 1);
-            return;
-        }
-
-        savingLikeRef.current = true;
+        savingDecisionRef.current = true;
         const deckRevision = deckRevisionRef.current;
-        setSavingLike(true);
+        setSavingDecision(true);
         setError(null);
         try {
-            const match = await likeHome(home.id);
-            if (match) setMutualMatch(match);
-            setLikedIds((prev) => prev.includes(home.id) ? prev : [...prev, home.id]);
+            if (direction === "right") {
+                const match = await likeHome(home.id);
+                if (match) setMutualMatch(match);
+                setLikedIds((prev) => prev.includes(home.id) ? prev : [...prev, home.id]);
+            } else {
+                await unlikeHome(home.id);
+                setLikedIds((prev) => prev.filter((id) => id !== home.id));
+            }
             if (deckRevisionRef.current === deckRevision) {
-                setCurrentIndex((prev) => prev + 1);
+                advanceDeck(direction, home.id);
             }
         } catch (err) {
-            setError(errorText(err, t("explore.likeSaveFailed")));
+            const fallback = direction === "right" ? t("explore.likeSaveFailed") : t("homes.likes.unlikeFailed");
+            setError(errorText(err, fallback));
             setSwipeResetToken((prev) => prev + 1);
         } finally {
-            savingLikeRef.current = false;
-            setSavingLike(false);
+            savingDecisionRef.current = false;
+            setSavingDecision(false);
         }
     };
 
     const handleRestartDeck = () => {
-        setCurrentIndex(0);
+        resetDeckForFilterChange();
         setPassedIds([]);
     };
 
@@ -570,6 +607,19 @@ export default function ExploreHomesPage({
     const remainingHomes = filteredHomes.filter((home) => !passedIds.includes(home.id));
     const activeHome = remainingHomes[currentIndex] || null;
     const nextHome = remainingHomes[currentIndex + 1] || null;
+    const decisionsDisabled = loading || likesLoading || savingDecision;
+    const backButton = (
+        <button
+            type="button"
+            onClick={handleBack}
+            disabled={decisionsDisabled || history.length === 0}
+            aria-label={t("explore.previousHome")}
+            title={t("explore.previousHome")}
+            className="relative z-10 flex size-11 items-center justify-center rounded-full border border-border bg-background text-foreground shadow-md transition-all hover:bg-muted active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:size-12"
+        >
+            <ArrowLeft aria-hidden="true" className="size-6" />
+        </button>
+    );
 
     return (
         <main className="explore-page mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
@@ -782,7 +832,8 @@ export default function ExploreHomesPage({
                     </CardContent>
                 </Card>
             ) : !activeHome ? (
-                <Card className="rounded-3xl border bg-gradient-to-br from-primary/[0.06] to-background shadow-sm">
+                <Card className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 rounded-3xl border bg-gradient-to-br from-primary/[0.06] to-background pl-3 shadow-sm sm:gap-4 sm:pl-5">
+                    {backButton}
                     <CardContent className="py-14 px-6 text-center space-y-5">
                         <div className="size-16 mx-auto rounded-full bg-primary/10 flex items-center justify-center text-primary">
                             <Sparkles className="size-8" />
@@ -816,7 +867,8 @@ export default function ExploreHomesPage({
                     </CardContent>
                 </Card>
             ) : (
-                <div className="explore-home-results flex flex-col items-center space-y-5 py-2">
+                <div className="explore-home-results mx-auto grid w-full max-w-[40rem] grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 gap-y-5 py-2 sm:gap-x-4">
+                    {backButton}
                     <div className="explore-home-stack relative w-full max-w-xl">
                         {nextHome && (
                             <div
@@ -846,16 +898,15 @@ export default function ExploreHomesPage({
                             home={activeHome}
                             onSelect={(id) => setSelectedHomeId(id)}
                             onSwipe={(direction, home) => { void handleSwipe(direction, home); }}
-                            disabled={likesLoading || savingLike}
+                            disabled={decisionsDisabled}
                         />
                     </div>
 
-                    {}
-                    <div className="explore-action-buttons flex items-center justify-center gap-6 pt-1">
+                    <div className="explore-action-buttons col-start-2 flex items-center justify-center gap-6 pt-1">
                         <button
                             type="button"
                             onClick={() => { void handleSwipe("left", activeHome); }}
-                            disabled={likesLoading || savingLike}
+                            disabled={decisionsDisabled}
                             aria-label={t("explore.passLabel")}
                             title={t("explore.passTitle")}
                             className="explore-pass-button flex size-14 items-center justify-center rounded-full border border-rose-500/30 bg-background text-rose-500 shadow-md transition-all hover:scale-105 hover:bg-rose-500 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:size-16"
@@ -866,7 +917,7 @@ export default function ExploreHomesPage({
                         <button
                             type="button"
                             onClick={() => { void handleSwipe("right", activeHome); }}
-                            disabled={likesLoading || savingLike}
+                            disabled={decisionsDisabled}
                             aria-label={t("explore.likeLabel")}
                             title={t("explore.likeTitle")}
                             className="explore-like-button flex size-14 items-center justify-center rounded-full border border-emerald-500/30 bg-background text-emerald-600 shadow-md transition-all hover:scale-105 hover:bg-emerald-600 hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:size-16"
