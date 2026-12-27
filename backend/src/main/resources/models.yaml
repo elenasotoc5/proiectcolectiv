@@ -1,5 +1,29 @@
 components:
   schemas:
+    NotificationResponse:
+      type: object
+      required: [id, type, targetId, subject, createdAt, read]
+      properties:
+        id: { type: integer, format: int64 }
+        type:
+          type: string
+          enum: [HOME_LIKED, MUTUAL_MATCH, SWAP_RECEIVED, SWAP_ACCEPTED, SWAP_REJECTED, MESSAGE_RECEIVED]
+        targetId: { type: integer, format: int64 }
+        subject: { type: string }
+        createdAt: { type: string, format: date-time }
+        read: { type: boolean }
+
+    NotificationPage:
+      type: object
+      required: [items, unreadCount, hasMore]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NotificationResponse"
+        unreadCount: { type: integer, format: int64 }
+        hasMore: { type: boolean }
+
     HealthResponse:
       type: object
       properties:

@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.Conversation;
 import ubb.inothershoes.entity.Message;
+import ubb.inothershoes.entity.NotificationType;
 import ubb.inothershoes.entity.SwapRequest;
 import ubb.inothershoes.entity.SwapRequestStatus;
 import ubb.inothershoes.entity.User;
@@ -42,13 +43,16 @@ public class MessageService {
   private final MessageRepository messageRepository;
   private final UserRepository userRepository;
   private final ApplicationEventPublisher eventPublisher;
+  private final NotificationService notifications;
 
   public MessageService(
       SwapRequestRepository swapRequestRepository,
       ConversationRepository conversationRepository,
       MessageRepository messageRepository,
       UserRepository userRepository,
-      ApplicationEventPublisher eventPublisher) {
+      ApplicationEventPublisher eventPublisher,
+      NotificationService notifications) {
+    this.notifications = notifications;
     this.swapRequestRepository = swapRequestRepository;
     this.conversationRepository = conversationRepository;
     this.messageRepository = messageRepository;
@@ -162,6 +166,8 @@ public class MessageService {
                 () -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "User not found")));
 
     MessageResponse response = toResponse(messageRepository.save(message));
+    notifications.create(conversation.otherParticipant(userId).getId(), NotificationType.MESSAGE_RECEIVED,
+        String.valueOf(response.getId()), conversation.getId(), response.getSenderName());
     eventPublisher.publishEvent(new MessageSentEvent(response));
     return response;
   }

@@ -7,6 +7,64 @@ servers:
   - url: http://localhost:8080
 
 paths:
+  /api/v1/notifications:
+    get:
+      operationId: getNotifications
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: beforeId
+          in: query
+          schema: { type: integer, format: int64, minimum: 1 }
+      responses:
+        "200":
+          description: The latest 20 notifications before the cursor
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/NotificationPage"
+
+  /api/v1/notifications/unread-count:
+    get:
+      operationId: getUnreadCount
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Number of unread notifications
+          content:
+            application/json:
+              schema: { type: integer, format: int64 }
+
+  /api/v1/notifications/{id}/read:
+    patch:
+      operationId: markNotificationRead
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, format: int64 }
+      responses:
+        "204":
+          description: Notification read
+        "404":
+          description: Notification not found
+
+  /api/v1/notifications/read-all:
+    patch:
+      operationId: markAllNotificationsRead
+      tags: [Notifications]
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: All notifications read
+
   /api/v1/health:
     get:
       operationId: health

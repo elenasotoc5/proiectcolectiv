@@ -44,6 +44,7 @@ class SwapRequestServiceTest {
     @Mock private HomeAvailabilityRepository availabilityRepository;
     @Mock private HomeService homeService;
     @Mock private ConversationRepository conversationRepository;
+    @Mock private NotificationService notifications;
 
     @InjectMocks private SwapRequestService service;
 
@@ -73,7 +74,11 @@ class SwapRequestServiceTest {
         stubHomeLocks();
         stubAvailability(myHome, start.minusDays(1), start.plusDays(10));
         stubAvailability(otherHome, start, start.plusDays(6));
-        when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
+        when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> {
+            SwapRequest saved = i.getArgument(0);
+            saved.setId(10L);
+            return saved;
+        });
 
         SwapRequestResponse response = service.createSwapRequest(request(myHome, otherHome, start));
 
@@ -82,6 +87,7 @@ class SwapRequestServiceTest {
         assertEquals(start.plusDays(6), response.getEndDate());
         assertEquals(100L, response.getRequesterHomeId());
         assertEquals(200L, response.getTargetHomeId());
+        verify(notifications).create(2L, ubb.inothershoes.entity.NotificationType.SWAP_RECEIVED, "10", 10L, otherHome.getTitle());
     }
 
     @Test
@@ -304,6 +310,7 @@ class SwapRequestServiceTest {
 
         assertEquals(SwapRequestStatus.ACCEPTED, request.getStatus());
         assertEquals(SwapRequestResponse.StatusEnum.ACCEPTED, result.getStatus());
+        verify(notifications).create(1L, ubb.inothershoes.entity.NotificationType.SWAP_ACCEPTED, "10", 10L, otherHome.getTitle());
         verify(swapRequestRepository).saveAndFlush(request);
     }
 
@@ -329,6 +336,7 @@ class SwapRequestServiceTest {
 
         assertEquals(SwapRequestStatus.REJECTED, request.getStatus());
         assertEquals(SwapRequestResponse.StatusEnum.REJECTED, result.getStatus());
+        verify(notifications).create(1L, ubb.inothershoes.entity.NotificationType.SWAP_REJECTED, "10", 10L, otherHome.getTitle());
         verify(swapRequestRepository).saveAndFlush(request);
     }
 

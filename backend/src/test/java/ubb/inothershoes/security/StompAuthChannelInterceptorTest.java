@@ -70,6 +70,19 @@ class StompAuthChannelInterceptorTest {
   }
 
   @Test
+  void onlyTheRecipientCanSubscribeToTheirNotificationTopic() {
+    Message<?> own = subscribe("/topic/notifications/1", authenticated());
+    assertSame(own, interceptor.preSend(own, channel));
+    assertThrows(AccessDeniedException.class,
+        () -> interceptor.preSend(subscribe("/topic/notifications/1", null), channel));
+    for (String target : new String[] {"2", "10", "*", "**", "1/other"}) {
+      assertThrows(AccessDeniedException.class,
+          () -> interceptor.preSend(subscribe("/topic/notifications/" + target, authenticated()), channel));
+    }
+    verifyNoInteractions(messageService);
+  }
+
+  @Test
   void participantCanSubscribeToConversation() {
     when(messageService.isParticipant(50L, 1L)).thenReturn(true);
 

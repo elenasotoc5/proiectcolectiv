@@ -11,6 +11,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
+import ubb.inothershoes.config.WebSocketConfig;
 import ubb.inothershoes.repository.UserRepository;
 import ubb.inothershoes.service.MessageService;
 
@@ -72,6 +73,10 @@ public class StompAuthChannelInterceptor implements ChannelInterceptor {
       throw new AccessDeniedException("Authentication required");
     }
     String destination = accessor.getDestination();
+    if (principal.getId() != null
+        && (WebSocketConfig.NOTIFICATION_TOPIC_PREFIX + principal.getId()).equals(destination)) {
+      return;
+    }
     Matcher matcher = CONVERSATION_TOPIC.matcher(destination == null ? "" : destination);
     if (!matcher.matches()) {
       throw new AccessDeniedException("Unknown destination");

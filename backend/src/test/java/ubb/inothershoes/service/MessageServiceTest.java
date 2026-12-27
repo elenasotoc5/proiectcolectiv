@@ -48,6 +48,7 @@ class MessageServiceTest {
   @Mock private MessageRepository messageRepository;
   @Mock private UserRepository userRepository;
   @Mock private ApplicationEventPublisher eventPublisher;
+  @Mock private NotificationService notifications;
 
   @InjectMocks private MessageService service;
 
@@ -161,7 +162,11 @@ class MessageServiceTest {
     stubLockedSwapRequest();
     stubConversation();
     when(userRepository.findById(1L)).thenReturn(Optional.of(me));
-    when(messageRepository.save(any(Message.class))).thenAnswer(i -> i.getArgument(0));
+    when(messageRepository.save(any(Message.class))).thenAnswer(i -> {
+      Message message = i.getArgument(0);
+      message.setId(42L);
+      return message;
+    });
 
     MessageResponse response =
         service.sendMessage(REQUEST_ID, new SendMessageRequest().content("  Is parking free?  "));
@@ -173,6 +178,8 @@ class MessageServiceTest {
     verify(messageRepository).save(any(Message.class));
     verify(swapRequestRepository, never()).findById(any());
     verify(eventPublisher).publishEvent(new MessageSentEvent(response));
+    verify(notifications).create(2L, ubb.inothershoes.entity.NotificationType.MESSAGE_RECEIVED,
+        "42", CONVERSATION_ID, "Ana Pop");
   }
 
   @Test

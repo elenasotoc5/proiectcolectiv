@@ -48,6 +48,7 @@ import "./SwapRequestsPage.css";
 type Direction = "sent" | "received";
 
 interface SwapRequestsPageProps {
+    initialRequest?: { id: number; direction: Direction } | null;
     onExplore?: () => void;
     onLogout?: () => void;
 }
@@ -415,16 +416,16 @@ function RequestDetails({
     );
 }
 
-export default function SwapRequestsPage({ onExplore, onLogout }: SwapRequestsPageProps) {
+export default function SwapRequestsPage({ onExplore, onLogout, initialRequest }: SwapRequestsPageProps) {
     const { t } = useTranslation();
     const [sent, setSent] = useState<SwapRequest[]>([]);
     const [received, setReceived] = useState<SwapRequest[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useLocalizedMessage();
     const [reloadKey, setReloadKey] = useState(0);
-    const [tab, setTab] = useState<Direction>("sent");
+    const [tab, setTab] = useState<Direction>(initialRequest?.direction ?? "sent");
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
-    const [openRequestId, setOpenRequestId] = useState<number | null>(null);
+    const [openRequestId, setOpenRequestId] = useState<number | null>(initialRequest?.id ?? null);
     const [publicProfileUserId, setPublicProfileUserId] = useState<number | null>(null);
     const [cancellingId, setCancellingId] = useState<number | null>(null);
     const [cancelErrors, setCancelErrors] = useState<Record<number, (() => string) | undefined>>({});

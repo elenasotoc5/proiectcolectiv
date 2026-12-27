@@ -13,6 +13,7 @@ import ubb.inothershoes.security.StompAuthChannelInterceptor;
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
   public static final String CONVERSATION_TOPIC_PREFIX = "/topic/conversations/";
+  public static final String NOTIFICATION_TOPIC_PREFIX = "/topic/notifications/";
 
   private final StompAuthChannelInterceptor stompAuthChannelInterceptor;
 
