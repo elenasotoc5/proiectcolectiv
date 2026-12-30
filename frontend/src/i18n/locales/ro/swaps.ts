@@ -67,6 +67,7 @@ const swaps: Messages<typeof en> = {
     rejected: "Cererea de schimb a fost respinsă.",
     loadRequestFailed: "Nu am putut încărca cererea",
     backToList: "Înapoi la Cererile mele de schimb",
+    viewHome: "Vezi locuința",
     loadingRequest: "Se încarcă cererea...",
     sentByYou: "Trimisă de tine",
     received: "Primită",

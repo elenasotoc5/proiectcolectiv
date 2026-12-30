@@ -63,6 +63,7 @@ const swaps = {
     rejected: "Swap request rejected.",
     loadRequestFailed: "Could not load request",
     backToList: "Back to My Swap Requests",
+    viewHome: "View Home",
     loadingRequest: "Loading request...",
     sentByYou: "Sent by you",
     received: "Received",

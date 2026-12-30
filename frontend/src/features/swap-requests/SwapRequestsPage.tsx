@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import ChatPanel from "@/features/chat/ChatPanel";
+import HomeDetailsPage from "@/features/home/HomeDetailsPage";
 import { homeImageUrl } from "@/features/home/homeLikesApi";
 import PublicProfilePage from "@/features/profile/PublicProfilePage";
 import { cn } from "@/lib/utils";
@@ -50,6 +51,7 @@ type Direction = "sent" | "received";
 interface SwapRequestsPageProps {
     onExplore?: () => void;
     onLogout?: () => void;
+    onOpenConversation?: (conversationId: number) => void;
 }
 
 const STATUS_STYLES: Record<SwapRequestStatus, string> = {
@@ -91,6 +93,10 @@ function homesFor(request: SwapRequest, direction: Direction) {
         : { mine: request.targetHome, theirs: request.requesterHome };
 }
 
+function otherHomeIdFor(request: SwapRequest, direction: Direction): number {
+    return direction === "sent" ? request.targetHomeId : request.requesterHomeId;
+}
+
 function completionProgress(request: SwapRequest, direction: Direction) {
     const { requesterConfirmedCompletion, targetConfirmedCompletion } = request;
     return direction === "sent"
@@ -129,6 +135,7 @@ function RequestCard({
                          direction,
                          onOpen,
                          onCancel,
+                         onViewHome,
                          cancelling,
                          cancelDisabled,
                          cancelError,
@@ -138,6 +145,7 @@ function RequestCard({
     direction: Direction;
     onOpen: () => void;
     onCancel?: (id: number) => Promise<void>;
+    onViewHome?: (homeId: number) => void;
     cancelling?: boolean;
     cancelDisabled?: boolean;
     cancelError?: string;
@@ -191,6 +199,18 @@ function RequestCard({
                     >
                         {cancelling && <Loader2 className="mr-2 size-4 animate-spin" />}
                         {t("common.cancel")}
+                    </Button>
+                </div>
+            )}
+            {request.status === "CANCELLED" && onViewHome && (
+                <div className="mt-3 flex justify-end">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onViewHome(otherHomeIdFor(request, direction))}
+                    >
+                        <HomeIcon className="mr-2 size-4" />
+                        {t("swaps.viewHome")}
                     </Button>
                 </div>
             )}
@@ -255,11 +275,13 @@ function RequestDetails({
                             requestId,
                             direction,
                             onBack,
+                            onViewHome,
                             onViewProfile,
                         }: {
     requestId: number;
     direction: Direction;
     onBack: () => void;
+    onViewHome?: (homeId: number) => void;
     onViewProfile: (userId: number) => void;
 }) {
     const { t } = useTranslation();
@@ -353,6 +375,18 @@ function RequestDetails({
                         />
                     </div>
 
+                    {request.status === "CANCELLED" && onViewHome && (
+                        <div className="flex flex-wrap gap-3">
+                            <Button
+                                variant="outline"
+                                onClick={() => onViewHome(otherHomeIdFor(request, direction))}
+                            >
+                                <HomeIcon className="mr-2 size-4" />
+                                {t("swaps.viewHome")}
+                            </Button>
+                        </div>
+                    )}
+
                     {request.status === "PENDING" && (
                         <p className="rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground">
                             {isExpiredPending(request)
@@ -415,7 +449,7 @@ function RequestDetails({
     );
 }
 
-export default function SwapRequestsPage({ onExplore, onLogout }: SwapRequestsPageProps) {
+export default function SwapRequestsPage({ onExplore, onLogout, onOpenConversation }: SwapRequestsPageProps) {
     const { t } = useTranslation();
     const [sent, setSent] = useState<SwapRequest[]>([]);
     const [received, setReceived] = useState<SwapRequest[]>([]);
@@ -425,6 +459,7 @@ export default function SwapRequestsPage({ onExplore, onLogout }: SwapRequestsPa
     const [tab, setTab] = useState<Direction>("sent");
     const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({});
     const [openRequestId, setOpenRequestId] = useState<number | null>(null);
+    const [viewingHomeId, setViewingHomeId] = useState<number | null>(null);
     const [publicProfileUserId, setPublicProfileUserId] = useState<number | null>(null);
     const [cancellingId, setCancellingId] = useState<number | null>(null);
     const [cancelErrors, setCancelErrors] = useState<Record<number, (() => string) | undefined>>({});
@@ -467,6 +502,22 @@ export default function SwapRequestsPage({ onExplore, onLogout }: SwapRequestsPa
         return () => controller.abort();
     }, [reloadKey, setError]);
 
+    if (viewingHomeId !== null) {
+        return (
+            <HomeDetailsPage
+                homeId={viewingHomeId}
+                isOwner={false}
+                backLabel={t("swaps.backToList")}
+                onBack={() => {
+                    setViewingHomeId(null);
+                    setReloadKey((value) => value + 1);
+                }}
+                onLogout={onLogout}
+                onOpenConversation={onOpenConversation}
+            />
+        );
+    }
+
     if (publicProfileUserId !== null) {
         return (
             <PublicProfilePage
@@ -486,6 +537,7 @@ export default function SwapRequestsPage({ onExplore, onLogout }: SwapRequestsPa
                     setOpenRequestId(null);
                     setReloadKey((value) => value + 1);
                 }}
+                onViewHome={setViewingHomeId}
                 onViewProfile={setPublicProfileUserId}
             />
         );
@@ -579,6 +631,7 @@ export default function SwapRequestsPage({ onExplore, onLogout }: SwapRequestsPa
                                             <RequestCard key={`${direction}-${request.id}`} request={request} direction={direction} sectionKey={key}
                                                 onOpen={() => { setTab(direction); setOpenRequestId(request.id); }}
                                                 onCancel={direction === "sent" && request.status === "PENDING" ? cancelSentRequest : undefined}
+                                                onViewHome={request.status === "CANCELLED" ? setViewingHomeId : undefined}
                                                 cancelling={cancellingId === request.id}
                                                 cancelDisabled={cancellingId !== null}
                                                 cancelError={cancelErrors[request.id]?.()} />

@@ -5,6 +5,25 @@ import SwapRequestsPage from "./SwapRequestsPage";
 import type { SwapRequest } from "./swapRequestsApi";
 
 vi.mock("@/features/chat/ChatPanel", () => ({ default: () => null }));
+vi.mock("@/features/home/HomeDetailsPage", () => ({
+    default: ({
+        homeId,
+        isOwner,
+        backLabel,
+        onBack,
+    }: {
+        homeId: number;
+        isOwner: boolean;
+        backLabel?: string;
+        onBack: () => void;
+    }) => (
+        <div data-testid="home-details" data-home-id={String(homeId)} data-is-owner={String(isOwner)}>
+            <button type="button" onClick={onBack}>
+                {backLabel}
+            </button>
+        </div>
+    ),
+}));
 
 const finishedPeriod: SwapRequest = {
     id: 1,
@@ -148,4 +167,109 @@ it("moves the swap to Completed after the recipient confirms second", async () =
     expect(screen.getByRole("button", { name: "Awaiting confirmation, 0 requests" })).toBeTruthy();
     await openSwap("Completed");
     expect(await screen.findByText("You confirmed. The other participant confirmed.")).toBeTruthy();
+});
+
+it("opens the target home from a cancelled sent request and preserves context on return", async () => {
+    const cancelledSent: SwapRequest = {
+        ...finishedPeriod,
+        id: 11,
+        requesterHomeId: 10,
+        targetHomeId: 20,
+        status: "CANCELLED",
+        completionEligible: false,
+    };
+    const fetchMock = mockSwap(cancelledSent, "sent");
+    render(<SwapRequestsPage />);
+
+    const sentToggle = await screen.findByRole("button", { name: "Sent, 1 request" });
+    fireEvent.click(sentToggle);
+
+    const viewHomeButton = screen.getByRole("button", { name: "View Home" });
+    fireEvent.click(viewHomeButton);
+
+    const details = await screen.findByTestId("home-details");
+    expect(details.getAttribute("data-home-id")).toBe("20");
+    expect(details.getAttribute("data-is-owner")).toBe("false");
+
+    const callsBeforeBack = fetchMock.mock.calls.length;
+    fireEvent.click(screen.getByRole("button", { name: "Back to My Swap Requests" }));
+
+    const restoredToggle = await screen.findByRole("button", { name: "Sent, 1 request" });
+    expect(restoredToggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "View Home" })).toBeTruthy();
+    expect(fetchMock.mock.calls.length).toBeGreaterThan(callsBeforeBack);
+});
+
+it("opens the requester home from a cancelled received request", async () => {
+    const cancelledReceived: SwapRequest = {
+        ...finishedPeriod,
+        id: 12,
+        requesterHomeId: 33,
+        targetHomeId: 44,
+        status: "CANCELLED",
+        completionEligible: false,
+    };
+    mockSwap(cancelledReceived, "received");
+    render(<SwapRequestsPage />);
+
+    const receivedToggle = await screen.findByRole("button", { name: "Received, 1 request" });
+    fireEvent.click(receivedToggle);
+    fireEvent.click(screen.getByRole("button", { name: "View Home" }));
+
+    const details = await screen.findByTestId("home-details");
+    expect(details.getAttribute("data-home-id")).toBe("33");
+    expect(details.getAttribute("data-is-owner")).toBe("false");
+});
+
+it("allows viewing the home from cancelled swap request details and returns to details", async () => {
+    const cancelledSent: SwapRequest = {
+        ...finishedPeriod,
+        id: 13,
+        requesterHomeId: 10,
+        targetHomeId: 25,
+        status: "CANCELLED",
+        completionEligible: false,
+    };
+    mockSwap(cancelledSent, "sent");
+    render(<SwapRequestsPage />);
+
+    await openSwap("Sent");
+
+    const viewHomeButton = await screen.findByRole("button", { name: "View Home" });
+    fireEvent.click(viewHomeButton);
+
+    const details = await screen.findByTestId("home-details");
+    expect(details.getAttribute("data-home-id")).toBe("25");
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to My Swap Requests" }));
+    expect(await screen.findByRole("heading", { name: "Swap request" })).toBeTruthy();
+});
+
+it("does not show View Home on non-cancelled requests and keeps other actions working", async () => {
+    const pending: SwapRequest = {
+        ...finishedPeriod,
+        id: 21,
+        startDate: "2099-06-01",
+        endDate: "2099-06-07",
+        status: "PENDING",
+        completionEligible: false,
+    };
+    const rejected: SwapRequest = {
+        ...finishedPeriod,
+        id: 22,
+        status: "REJECTED",
+        completionEligible: false,
+    };
+    const fetchMock = vi.fn(async (url: string) => {
+        if (url.endsWith("/sent")) return Response.json([pending, rejected]);
+        return Response.json([]);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SwapRequestsPage />);
+
+    const sentToggle = await screen.findByRole("button", { name: "Sent, 2 requests" });
+    fireEvent.click(sentToggle);
+
+    expect(screen.queryByRole("button", { name: "View Home" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
 });

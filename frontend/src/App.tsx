@@ -250,6 +250,7 @@ function App() {
                     <SwapRequestsPage
                         onExplore={() => navigateToProtectedPage("explore")}
                         onLogout={handleLogout}
+                        onOpenConversation={handleOpenConversation}
                     />
                 ) : currentView === "liked-homes" ? (
                     selectedLikedHomeId !== null ? (
