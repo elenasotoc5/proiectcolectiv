@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import en from "@/i18n/locales/en";
@@ -14,6 +14,9 @@ const homes = ["Casa din deal", "Cabana de la lac", "Apartamentul din centru"].m
     housingType: "HOUSE",
     guestCapacity: 4,
     amenities: [],
+    hostActivities: index === 0
+        ? [{ id: 1, title: "Gym access", description: "Volleyball on Tuesdays", category: "Sports & Fitness" }]
+        : [],
 }));
 
 function mockHomesApi() {
@@ -135,4 +138,17 @@ it("clears Back history when the search changes and retains passed homes until r
     fireEvent.click(await screen.findByRole("button", { name: en.explore.swipeAgain }));
     await findHome(0);
     expect(backButton().disabled).toBe(true);
+});
+
+it("shows the host's activities on each card so users can match on more than the house", async () => {
+    mockHomesApi();
+    await openExploreHomes();
+
+    const activities = screen.getByRole("region", { name: en.homes.hostActivities.title });
+    expect(within(activities).getByText("Gym access")).toBeTruthy();
+
+    fireEvent.click(passButton());
+    await findHome(1);
+    expect(screen.getByText(en.homes.hostActivities.empty)).toBeTruthy();
+    expect(screen.queryByText("Gym access")).toBeNull();
 });

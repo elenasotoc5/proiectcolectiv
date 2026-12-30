@@ -1,7 +1,11 @@
 package ubb.inothershoes.service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.lang.NonNull;
 import org.springframework.security.core.Authentication;
@@ -9,10 +13,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
+import ubb.inothershoes.entity.Activity;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.User;
+import ubb.inothershoes.model.ActivityDto;
 import ubb.inothershoes.model.CreateHomeRequest;
 import ubb.inothershoes.model.HomeResponse;
+import ubb.inothershoes.repository.ActivityRepository;
 import ubb.inothershoes.repository.HomeRepository;
 import ubb.inothershoes.repository.UserRepository;
 import ubb.inothershoes.security.UserPrincipal;
@@ -24,16 +31,19 @@ public class HomeService {
     private final UserRepository userRepository;
     private final HomePhotoService homePhotoService;
     private final CountyService countyService;
+    private final ActivityRepository activityRepository;
 
     public HomeService(
             HomeRepository homeRepository,
             UserRepository userRepository,
             HomePhotoService homePhotoService,
-            CountyService countyService) {
+            CountyService countyService,
+            ActivityRepository activityRepository) {
         this.homeRepository = homeRepository;
         this.userRepository = userRepository;
         this.homePhotoService = homePhotoService;
         this.countyService = countyService;
+        this.activityRepository = activityRepository;
     }
 
     @Transactional
@@ -236,7 +246,40 @@ public class HomeService {
                         && auth.getPrincipal() instanceof UserPrincipal principal
                         && home.getOwner().getId().equals(principal.getId());
 
-        return homeToHomeResponse(home, isOwner);
+        HomeResponse response = homeToHomeResponse(home, isOwner);
+        response.setHostActivities(
+                toActivityDtos(activityRepository.findByUserIdOrderByIdAsc(home.getOwner().getId())));
+        return response;
+    }
+
+    private List<ActivityDto> toActivityDtos(List<Activity> activities) {
+        List<ActivityDto> dtos = new ArrayList<>();
+        for (Activity activity : activities) {
+            ActivityDto dto = new ActivityDto();
+            dto.setId(activity.getId());
+            dto.setTitle(activity.getTitle());
+            dto.setDescription(activity.getDescription());
+            dto.setCategory(activity.getCategory());
+            dtos.add(dto);
+        }
+        return dtos;
+    }
+
+    private Map<Long, List<Activity>> activitiesByOwnerId(List<Home> homes) {
+        Set<Long> ownerIds = new LinkedHashSet<>();
+        for (Home home : homes) {
+            ownerIds.add(home.getOwner().getId());
+        }
+
+        Map<Long, List<Activity>> grouped = new HashMap<>();
+        if (ownerIds.isEmpty()) {
+            return grouped;
+        }
+
+        for (Activity activity : activityRepository.findByUserIdIn(ownerIds)) {
+            grouped.computeIfAbsent(activity.getUser().getId(), id -> new ArrayList<>()).add(activity);
+        }
+        return grouped;
     }
 
     private HomeResponse homeToHomeResponse(Home home) {
@@ -291,12 +334,22 @@ public class HomeService {
                 ? homeRepository.findAllByArchivedFalse()
                 : homeRepository.findByCountyInAndArchivedFalse(countyCodes);
 
-        List<HomeResponse> responses = new ArrayList<>();
+        List<Home> visibleHomes = new ArrayList<>();
         for (Home home : homes) {
             if (currentUserId != null && currentUserId.equals(home.getOwner().getId())) {
                 continue;
             }
-            responses.add(homeToHomeResponse(home, false));
+            visibleHomes.add(home);
+        }
+
+        Map<Long, List<Activity>> activitiesByOwner = activitiesByOwnerId(visibleHomes);
+
+        List<HomeResponse> responses = new ArrayList<>();
+        for (Home home : visibleHomes) {
+            HomeResponse response = homeToHomeResponse(home, false);
+            response.setHostActivities(
+                    toActivityDtos(activitiesByOwner.getOrDefault(home.getOwner().getId(), List.of())));
+            responses.add(response);
         }
         return responses;
     }

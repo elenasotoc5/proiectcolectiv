@@ -28,6 +28,11 @@ const homes = {
         tv: "TV",
         petFriendly: "Pet Friendly",
     },
+    hostActivities: {
+        title: "Host activities",
+        subtitle: "What you'll get to experience in the host's shoes",
+        empty: "This host hasn't added any activities yet.",
+    },
     likes: {
         loadFailed: "Could not load liked homes",
         likeFailed: "Could not like home",

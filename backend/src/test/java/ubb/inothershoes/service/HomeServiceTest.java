@@ -19,10 +19,12 @@ import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
+import ubb.inothershoes.entity.Activity;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.User;
 import ubb.inothershoes.model.CreateHomeRequest;
 import ubb.inothershoes.model.HomeResponse;
+import ubb.inothershoes.repository.ActivityRepository;
 import ubb.inothershoes.repository.HomeRepository;
 import ubb.inothershoes.repository.UserRepository;
 import ubb.inothershoes.security.UserPrincipal;
@@ -37,6 +39,8 @@ public class HomeServiceTest {
   @Mock private HomePhotoService homePhotoService;
 
   @Mock private CountyService countyService;
+
+  @Mock private ActivityRepository activityRepository;
 
   @InjectMocks private HomeService homeService;
 
@@ -216,5 +220,65 @@ public class HomeServiceTest {
     assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     assertEquals(100L, homeService.getHomeById(100L).getId());
     verifyNoInteractions(homePhotoService);
+  }
+
+  @Test
+  void getListedHomeById_shouldIncludeHostActivities() {
+    User host = new User();
+    host.setId(99L);
+
+    Home home = new Home();
+    home.setId(100L);
+    home.setOwner(host);
+    home.setTitle("Other Flat");
+
+    Activity activity = new Activity(host, "Gym access", "Join me on Tuesdays", "Sports & Fitness");
+    activity.setId(1L);
+
+    when(homeRepository.findById(100L)).thenReturn(Optional.of(home));
+    when(activityRepository.findByUserIdOrderByIdAsc(99L)).thenReturn(List.of(activity));
+
+    HomeResponse response = homeService.getListedHomeById(100L);
+
+    assertEquals(1, response.getHostActivities().size());
+    assertEquals(1L, response.getHostActivities().get(0).getId());
+    assertEquals("Gym access", response.getHostActivities().get(0).getTitle());
+    assertEquals("Join me on Tuesdays", response.getHostActivities().get(0).getDescription());
+    assertEquals("Sports & Fitness", response.getHostActivities().get(0).getCategory());
+  }
+
+  @Test
+  void getAllHomes_shouldLoadHostActivitiesInOneQuery_andGroupThemByHost() {
+    User firstHost = new User();
+    firstHost.setId(20L);
+    User secondHost = new User();
+    secondHost.setId(30L);
+
+    Home ownHome = new Home();
+    ownHome.setId(1L);
+    ownHome.setOwner(owner);
+    Home firstHome = new Home();
+    firstHome.setId(2L);
+    firstHome.setOwner(firstHost);
+    Home secondHome = new Home();
+    secondHome.setId(3L);
+    secondHome.setOwner(secondHost);
+
+    Activity cafe = new Activity(firstHost, "Favourite cafe", null, "Food & Drinks");
+    Activity hiking = new Activity(firstHost, "Weekend hiking", null, "Outdoors");
+
+    when(homeRepository.findAllByArchivedFalse()).thenReturn(List.of(ownHome, firstHome, secondHome));
+    when(activityRepository.findByUserIdIn(anyNonNull(java.util.Collection.class)))
+        .thenReturn(List.of(cafe, hiking));
+
+    List<HomeResponse> responses = homeService.getAllHomes(null);
+
+    assertEquals(2, responses.size());
+    assertEquals(
+        List.of("Favourite cafe", "Weekend hiking"),
+        responses.get(0).getHostActivities().stream().map(a -> a.getTitle()).toList());
+    assertTrue(responses.get(1).getHostActivities().isEmpty());
+    verify(activityRepository, times(1)).findByUserIdIn(java.util.Set.of(20L, 30L));
+    verify(activityRepository, never()).findByUserIdOrderByIdAsc(any());
   }
 }

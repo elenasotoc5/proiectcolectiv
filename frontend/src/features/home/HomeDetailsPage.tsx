@@ -33,6 +33,7 @@ import { getSentSwapRequests, type SwapRequest } from "@/features/swap-requests/
 import PublicProfilePage from "@/features/profile/PublicProfilePage";
 import { format, parseISO } from "date-fns";
 import { useHomeLabels } from "@/features/home/homeLabels";
+import { HostActivitiesList, type HostActivity } from "@/features/home/HostActivities";
 import { useDateLocale } from "@/i18n/useDateLocale";
 import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
 import { errorMessageProducer, errorText } from "@/i18n/apiErrors";
@@ -50,6 +51,7 @@ interface Home {
     housingType: string;
     guestCapacity: number;
     amenities: string[];
+    hostActivities?: HostActivity[];
 }
 
 interface HomeDetailsPageProps {
@@ -303,6 +305,10 @@ export default function HomeDetailsPage({
                         <p className="whitespace-pre-line leading-relaxed text-muted-foreground text-sm sm:text-base">
                             {home.description}
                         </p>
+                    </div>
+
+                    <div className="pb-6 border-b">
+                        <HostActivitiesList activities={home.hostActivities} />
                     </div>
 
                     <div className="space-y-4">

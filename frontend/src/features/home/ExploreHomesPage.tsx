@@ -25,6 +25,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useCounties, getCountyName } from "@/features/counties/counties";
 import { getAuthHeaders } from "@/lib/auth";
 import HomeDetailsPage from "./HomeDetailsPage";
+import { HostActivitiesSummary, type HostActivity } from "./HostActivities";
 import { getLikedHomes, homeImageUrl, likeHome, unlikeHome, type MutualHomeMatch } from "./homeLikesApi";
 import "./ExploreHomesPage.css";
 import { errorText } from "@/i18n/apiErrors";
@@ -60,6 +61,7 @@ interface HomeResponse {
     amenities: string[];
     primaryPhotoUrl?: string;
     photos?: HomePhoto[];
+    hostActivities?: HostActivity[];
 }
 
 interface TinderSwipeCardProps {
@@ -328,6 +330,8 @@ function TinderSwipeCard({ home, onSelect, onSwipe, disabled = false }: TinderSw
                     <p className="line-clamp-3 text-sm leading-relaxed text-muted-foreground">
                         {home.description}
                     </p>
+
+                    <HostActivitiesSummary activities={home.hostActivities} />
 
                     <div className="flex items-center justify-between border-t pt-3 text-xs">
                         <span className="flex items-center gap-1.5 font-medium text-muted-foreground">
