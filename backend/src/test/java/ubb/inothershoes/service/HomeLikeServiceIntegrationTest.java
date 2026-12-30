@@ -76,6 +76,26 @@ class HomeLikeServiceIntegrationTest {
     }
 
     @Test
+    void likedHomesReflectARevisedDecisionWithoutDuplicates() throws Exception {
+        TestHome actor = createHome();
+        TestHome target = createHome();
+
+        likedHomes(actor).andExpect(jsonPath("$").isEmpty());
+        like(actor, target).andExpect(status().isCreated());
+        like(actor, target).andExpect(status().isNoContent());
+        likedHomes(actor).andExpect(jsonPath("$[0].id").value(target.id()))
+                .andExpect(jsonPath("$.length()").value(1));
+
+        mvc.perform(delete("/api/v1/homes/{id}/like", target.id()).header("Authorization", authorization(actor)))
+                .andExpect(status().isNoContent());
+        likedHomes(actor).andExpect(jsonPath("$").isEmpty());
+
+        like(actor, target).andExpect(status().isCreated());
+        likedHomes(actor).andExpect(jsonPath("$[0].id").value(target.id()))
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
     void simultaneousReciprocalLikesConfirmExactlyOneNewMatch() throws Exception {
         TestHome first = createHome();
         TestHome second = createHome();
@@ -109,6 +129,11 @@ class HomeLikeServiceIntegrationTest {
 
     private ResultActions matches(TestHome actor) throws Exception {
         return mvc.perform(get("/api/v1/matches/mutual").header("Authorization", authorization(actor)))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions likedHomes(TestHome actor) throws Exception {
+        return mvc.perform(get("/api/v1/homes/liked").header("Authorization", authorization(actor)))
                 .andExpect(status().isOk());
     }
 
