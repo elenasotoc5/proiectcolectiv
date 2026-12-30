@@ -77,6 +77,9 @@ describe("localizeApiError", () => {
         expect(localizeApiError("Authentication required.", "x")).toBe(ro.apiErrors.authenticationRequired);
         expect(localizeApiError("You can have at most 5 pending swap requests at a time", "x"))
             .toBe("Poți avea cel mult 5 cereri de schimb în așteptare în același timp.");
+        expect(localizeApiError("Guest count must be at least 1", "x")).toBe(ro.apiErrors.guestCountMin);
+        expect(localizeApiError("Guest count cannot exceed the home's capacity of 4", "x"))
+            .toBe("Numărul de oaspeți nu poate depăși capacitatea locuinței de 4.");
     });
 
     it("uses the localized fallback for unknown messages outside English", async () => {

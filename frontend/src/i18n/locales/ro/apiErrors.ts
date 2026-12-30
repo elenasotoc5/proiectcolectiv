@@ -12,6 +12,8 @@ const apiErrors: Messages<typeof en> = {
     homeIdRequired: "ID-ul locuinței este obligatoriu.",
     swapRequestNotFound: "Cererea de schimb nu a fost găsită.",
     startDateInPast: "Data de început nu poate fi în trecut.",
+    guestCountMin: "Numărul de oaspeți trebuie să fie cel puțin 1.",
+    guestCountExceedsCapacity: "Numărul de oaspeți nu poate depăși capacitatea locuinței de {{max}}.",
     offerOwnHomeOnly: "Poți oferi doar o locuință care îți aparține.",
     cannotSwapOwnHome: "Nu poți cere un schimb cu propria locuință.",
     ownHomeUnavailable: "Locuința ta nu este disponibilă în perioada selectată.",

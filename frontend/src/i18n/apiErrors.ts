@@ -19,6 +19,7 @@ const EXACT: Record<string, ApiErrorKey> = {
     "Home ID is required": "homeIdRequired",
     "Swap request not found": "swapRequestNotFound",
     "Start date cannot be in the past": "startDateInPast",
+    "Guest count must be at least 1": "guestCountMin",
     "You can only offer a home that you own": "offerOwnHomeOnly",
     "You cannot request a swap with your own home": "cannotSwapOwnHome",
     "Your home is not available for the selected period": "ownHomeUnavailable",
@@ -76,6 +77,7 @@ const EXACT: Record<string, ApiErrorKey> = {
 
 const PATTERNS: Array<[RegExp, ApiErrorKey, (match: RegExpMatchArray) => Record<string, string>]> = [
     [/^You can have at most (\d+) pending swap requests at a time$/, "tooManyPending", (m) => ({ max: m[1] })],
+    [/^Guest count cannot exceed the home's capacity of (\d+)$/, "guestCountExceedsCapacity", (m) => ({ max: m[1] })],
     [/^Invalid county identifier(?: in preferences)?: .*$/, "invalidCounty", () => ({})],
     [/^Duplicate county entries in preferences are not allowed: .*$/, "duplicateCounty", () => ({})],
     [/^User not found with id: .*$/, "userNotFound", () => ({})],

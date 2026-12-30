@@ -10,6 +10,7 @@
 .swap-request-calendar [data-slot="calendar"] { border: 0; }
 .swap-request-calendar button { border-radius: .55rem; transition: background-color 180ms ease, color 180ms ease; }
 .swap-request-calendar button:hover { background: #edf6ef; }
+.swap-request-guests { border-color: #e0e9e2; }
 .swap-request-summaries { gap: .75rem; }
 .swap-request-summaries [data-slot="card"] { min-width: 0; border-color: #e0e9e2; border-radius: 1rem; background: #fff; box-shadow: 0 4px 14px rgb(24 58 36 / 4%); }
 .swap-request-summaries [data-slot="card-content"] { padding: .85rem; }

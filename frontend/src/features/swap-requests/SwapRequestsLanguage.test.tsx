@@ -25,6 +25,7 @@ const pending: SwapRequest = {
     targetHomeId: 20,
     startDate: "2099-06-01",
     endDate: "2099-06-07",
+    guestCount: 2,
     status: "PENDING",
     completionEligible: false,
     requesterConfirmedCompletion: false,

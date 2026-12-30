@@ -7,8 +7,8 @@ import { USER_KEY } from "@/lib/auth";
 import RequestSwapDialog from "./RequestSwapDialog";
 import type { SwapHome } from "./swapRequestsApi";
 
-const myHome: SwapHome = { id: 10, title: "My flat", city: "Cluj-Napoca", county: "CJ" } as SwapHome;
-const targetHome: SwapHome = { id: 20, title: "Their house", city: "Brașov", county: "BV" } as SwapHome;
+const myHome: SwapHome = { id: 10, title: "My flat", city: "Cluj-Napoca", county: "CJ", guestCapacity: 2 } as SwapHome;
+const targetHome: SwapHome = { id: 20, title: "Their house", city: "Brașov", county: "BV", guestCapacity: 3 } as SwapHome;
 
 const yearAhead = () => {
     const end = new Date();
@@ -89,4 +89,78 @@ it("shows the email verification panel in Romanian", async () => {
 
     expect(await screen.findByText(ro.swaps.verification.title)).toBeTruthy();
     expect(screen.getByRole("button", { name: ro.swaps.verification.resend })).toBeTruthy();
+});
+
+it("enforces target home guest capacity and submits the selected guest count", async () => {
+    const fetchMock = vi.fn(async (url: string, options?: RequestInit) => {
+        if (url.endsWith("/homes/mine")) return Response.json([myHome]);
+        if (url.endsWith("/availability")) {
+            return Response.json([{ id: 1, startDate: "2000-01-01", endDate: yearAhead() }]);
+        }
+        if (url.endsWith("/swap-requests") && options?.method === "POST") {
+            const payload = JSON.parse(String(options.body));
+            return Response.json({
+                id: 99,
+                requesterHomeId: payload.requesterHomeId,
+                targetHomeId: payload.targetHomeId,
+                startDate: payload.startDate,
+                endDate: payload.startDate,
+                guestCount: payload.guestCount,
+                status: "PENDING",
+                completionEligible: false,
+                requesterConfirmedCompletion: false,
+                targetConfirmedCompletion: false,
+            });
+        }
+        return Response.json({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<RequestSwapDialog open onOpenChange={vi.fn()} targetHome={targetHome} />);
+
+    await screen.findByRole("grid");
+    const decreaseButton = screen.getByRole("button", { name: "Decrease number of guests" }) as HTMLButtonElement;
+    const increaseButton = screen.getByRole("button", { name: "Increase number of guests" }) as HTMLButtonElement;
+
+    expect(screen.getByTestId("guest-count-value").textContent).toBe("1");
+    expect(screen.getByText("Up to 3 guests")).toBeTruthy();
+    expect(decreaseButton.disabled).toBe(true);
+    expect(increaseButton.disabled).toBe(false);
+
+    fireEvent.click(increaseButton);
+    expect(screen.getByTestId("guest-count-value").textContent).toBe("2");
+    expect(decreaseButton.disabled).toBe(false);
+
+    fireEvent.click(increaseButton);
+    expect(screen.getByTestId("guest-count-value").textContent).toBe("3");
+    expect(increaseButton.disabled).toBe(true);
+
+    fireEvent.click(decreaseButton);
+    expect(screen.getByTestId("guest-count-value").textContent).toBe("2");
+
+    const day = await waitFor(() => {
+        const enabled = within(screen.getByRole("grid"))
+            .getAllByRole("button")
+            .find((button) => !button.hasAttribute("disabled"));
+        expect(enabled).toBeTruthy();
+        return enabled!;
+    });
+    fireEvent.click(day);
+
+    const sendButton = screen.getByRole("button", { name: "Send request" });
+    await waitFor(() => expect(sendButton.hasAttribute("disabled")).toBe(false));
+    fireEvent.click(sendButton);
+
+    expect(await screen.findByText("Swap request sent")).toBeTruthy();
+    expect(screen.getByText(/2 guests/)).toBeTruthy();
+
+    const postCall = fetchMock.mock.calls.find(
+        ([url, options]) => String(url).endsWith("/swap-requests") && options?.method === "POST",
+    );
+    expect(postCall).toBeTruthy();
+    expect(JSON.parse(String(postCall![1]!.body))).toMatchObject({
+        requesterHomeId: 10,
+        targetHomeId: 20,
+        guestCount: 2,
+    });
 });

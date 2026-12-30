@@ -75,13 +75,39 @@ class SwapRequestServiceTest {
         stubAvailability(otherHome, start, start.plusDays(6));
         when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
 
-        SwapRequestResponse response = service.createSwapRequest(request(myHome, otherHome, start));
+        SwapRequestResponse response = service.createSwapRequest(request(myHome, otherHome, start, 3));
 
         assertEquals(SwapRequestResponse.StatusEnum.PENDING, response.getStatus());
         assertEquals(start, response.getStartDate());
         assertEquals(start.plusDays(6), response.getEndDate());
+        assertEquals(3, response.getGuestCount());
         assertEquals(100L, response.getRequesterHomeId());
         assertEquals(200L, response.getTargetHomeId());
+    }
+
+    @Test
+    void allowsGuestCountEqualToTargetHomeCapacity() {
+        otherHome.setGuestCapacity(4);
+        stubHomeLocks();
+        stubAvailability(myHome, start, start.plusDays(6));
+        stubAvailability(otherHome, start, start.plusDays(6));
+        when(swapRequestRepository.save(any(SwapRequest.class))).thenAnswer(i -> i.getArgument(0));
+
+        SwapRequestResponse response = service.createSwapRequest(request(myHome, otherHome, start, 4));
+
+        assertEquals(4, response.getGuestCount());
+    }
+
+    @Test
+    void rejectsInvalidGuestCounts() {
+        otherHome.setGuestCapacity(3);
+
+        assertStatus(HttpStatus.BAD_REQUEST, request(myHome, otherHome, start, null));
+        assertStatus(HttpStatus.BAD_REQUEST, request(myHome, otherHome, start, 0));
+        assertStatus(HttpStatus.BAD_REQUEST, request(myHome, otherHome, start, -1));
+
+        stubHomeLocks();
+        assertStatus(HttpStatus.BAD_REQUEST, request(myHome, otherHome, start, 4));
     }
 
     @Test
@@ -502,10 +528,16 @@ class SwapRequestServiceTest {
     }
 
     private static CreateSwapRequestRequest request(Home from, Home to, LocalDate startDate) {
+        return request(from, to, startDate, 1);
+    }
+
+    private static CreateSwapRequestRequest request(
+            Home from, Home to, LocalDate startDate, Integer guestCount) {
         return new CreateSwapRequestRequest()
                 .requesterHomeId(from.getId())
                 .targetHomeId(to.getId())
-                .startDate(startDate);
+                .startDate(startDate)
+                .guestCount(guestCount);
     }
 
     private static User user(Long id) {
@@ -520,6 +552,7 @@ class SwapRequestServiceTest {
         Home home = new Home();
         home.setId(id);
         home.setOwner(owner);
+        home.setGuestCapacity(4);
         return home;
     }
 

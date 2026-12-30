@@ -31,6 +31,7 @@ const finishedPeriod: SwapRequest = {
     targetHomeId: 20,
     startDate: "2020-06-01",
     endDate: "2020-06-07",
+    guestCount: 2,
     status: "ACCEPTED",
     completionEligible: true,
     requesterConfirmedCompletion: false,
@@ -272,4 +273,53 @@ it("does not show View Home on non-cancelled requests and keeps other actions wo
 
     expect(screen.queryByRole("button", { name: "View Home" })).toBeNull();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+});
+
+it("displays incoming guest count to the homeowner before accepting and in details for both participants", async () => {
+    const pendingReceived: SwapRequest = {
+        ...finishedPeriod,
+        id: 31,
+        startDate: "2099-06-01",
+        endDate: "2099-06-07",
+        guestCount: 3,
+        status: "PENDING",
+        completionEligible: false,
+    };
+    const pendingSent: SwapRequest = {
+        ...finishedPeriod,
+        id: 32,
+        startDate: "2099-07-01",
+        endDate: "2099-07-07",
+        guestCount: 2,
+        status: "PENDING",
+        completionEligible: false,
+    };
+    const fetchMock = vi.fn(async (url: string) => {
+        if (url.endsWith("/received")) return Response.json([pendingReceived]);
+        if (url.endsWith("/sent")) return Response.json([pendingSent]);
+        if (url.endsWith("/31")) return Response.json(pendingReceived);
+        if (url.endsWith("/32")) return Response.json(pendingSent);
+        return Response.json({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<SwapRequestsPage />);
+
+    const receivedToggle = await screen.findByRole("button", { name: "Received, 1 request" });
+    fireEvent.click(receivedToggle);
+    const receivedSection = within(receivedToggle.closest("section")!);
+    expect(receivedSection.getByText("3 incoming guests")).toBeTruthy();
+
+    fireEvent.click(receivedSection.getByRole("button", { name: /^Your home/ }));
+    expect(await screen.findByText("3 incoming guests")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Accept" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back to My Swap Requests" }));
+
+    const sentToggle = await screen.findByRole("button", { name: "Sent, 1 request" });
+    fireEvent.click(sentToggle);
+    const sentSection = within(sentToggle.closest("section")!);
+    expect(sentSection.getByText("2 guests")).toBeTruthy();
+
+    fireEvent.click(sentSection.getByRole("button", { name: /^Your home/ }));
+    expect(await screen.findByText("2 guests")).toBeTruthy();
 });

@@ -9,6 +9,8 @@ const apiErrors = {
     homeIdRequired: "A home ID is required.",
     swapRequestNotFound: "Swap request not found.",
     startDateInPast: "The start date cannot be in the past.",
+    guestCountMin: "The guest count must be at least 1.",
+    guestCountExceedsCapacity: "The guest count cannot exceed the home's capacity of {{max}}.",
     offerOwnHomeOnly: "You can only offer a home that you own.",
     cannotSwapOwnHome: "You cannot request a swap with your own home.",
     ownHomeUnavailable: "Your home is not available for the selected period.",

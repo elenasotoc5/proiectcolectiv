@@ -28,6 +28,9 @@ public class SwapRequest {
   @Column(name = "end_date", nullable = false)
   private LocalDate endDate;
 
+  @Column(name = "guest_count", nullable = false)
+  private int guestCount = 1;
+
   @Enumerated(EnumType.STRING)
   @Column(nullable = false, length = 20)
   private SwapRequestStatus status = SwapRequestStatus.PENDING;
@@ -79,6 +82,14 @@ public class SwapRequest {
 
   public void setEndDate(LocalDate endDate) {
     this.endDate = endDate;
+  }
+
+  public int getGuestCount() {
+    return guestCount;
+  }
+
+  public void setGuestCount(int guestCount) {
+    this.guestCount = guestCount;
   }
 
   public SwapRequestStatus getStatus() {
