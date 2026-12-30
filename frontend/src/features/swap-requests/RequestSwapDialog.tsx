@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { addDays, format, startOfDay } from "date-fns";
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
-import { AlertCircle, ArrowLeftRight, CheckCircle2, Home as HomeIcon, Loader2, MapPin } from "lucide-react";
+import { AlertCircle, ArrowLeftRight, CheckCircle2, Home as HomeIcon, Loader2, MapPin, Minus, Plus, Users } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -81,6 +81,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
     const [targetAvailability, setTargetAvailability] = useState<AvailabilityPeriod[]>([]);
     const [myAvailability, setMyAvailability] = useState<AvailabilityPeriod[]>([]);
     const [startDate, setStartDate] = useState<Date | undefined>();
+    const [guestCount, setGuestCount] = useState(1);
     const [loading, setLoading] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useLocalizedMessage();
@@ -98,6 +99,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
         setResend({ status: "idle" });
         setSent(false);
         setStartDate(undefined);
+        setGuestCount(1);
 
         Promise.all([getMyHomes(controller.signal), getHomeAvailability(targetHome.id, controller.signal)])
             .then(([homes, availability]) => {
@@ -144,7 +146,9 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
     }, [today, targetAvailability, myAvailability]);
 
     const endDate = startDate ? addDays(startDate, SWAP_DAYS - 1) : undefined;
-    const canSubmit = Boolean(myHome && startDate && isValidStart(startDate)) && !submitting;
+    const maxGuests = Math.max(1, targetHome.guestCapacity ?? 1);
+    const isValidGuestCount = Number.isInteger(guestCount) && guestCount >= 1 && guestCount <= maxGuests;
+    const canSubmit = Boolean(myHome && startDate && isValidStart(startDate) && isValidGuestCount) && !submitting;
 
     const handleResendVerification = async () => {
         const email = storedUserEmail();
@@ -174,6 +178,7 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                 requesterHomeId: myHome.id,
                 targetHomeId: targetHome.id,
                 startDate: toIsoDate(startDate),
+                guestCount,
             });
             setSent(true);
             onSent?.(created);
@@ -204,7 +209,8 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                         <p className="font-semibold">{t("swaps.dialog.sentTitle")}</p>
                         <p className="text-sm text-muted-foreground">
                             {myHome?.title} ⇄ {targetHome.title}
-                            {startDate && endDate && `, ${format(startDate, t("common.dateFormats.monthDay"), { locale: dateLocale })} – ${format(endDate, "PP", { locale: dateLocale })}`}.{" "}
+                            {startDate && endDate && `, ${format(startDate, t("common.dateFormats.monthDay"), { locale: dateLocale })} – ${format(endDate, "PP", { locale: dateLocale })}`}
+                            {` · ${t("swaps.guests", { count: guestCount })}`}.{" "}
                             {t("swaps.dialog.sentDescription")}
                         </p>
                         <Button className="mt-2 rounded-full" onClick={() => onOpenChange(false)}>
@@ -270,7 +276,48 @@ export default function RequestSwapDialog({ open, onOpenChange, targetHome, onSe
                             </div>
                         )}
 
-                            <div className="swap-request-summaries flex items-stretch gap-2">
+                        <div className="swap-request-guests flex items-center justify-between gap-3 rounded-xl border bg-card p-3">
+                            <div className="min-w-0">
+                                <p className="flex items-center gap-1.5 text-sm font-medium">
+                                    <Users className="size-4 text-primary" />
+                                    {t("swaps.dialog.guestCount")}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {t("swaps.dialog.maxGuests", { count: maxGuests })}
+                                </p>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon-lg"
+                                    aria-label={t("swaps.dialog.decreaseGuests")}
+                                    disabled={guestCount <= 1 || submitting}
+                                    onClick={() => setGuestCount((value) => Math.max(1, value - 1))}
+                                >
+                                    <Minus className="size-4" />
+                                </Button>
+                                <span
+                                    data-testid="guest-count-value"
+                                    aria-live="polite"
+                                    className="min-w-8 text-center text-sm font-semibold tabular-nums"
+                                >
+                                    {guestCount}
+                                </span>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="icon-lg"
+                                    aria-label={t("swaps.dialog.increaseGuests")}
+                                    disabled={guestCount >= maxGuests || submitting}
+                                    onClick={() => setGuestCount((value) => Math.min(maxGuests, value + 1))}
+                                >
+                                    <Plus className="size-4" />
+                                </Button>
+                            </div>
+                        </div>
+
+                        <div className="swap-request-summaries flex items-stretch gap-2">
                             <HomeSummary label={t("swaps.dialog.youOffer")} home={myHome} />
                             <ArrowLeftRight className="size-4 self-center shrink-0 text-muted-foreground" />
                             <HomeSummary label={t("swaps.dialog.youStayAt")} home={targetHome} />

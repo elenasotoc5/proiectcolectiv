@@ -56,8 +56,8 @@
 .swap-request-meta { align-items: flex-end; justify-content: center; gap: .6rem; min-width: 8.5rem; padding: .35rem .2rem .35rem .6rem; }
 .swap-request-status { padding: .34rem .68rem; border-radius: 999px; font-size: .69rem; font-weight: 680; }
 .swap-request-status[data-variant="outline"] { border-color: #e7e9e7; }
-.swap-request-date { justify-content: flex-end; color: #64746a; font-size: .72rem; white-space: nowrap; }
-.swap-request-date svg { color: #4a8963; }
+.swap-request-date, .swap-request-guests { justify-content: flex-end; color: #64746a; font-size: .72rem; white-space: nowrap; }
+.swap-request-date svg, .swap-request-guests svg { color: #4a8963; }
 .swap-request-card.is-ongoing .swap-request-status { border-color: #c5e1e4; background: #e8f5f5; color: #24727a; }
 .swap-request-card.is-completed .swap-request-status { border-color: #a9d1b6; background: #e8f4eb; color: #175c3b; }
 .swap-request-card.is-upcoming .swap-request-status { border-color: #c6dfcc; background: #edf7f0; color: #286744; }
@@ -75,7 +75,7 @@
 @media (max-width: 800px) {
   .swap-requests-page { padding-right: 1.1rem; padding-left: 1.1rem; }
   .swap-request-card-content { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .swap-request-meta { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; padding: .3rem .55rem 0; }
+  .swap-request-meta { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: .3rem .55rem 0; }
 }
 
 @media (max-width: 560px) {

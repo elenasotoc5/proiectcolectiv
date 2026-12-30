@@ -462,6 +462,7 @@ components:
         - requesterHomeId
         - targetHomeId
         - startDate
+        - guestCount
       properties:
         requesterHomeId:
           type: integer
@@ -478,10 +479,16 @@ components:
           format: date
           description: First day of the seven-day exchange
           example: "2026-12-01"
+        guestCount:
+          type: integer
+          minimum: 1
+          description: Number of guests staying in the target home
+          example: 2
 
     SwapRequestResponse:
       type: object
       required:
+        - guestCount
         - completionEligible
         - requesterConfirmedCompletion
         - targetConfirmedCompletion
@@ -510,6 +517,11 @@ components:
           type: string
           format: date
           example: "2026-12-07"
+        guestCount:
+          type: integer
+          minimum: 1
+          description: Number of guests staying in the target home
+          example: 2
         status:
           type: string
           enum: [PENDING, ACCEPTED, REJECTED, CANCELLED, COMPLETED]

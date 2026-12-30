@@ -27,6 +27,7 @@ export interface SwapRequest {
     targetHome?: SwapHome;
     startDate: string;
     endDate: string;
+    guestCount: number;
     status: SwapRequestStatus;
     completionEligible: boolean;
     requesterConfirmedCompletion: boolean;
@@ -80,6 +81,7 @@ export async function createSwapRequest(body: {
     requesterHomeId: number;
     targetHomeId: number;
     startDate: string;
+    guestCount: number;
 }): Promise<SwapRequest> {
     const response = await fetch(`${API_URL}/api/v1/swap-requests`, {
         method: "POST",

@@ -418,9 +418,13 @@ class SwapRequestServiceIntegrationTest {
     }
 
     private String swapRequestBody(TestHome requester, TestHome target) {
+        return swapRequestBody(requester, target, 1);
+    }
+
+    private String swapRequestBody(TestHome requester, TestHome target, int guestCount) {
         return """
-                {"requesterHomeId":%d,"targetHomeId":%d,"startDate":"%s"}
-                """.formatted(requester.id(), target.id(), start);
+                {"requesterHomeId":%d,"targetHomeId":%d,"startDate":"%s","guestCount":%d}
+                """.formatted(requester.id(), target.id(), start, guestCount);
     }
 
     private long createPastAcceptedRequest(TestHome requester, TestHome target) {
@@ -538,5 +542,62 @@ class SwapRequestServiceIntegrationTest {
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(swapRequestBody(requester, target)))
             .andExpect(status().isForbidden());
-}
+    }
+
+    @Test
+    void persistsAndValidatesGuestCountAndKeepsLegacyRecordsCompatible() throws Exception {
+        TestHome requester = createHome();
+        TestHome target = createHome();
+
+        mvc.perform(post("/api/v1/swap-requests")
+                        .header("Authorization", authorization(requester))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"requesterHomeId":%d,"targetHomeId":%d,"startDate":"%s"}
+                                """.formatted(requester.id(), target.id(), start)))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/v1/swap-requests")
+                        .header("Authorization", authorization(requester))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(swapRequestBody(requester, target, 0)))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/v1/swap-requests")
+                        .header("Authorization", authorization(requester))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(swapRequestBody(requester, target, 3)))
+                .andExpect(status().isBadRequest());
+
+        String created = mvc.perform(post("/api/v1/swap-requests")
+                        .header("Authorization", authorization(requester))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(swapRequestBody(requester, target, 2)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.guestCount").value(2))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        long createdId = objectMapper.readTree(created).get("id").asLong();
+
+        assertEquals(
+                2,
+                jdbc.queryForObject(
+                        "SELECT guest_count FROM swap_requests WHERE id = ?", Integer.class, createdId));
+
+        mvc.perform(get("/api/v1/swap-requests/received").header("Authorization", authorization(target)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(createdId))
+                .andExpect(jsonPath("$[0].guestCount").value(2));
+
+        mvc.perform(get("/api/v1/swap-requests/{id}", createdId).header("Authorization", authorization(requester)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.guestCount").value(2));
+
+        TestHome legacyTarget = createHome();
+        long legacyId = createRequest(requester, legacyTarget, start);
+        mvc.perform(get("/api/v1/swap-requests/{id}", legacyId).header("Authorization", authorization(legacyTarget)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.guestCount").value(1));
+    }
 }

@@ -181,6 +181,12 @@ function RequestCard({
                         <span className="swap-request-date flex items-center gap-1 text-xs text-muted-foreground">
                             <CalendarDays className="size-3" />{formatPeriod(request, t("common.dateFormats.monthDay"), dateLocale)}
                         </span>
+                        <span className="swap-request-guests flex items-center gap-1 text-xs text-muted-foreground">
+                            <Users className="size-3" />
+                            {direction === "received"
+                                ? t("swaps.incomingGuests", { count: request.guestCount ?? 1 })
+                                : t("swaps.guests", { count: request.guestCount ?? 1 })}
+                        </span>
                     </div>
                 </div>
                 {(request.completionEligible || request.status === "COMPLETED") && (
@@ -358,11 +364,19 @@ function RequestDetails({
                             </span>
                         </div>
                         <h1 className="text-3xl font-bold tracking-tight">{t("swaps.requestTitle")}</h1>
-                        <p className="flex items-center gap-2 text-muted-foreground">
-                            <CalendarDays className="size-4" />
-                            {format(parseISO(request.startDate), t("common.dateFormats.longWeekdayMonthDay"), { locale: dateLocale })} –{" "}
-                            {format(parseISO(request.endDate), t("common.dateFormats.longWeekdayMonthDayYear"), { locale: dateLocale })} · {t("swaps.sevenDays")}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted-foreground">
+                            <p className="flex items-center gap-2">
+                                <CalendarDays className="size-4" />
+                                {format(parseISO(request.startDate), t("common.dateFormats.longWeekdayMonthDay"), { locale: dateLocale })} –{" "}
+                                {format(parseISO(request.endDate), t("common.dateFormats.longWeekdayMonthDayYear"), { locale: dateLocale })} · {t("swaps.sevenDays")}
+                            </p>
+                            <p className="flex items-center gap-1.5">
+                                <Users className="size-4" />
+                                {direction === "received"
+                                    ? t("swaps.incomingGuests", { count: request.guestCount ?? 1 })
+                                    : t("swaps.guests", { count: request.guestCount ?? 1 })}
+                            </p>
+                        </div>
                     </div>
 
                     <div className="flex flex-col items-stretch gap-4 sm:flex-row">

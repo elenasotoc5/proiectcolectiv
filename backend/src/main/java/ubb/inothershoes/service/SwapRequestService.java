@@ -88,6 +88,11 @@ public class SwapRequestService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Start date cannot be in the past");
         }
 
+        Integer guestCount = request.getGuestCount();
+        if (guestCount == null || guestCount < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Guest count must be at least 1");
+        }
+
         Long requesterHomeId = request.getRequesterHomeId();
         Long targetHomeId = request.getTargetHomeId();
         boolean requesterFirst = requesterHomeId <= targetHomeId;
@@ -103,6 +108,12 @@ public class SwapRequestService {
         if (targetHome.getOwner().getId().equals(userId)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "You cannot request a swap with your own home");
+        }
+        Integer capacity = targetHome.getGuestCapacity();
+        if (capacity != null && guestCount > capacity) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Guest count cannot exceed the home's capacity of " + capacity);
         }
         if (!isAvailable(requesterHome.getId(), startDate, endDate)) {
             throw new ResponseStatusException(
@@ -139,6 +150,7 @@ public class SwapRequestService {
         swapRequest.setTargetHome(targetHome);
         swapRequest.setStartDate(startDate);
         swapRequest.setEndDate(endDate);
+        swapRequest.setGuestCount(guestCount);
         swapRequest.setStatus(SwapRequestStatus.PENDING);
 
         SwapRequest saved = swapRequestRepository.save(swapRequest);
@@ -350,6 +362,7 @@ public class SwapRequestService {
                 .targetHome(homeService.getHomeById(swapRequest.getTargetHome().getId()))
                 .startDate(swapRequest.getStartDate())
                 .endDate(swapRequest.getEndDate())
+                .guestCount(swapRequest.getGuestCount())
                 .status(SwapRequestResponse.StatusEnum.fromValue(swapRequest.getStatus().name()))
                 .completionEligible(isCompletionEligible(swapRequest))
                 .requesterConfirmedCompletion(swapRequest.isRequesterConfirmedCompletion())
