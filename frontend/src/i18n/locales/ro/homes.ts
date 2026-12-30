@@ -33,6 +33,11 @@ const homes: Messages<typeof en> = {
         tv: "TV",
         petFriendly: "Animale de companie acceptate",
     },
+    hostActivities: {
+        title: "Activitățile gazdei",
+        subtitle: "Ce vei putea trăi în pielea gazdei",
+        empty: "Această gazdă nu a adăugat încă nicio activitate.",
+    },
     likes: {
         loadFailed: "Nu am putut încărca locuințele apreciate",
         likeFailed: "Nu am putut aprecia locuința",
