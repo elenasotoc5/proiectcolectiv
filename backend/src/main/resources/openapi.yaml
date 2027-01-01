@@ -147,6 +147,37 @@ paths:
               schema:
                 $ref: "./models.yaml#/components/schemas/ErrorResponse"
 
+  /api/v1/users/{userId}/public-profile:
+    get:
+      summary: Get a user's public profile
+      operationId: getPublicUserProfile
+      tags:
+        - Profile
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: Public user profile retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/PublicUserProfileResponse"
+        "401":
+          description: Authentication required
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ErrorResponse"
+
   /api/v1/users/{userId}/profile:
     get:
       summary: Get user profile, preferences, and host activities
@@ -167,6 +198,12 @@ paths:
             application/json:
               schema:
                 $ref: "./models.yaml#/components/schemas/UserProfileResponse"
+        "403":
+          description: Cannot access another user's private profile
+          content:
+            application/json:
+              schema:
+                $ref: "./models.yaml#/components/schemas/ErrorResponse"
         "404":
           description: User not found
           content:

@@ -66,6 +66,7 @@ const EXACT: Record<string, ApiErrorKey> = {
     "Could not remove profile photo": "photoRemoveFailed",
     "You can only change your own profile photo": "ownProfileOnly",
     "You are not authorized to modify another user's profile": "ownProfileOnly",
+    "You are not authorized to access another user's profile": "privateProfileForbidden",
     "County identifier cannot be blank": "invalidCounty",
     "Only swap participants can leave reviews": "participantsOnly",
     "Reviews can only be submitted after a completed swap": "reviewAfterCompletion",

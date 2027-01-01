@@ -48,3 +48,38 @@ it("contacts the owner directly even when a swap is already pending", async () =
     expect(fetchMock.mock.calls.filter(([, options]) => options?.method === "POST")
         .map(([url]) => new URL(url).pathname)).toEqual(["/api/v1/conversations/with/5"]);
 });
+
+it("opens the homeowner's public profile from home details and returns back", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+        if (url.endsWith("/homes/11")) return Response.json(home);
+        if (url.endsWith("/swap-requests/sent")) return Response.json([]);
+        if (url.endsWith("/users/5/public-profile")) {
+            return Response.json({
+                userId: 5,
+                firstName: "Matei",
+                lastName: "Ionescu",
+                gender: "Male",
+                occupation: "Sound Designer",
+                location: "Sibiu, Romania",
+                bio: "Love cycling and farmers markets.",
+                avatarUrl: null,
+            });
+        }
+        if (url.endsWith("/users/5/reviews")) {
+            return Response.json({ userId: 5, averageRating: 0, reviewCount: 0, reviews: [] });
+        }
+        throw new Error(`Unexpected request ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<HomeDetailsPage homeId={home.id} isOwner={false} onBack={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "View profile" }));
+
+    expect(await screen.findByRole("heading", { name: "Matei Ionescu" })).toBeTruthy();
+    expect(screen.getByText("Gender: Male")).toBeTruthy();
+    expect(screen.getByText("Sibiu, Romania")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByRole("heading", { name: "Test home" })).toBeTruthy();
+});

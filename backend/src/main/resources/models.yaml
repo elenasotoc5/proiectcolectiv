@@ -215,6 +215,40 @@ components:
         avatarUrl:
           type: string
 
+    PublicUserProfileResponse:
+      type: object
+      required:
+        - userId
+      properties:
+        userId:
+          type: integer
+          format: int64
+          example: 1
+        firstName:
+          type: string
+          example: "John"
+        lastName:
+          type: string
+          example: "Doe"
+        gender:
+          type: string
+          enum:
+            - Male
+            - Female
+          example: "Female"
+        bio:
+          type: string
+          example: "Remote software engineer who loves specialty coffee, morning runs, and exploring new neighborhoods."
+        occupation:
+          type: string
+          example: "Software Engineer"
+        location:
+          type: string
+          example: "Cluj-Napoca"
+        avatarUrl:
+          type: string
+          example: "https://images.unsplash.com/photo-1534528741775-53994a69daeb"
+
     UserProfileResponse:
       type: object
       properties:

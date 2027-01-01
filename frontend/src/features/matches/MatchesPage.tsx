@@ -24,6 +24,7 @@ import { clearStoredAuth } from "@/lib/auth";
 import { useHomeLabels } from "@/features/home/homeLabels";
 import { useDateLocale } from "@/i18n/useDateLocale";
 import { homeImageUrl, type LikedHome } from "@/features/home/homeLikesApi";
+import PublicProfilePage from "@/features/profile/PublicProfilePage";
 import { getMatches, getMutualMatches, MatchesApiError, type HomeMatch } from "./matchesApi";
 import "./MatchesPage.css";
 import { errorText } from "@/i18n/apiErrors";
@@ -42,9 +43,11 @@ function formatDate(value: string, locale: Locale): string {
 function MatchCard({
     match,
     onViewHome,
+    onViewProfile,
 }: {
     match: HomeMatch;
     onViewHome: (homeId: number) => void;
+    onViewProfile: (userId: number) => void;
 }) {
     const { t } = useTranslation();
     const { housingTypeLabel } = useHomeLabels();
@@ -57,10 +60,14 @@ function MatchCard({
                 <div className="min-w-0 space-y-3">
                     <div className="flex flex-wrap items-center gap-2">
                         <Badge variant="secondary">{housingTypeLabel(match.housingType)}</Badge>
-                        <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <button
+                            type="button"
+                            onClick={() => onViewProfile(match.ownerId)}
+                            className="flex items-center gap-1.5 rounded-md text-sm text-muted-foreground transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                        >
                             <UserRound className="size-4" />
-                            {match.ownerName || t("homes.homeowner")}
-                        </span>
+                            <span>{match.ownerName || t("homes.homeowner")}</span>
+                        </button>
                     </div>
 
                     <div>
@@ -118,6 +125,7 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
     const [error, setError] = useState<string | null>(null);
     const [mutualError, setMutualError] = useState<string | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
+    const [publicProfileUserId, setPublicProfileUserId] = useState<number | null>(null);
 
     useEffect(() => {
         const controller = new AbortController();
@@ -153,6 +161,16 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
         void loadMatches();
         return () => controller.abort();
     }, [onLogout, reloadKey]);
+
+    if (publicProfileUserId !== null) {
+        return (
+            <PublicProfilePage
+                userId={publicProfileUserId}
+                onBack={() => setPublicProfileUserId(null)}
+                onLogout={onLogout}
+            />
+        );
+    }
 
     return (
         <main className="matches-page mx-auto w-full max-w-6xl space-y-8 px-6 py-12 md:p-8">
@@ -264,7 +282,12 @@ export default function MatchesPage({ onNavigate, onViewHome, onLogout }: Matche
                         {t("matches.count", { count: matches.length })}
                     </p>
                     {matches.map((match) => (
-                        <MatchCard key={match.homeId} match={match} onViewHome={onViewHome} />
+                        <MatchCard
+                            key={match.homeId}
+                            match={match}
+                            onViewHome={onViewHome}
+                            onViewProfile={setPublicProfileUserId}
+                        />
                     ))}
                 </section>
             ) : null}

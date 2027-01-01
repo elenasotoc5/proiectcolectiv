@@ -77,6 +77,8 @@ describe("localizeApiError", () => {
         expect(localizeApiError("Authentication required.", "x")).toBe(ro.apiErrors.authenticationRequired);
         expect(localizeApiError("You can have at most 5 pending swap requests at a time", "x"))
             .toBe("Poți avea cel mult 5 cereri de schimb în așteptare în același timp.");
+        expect(localizeApiError("You are not authorized to access another user's profile.", "x"))
+            .toBe(ro.apiErrors.privateProfileForbidden);
     });
 
     it("uses the localized fallback for unknown messages outside English", async () => {

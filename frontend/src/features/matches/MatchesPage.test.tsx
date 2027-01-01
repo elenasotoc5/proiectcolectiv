@@ -53,6 +53,38 @@ it("renders matching API results with owner, location, dates, and a details acti
     expect(onViewHome).toHaveBeenCalledWith(42);
 });
 
+it("opens the homeowner's public profile from a match card and returns to matches", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+        if (url.endsWith("/api/v1/matches")) return Response.json([match]);
+        if (url.endsWith("/api/v1/matches/mutual")) return Response.json([]);
+        if (url.endsWith("/api/v1/users/7/public-profile")) {
+            return Response.json({
+                userId: 7,
+                firstName: "Ada",
+                lastName: "Lovelace",
+                gender: "Female",
+                location: "Cluj-Napoca",
+                bio: "Analytical engines and mountain air.",
+            });
+        }
+        if (url.endsWith("/api/v1/users/7/reviews")) {
+            return Response.json({ userId: 7, averageRating: 0, reviewCount: 0, reviews: [] });
+        }
+        throw new Error(`Unexpected request ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<MatchesPage onNavigate={vi.fn()} onViewHome={vi.fn()} />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Ada Lovelace" }));
+
+    expect(await screen.findByRole("heading", { name: "Ada Lovelace" })).toBeTruthy();
+    expect(screen.getByText("Analytical engines and mountain air.")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(await screen.findByText("Sunny city apartment")).toBeTruthy();
+});
+
 it("shows an empty state when the matching API returns no homes", async () => {
     vi.stubGlobal("fetch", async () => Response.json([]));
 
