@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useProfileLabels } from "@/features/profile/profileLabels";
 import { getAuthHeaders } from "@/lib/auth";
 import type { Conversation } from "./chatApi";
 import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
@@ -12,6 +13,7 @@ import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:8080").replace(/\/$/, "");
 
 interface PublicProfile {
+    gender?: "Male" | "Female" | null;
     bio?: string;
     occupation?: string;
     location?: string;
@@ -25,13 +27,14 @@ export default function PublicProfileDialog({
     onClose: () => void;
 }) {
     const { t } = useTranslation();
+    const { genderLabel } = useProfileLabels();
     const [profile, setProfile] = useState<PublicProfile | null>(null);
     const [error, setError] = useLocalizedMessage();
     const { otherUserId, otherUserName, otherUserAvatarUrl } = conversation;
 
     useEffect(() => {
         const controller = new AbortController();
-        fetch(`${API_URL}/api/v1/users/${otherUserId}/profile`, {
+        fetch(`${API_URL}/api/v1/users/${otherUserId}/public-profile`, {
             headers: getAuthHeaders(),
             signal: controller.signal,
         })
@@ -39,8 +42,16 @@ export default function PublicProfileDialog({
                 if (!response.ok) throw new Error(i18n.t("chat.loadProfileFailed"));
                 return response.json();
             })
-            .then(({ bio, occupation, location }: PublicProfile) => {
-                if (!controller.signal.aborted) setProfile({ bio, occupation, location });
+            .then((data: Record<string, unknown>) => {
+                if (!controller.signal.aborted) {
+                    const gender = data.gender === "Male" || data.gender === "Female" ? data.gender : null;
+                    setProfile({
+                        gender,
+                        bio: typeof data.bio === "string" ? data.bio : undefined,
+                        occupation: typeof data.occupation === "string" ? data.occupation : undefined,
+                        location: typeof data.location === "string" ? data.location : undefined,
+                    });
+                }
             })
             .catch(() => {
                 if (!controller.signal.aborted) setError(() => i18n.t("chat.loadProfileFailed"));
@@ -62,6 +73,11 @@ export default function PublicProfileDialog({
                 {profile ? (
                     <div className="space-y-2 break-words text-sm">
                         {profile.occupation && <p className="font-medium">{profile.occupation}</p>}
+                        {profile.gender && (
+                            <p className="text-muted-foreground">
+                                {t("profile.card.genderLine", { gender: genderLabel(profile.gender) })}
+                            </p>
+                        )}
                         {profile.location && <p className="text-muted-foreground">{profile.location}</p>}
                         {profile.bio && <p className="whitespace-pre-wrap">{profile.bio}</p>}
                     </div>

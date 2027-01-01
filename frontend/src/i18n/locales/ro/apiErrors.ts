@@ -49,6 +49,7 @@ const apiErrors: Messages<typeof en> = {
     imageUploadFailed: "Fotografia nu a putut fi încărcată.",
     photoRemoveFailed: "Fotografia nu a putut fi ștearsă.",
     ownProfileOnly: "Poți modifica doar propriul profil.",
+    privateProfileForbidden: "Nu ai dreptul să accesezi profilul privat al altui utilizator.",
     invalidCounty: "Unul dintre județele selectate nu este valid.",
     duplicateCounty: "Fiecare județ poate fi selectat o singură dată.",
     reviewAfterCompletion: "Recenziile pot fi trimise doar după un schimb finalizat.",

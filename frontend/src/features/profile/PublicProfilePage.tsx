@@ -7,6 +7,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLocalizedMessage } from "@/i18n/useLocalizedMessage";
+import { useProfileLabels } from "@/features/profile/profileLabels";
 import UserReviewsSection from "@/features/profile/UserReviewsSection";
 import { clearStoredAuth, getAuthHeaders } from "@/lib/auth";
 
@@ -16,6 +17,7 @@ interface PublicProfile {
     userId: number;
     firstName: string;
     lastName: string;
+    gender: "Male" | "Female" | null;
     occupation: string;
     location: string;
     bio: string;
@@ -39,10 +41,12 @@ function parseProfile(data: unknown): PublicProfile {
     }
 
     const optionalString = (value: unknown) => typeof value === "string" ? value : "";
+    const gender = profile.gender === "Male" || profile.gender === "Female" ? profile.gender : null;
     return {
         userId: profile.userId,
         firstName: optionalString(profile.firstName),
         lastName: optionalString(profile.lastName),
+        gender,
         occupation: optionalString(profile.occupation),
         location: optionalString(profile.location),
         bio: optionalString(profile.bio),
@@ -52,6 +56,7 @@ function parseProfile(data: unknown): PublicProfile {
 
 export default function PublicProfilePage({ userId, onBack, onLogout }: PublicProfilePageProps) {
     const { t } = useTranslation();
+    const { genderLabel } = useProfileLabels();
     const [profile, setProfile] = useState<PublicProfile | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useLocalizedMessage();
@@ -61,7 +66,7 @@ export default function PublicProfilePage({ userId, onBack, onLogout }: PublicPr
 
         const loadProfile = async () => {
             try {
-                const response = await fetch(`${API_URL}/api/v1/users/${userId}/profile`, {
+                const response = await fetch(`${API_URL}/api/v1/users/${userId}/public-profile`, {
                     headers: getAuthHeaders(),
                     signal: controller.signal,
                 });
@@ -150,11 +155,21 @@ export default function PublicProfilePage({ userId, onBack, onLogout }: PublicPr
                                 </div>
                             </div>
 
-                            {profile.location && (
-                                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-                                    <MapPin className="size-4 text-primary" />
-                                    {profile.location}
-                                </p>
+                            {(profile.gender || profile.location) && (
+                                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                                    {profile.gender && (
+                                        <p className="flex items-center gap-1.5">
+                                            <UserRound className="size-4 text-primary" />
+                                            {t("profile.card.genderLine", { gender: genderLabel(profile.gender) })}
+                                        </p>
+                                    )}
+                                    {profile.location && (
+                                        <p className="flex items-center gap-1.5">
+                                            <MapPin className="size-4 text-primary" />
+                                            {profile.location}
+                                        </p>
+                                    )}
+                                </div>
                             )}
                             <p className="whitespace-pre-line rounded-xl border border-border/50 bg-muted/30 p-4 text-sm leading-relaxed text-muted-foreground">
                                 {profile.bio || t("profile.publicProfile.noBio")}

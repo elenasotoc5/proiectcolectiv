@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import ubb.inothershoes.api.ProfileApi;
 import ubb.inothershoes.model.ProfilePhotoResponse;
+import ubb.inothershoes.model.PublicUserProfileResponse;
 import ubb.inothershoes.model.UserProfileRequest;
 import ubb.inothershoes.model.UserProfileResponse;
 import ubb.inothershoes.service.ProfileService;
@@ -20,6 +21,12 @@ public class ProfileController implements ProfileApi {
   public ProfileController(ProfileService profileService, ProfilePhotoService profilePhotoService) {
     this.profileService = profileService;
     this.profilePhotoService = profilePhotoService;
+  }
+
+  @Override
+  public ResponseEntity<PublicUserProfileResponse> getPublicUserProfile(Long userId) {
+    PublicUserProfileResponse response = profileService.getPublicProfile(userId);
+    return ResponseEntity.ok(response);
   }
 
   @Override

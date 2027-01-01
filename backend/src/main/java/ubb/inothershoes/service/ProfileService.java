@@ -15,6 +15,7 @@ import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.Activity;
 import ubb.inothershoes.entity.User;
 import ubb.inothershoes.model.ActivityDto;
+import ubb.inothershoes.model.PublicUserProfileResponse;
 import ubb.inothershoes.model.UserProfileRequest;
 import ubb.inothershoes.model.UserProfileResponse;
 import ubb.inothershoes.repository.HomeRepository;
@@ -36,10 +37,28 @@ public class ProfileService {
   }
 
   @Transactional(readOnly = true)
+  public PublicUserProfileResponse getPublicProfile(Long userId) {
+    if (userId == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID is required");
+    }
+
+    User user =
+        userRepository
+            .findById(userId)
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "User not found with id: " + userId));
+    return toPublicResponse(user);
+  }
+
+  @Transactional(readOnly = true)
   public UserProfileResponse getProfile(Long userId) {
     if (userId == null) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "User ID is required");
     }
+
+    verifyProfileReadOwnership(userId);
 
     User user =
         userRepository
@@ -128,6 +147,21 @@ public class ProfileService {
     return toResponse(saved);
   }
 
+  private PublicUserProfileResponse toPublicResponse(User user) {
+    PublicUserProfileResponse res = new PublicUserProfileResponse();
+    res.setUserId(user.getId());
+    res.setFirstName(user.getFirstName());
+    res.setLastName(user.getLastName());
+    if (user.getGender() != null) {
+      res.setGender(PublicUserProfileResponse.GenderEnum.fromValue(user.getGender()));
+    }
+    res.setBio(user.getBio());
+    res.setOccupation(user.getOccupation());
+    res.setLocation(user.getLocation());
+    res.setAvatarUrl(user.getAvatarUrl());
+    return res;
+  }
+
   private UserProfileResponse toResponse(User user) {
     UserProfileResponse res = new UserProfileResponse();
     res.setUserId(user.getId());
@@ -159,6 +193,16 @@ public class ProfileService {
     res.setHasHome(!homeRepository.findByOwnerId(user.getId()).isEmpty());
 
     return res;
+  }
+
+  private void verifyProfileReadOwnership(Long targetUserId) {
+    Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+    if (auth != null && auth.getPrincipal() instanceof UserPrincipal principal) {
+      if (!principal.getId().equals(targetUserId)) {
+        throw new ResponseStatusException(
+            HttpStatus.FORBIDDEN, "You are not authorized to access another user's profile.");
+      }
+    }
   }
 
   private void verifyUserOwnership(Long targetUserId) {

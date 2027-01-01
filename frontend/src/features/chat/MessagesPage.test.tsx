@@ -138,8 +138,8 @@ it("opens the other participant's profile from a conversation", async () => {
         if (url.endsWith("/conversations")) return Response.json([conversation]);
         if (url.endsWith("/conversations/7")) return Response.json(conversation);
         if (url.endsWith("/conversations/7/messages")) return Response.json([]);
-        if (url.endsWith("/users/5/profile")) {
-            return Response.json({ bio: "I enjoy hiking.", email: "private@example.test" });
+        if (url.endsWith("/users/5/public-profile")) {
+            return Response.json({ gender: "Female", bio: "I enjoy hiking.", email: "private@example.test" });
         }
         throw new Error(`Unexpected request ${url}`);
     }));
@@ -148,5 +148,6 @@ it("opens the other participant's profile from a conversation", async () => {
     fireEvent.click(await screen.findByRole("button", { name: "View profile" }));
     const profile = await screen.findByRole("dialog", { name: "Maria Pop" });
     expect(await within(profile).findByText("I enjoy hiking.")).toBeTruthy();
+    expect(within(profile).getByText("Gender: Female")).toBeTruthy();
     expect(within(profile).queryByText("private@example.test")).toBeNull();
 });

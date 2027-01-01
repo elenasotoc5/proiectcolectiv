@@ -6,9 +6,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.server.ResponseStatusException;
 import ubb.inothershoes.entity.Home;
 import ubb.inothershoes.entity.User;
+import ubb.inothershoes.model.PublicUserProfileResponse;
 import ubb.inothershoes.model.UserProfileRequest;
 import ubb.inothershoes.model.UserProfileResponse;
 import ubb.inothershoes.repository.HomeRepository;
@@ -196,5 +200,104 @@ class ProfileServiceTest {
     assertThatThrownBy(() -> profileService.updateProfile(1L, request))
         .isInstanceOf(ResponseStatusException.class)
         .hasMessageContaining("not authorized");
+  }
+
+  @Test
+  void getPublicProfile_exposesOnlyApprovedPublicFields() throws Exception {
+    user.setGender("Female");
+    user.setBio("Loves mountain trails and specialty coffee.");
+    user.setOccupation("Architect");
+    user.setAvatarUrl("https://example.com/alice.jpg");
+    user.setPasswordHash("secret-bcrypt-hash");
+    user.setPreferences(Set.of("Coffee Culture", "Hiking & Outdoors"));
+    user.setPreferredCounties(Set.of("CJ", "BV"));
+
+    User viewer = new User();
+    viewer.setId(2L);
+    viewer.setEmail("viewer@example.com");
+    UserPrincipal principal = UserPrincipal.create(viewer);
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+    when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+    PublicUserProfileResponse response = profileService.getPublicProfile(1L);
+
+    assertThat(response.getUserId()).isEqualTo(1L);
+    assertThat(response.getFirstName()).isEqualTo("Alice");
+    assertThat(response.getLastName()).isEqualTo("Smith");
+    assertThat(response.getGender()).isEqualTo(PublicUserProfileResponse.GenderEnum.FEMALE);
+    assertThat(response.getBio()).isEqualTo("Loves mountain trails and specialty coffee.");
+    assertThat(response.getOccupation()).isEqualTo("Architect");
+    assertThat(response.getLocation()).isEqualTo("Cluj-Napoca");
+    assertThat(response.getAvatarUrl()).isEqualTo("https://example.com/alice.jpg");
+
+    JsonNode serialized = new ObjectMapper().valueToTree(response);
+    assertThat(serialized.has("email")).isFalse();
+    assertThat(serialized.has("passwordHash")).isFalse();
+    assertThat(serialized.has("preferences")).isFalse();
+    assertThat(serialized.has("preferredCounties")).isFalse();
+    assertThat(serialized.has("activities")).isFalse();
+    assertThat(serialized.has("hasHome")).isFalse();
+    assertThat(serialized.has("address")).isFalse();
+  }
+
+  @Test
+  void getPublicProfile_handlesMissingOptionalFields() {
+    User minimal = new User();
+    minimal.setId(7L);
+    minimal.setEmail("minimal@example.com");
+    when(userRepository.findById(7L)).thenReturn(Optional.of(minimal));
+
+    PublicUserProfileResponse response = profileService.getPublicProfile(7L);
+
+    assertThat(response.getUserId()).isEqualTo(7L);
+    assertThat(response.getGender()).isNull();
+    assertThat(response.getBio()).isNull();
+    assertThat(response.getOccupation()).isNull();
+    assertThat(response.getLocation()).isNull();
+    assertThat(response.getAvatarUrl()).isNull();
+  }
+
+  @Test
+  void getPublicProfile_whenUserNotFound_throwsNotFound() {
+    when(userRepository.findById(404L)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> profileService.getPublicProfile(404L))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("User not found");
+  }
+
+  @Test
+  void getProfile_whenDifferentUser_throwsForbidden() {
+    User otherUser = new User();
+    otherUser.setId(2L);
+    otherUser.setEmail("other@example.com");
+
+    UserPrincipal principal = UserPrincipal.create(otherUser);
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+
+    assertThatThrownBy(() -> profileService.getProfile(1L))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("not authorized");
+  }
+
+  @Test
+  void getProfile_whenSameUser_returnsFullOwnProfile() {
+    UserPrincipal principal = UserPrincipal.create(user);
+    SecurityContextHolder.getContext()
+        .setAuthentication(
+            new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
+    when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+    when(homeRepository.findByOwnerId(1L)).thenReturn(List.of(new Home()));
+
+    UserProfileResponse response = profileService.getProfile(1L);
+
+    assertThat(response.getUserId()).isEqualTo(1L);
+    assertThat(response.getEmail()).isEqualTo("alice@example.com");
+    assertThat(response.getHasHome()).isTrue();
   }
 }

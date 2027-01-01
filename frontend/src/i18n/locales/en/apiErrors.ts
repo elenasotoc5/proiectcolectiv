@@ -46,6 +46,7 @@ const apiErrors = {
     imageUploadFailed: "The photo could not be uploaded.",
     photoRemoveFailed: "The photo could not be removed.",
     ownProfileOnly: "You can only change your own profile.",
+    privateProfileForbidden: "You are not allowed to access another user's private profile.",
     invalidCounty: "One of the selected counties is not valid.",
     duplicateCounty: "Each county can only be selected once.",
     reviewAfterCompletion: "Reviews can only be submitted after a completed swap.",
